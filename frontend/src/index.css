@@ -74,6 +74,18 @@
   --sidebar-accent: oklch(0.955 0.002 286.375);
   --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
   --sidebar-border: oklch(0.92 0.004 286.32);
+
+  /* Syntax highlighting tokens (light mode — WCAG AA contrast on white/muted surfaces). */
+  --syntax-keyword: oklch(0.47 0.22 302);
+  --syntax-tag: oklch(0.47 0.19 18);
+  --syntax-property: oklch(0.44 0.17 252);
+  --syntax-string: oklch(0.43 0.14 152);
+  --syntax-number: oklch(0.47 0.16 52);
+  --syntax-constant: oklch(0.44 0.13 205);
+  --syntax-function: oklch(0.45 0.19 275);
+  --syntax-comment: oklch(0.52 0.016 285.938);
+  --syntax-operator: oklch(0.42 0.08 235);
+  --syntax-invalid: var(--destructive);
 }
 
 .dark {
@@ -88,7 +100,7 @@
   --secondary: oklch(0.274 0.006 286.033);
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.274 0.006 286.033);
-  --muted-foreground: oklch(0.705 0.015 286.067);
+  --muted-foreground: oklch(0.705 0.015 285.067);
   --accent: oklch(0.274 0.006 286.033);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
@@ -103,6 +115,18 @@
   --sidebar-accent: oklch(0.274 0.006 286.033);
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
+
+  /* Syntax highlighting tokens (dark mode — crisp contrast on dark zinc surfaces). */
+  --syntax-keyword: oklch(0.77 0.15 302);
+  --syntax-tag: oklch(0.77 0.15 20);
+  --syntax-property: oklch(0.78 0.13 245);
+  --syntax-string: oklch(0.78 0.14 155);
+  --syntax-number: oklch(0.81 0.14 68);
+  --syntax-constant: oklch(0.79 0.13 205);
+  --syntax-function: oklch(0.78 0.14 275);
+  --syntax-comment: oklch(0.66 0.015 285.067);
+  --syntax-operator: oklch(0.79 0.06 235);
+  --syntax-invalid: var(--destructive);
 }
 
 @layer base {

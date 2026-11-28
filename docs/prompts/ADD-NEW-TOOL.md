@@ -31,9 +31,12 @@ or `password-generator` (non-text UI) as the reference implementation closest to
 5. `logic.test.ts`: happy paths, every option, empty/whitespace input, malformed input (assert the
    message), Unicode/emoji, min/max boundaries.
 6. `index.tsx`: default export `<Pascal>Tool`, wrapped in `ToolPageShell` with `onReset`; use
-   tool-kit components (`SplitPane`, `CodeTextarea`, `CopyButton`, `FileDropzone`); local state;
-   derive output with `useMemo` (no `setState` in `useEffect`); labelled inputs; works in dark mode
-   and on mobile.
+   tool-kit components (`SplitPane`, `CodeEditor` for any structured code/config/markup with the
+   matching `language` prop and optional `errorLine`, or `CodeTextarea` for plain unstructured text,
+   plus `OptionsBar`, `SelectOption`, `ToggleOption`, `CopyButton`, `FileDropzone`); local state;
+   derive output with `useMemo` (no `setState` in `useEffect`); labelled inputs; works in both light
+   and dark mode and on mobile. Never use a raw monochrome `<textarea>` for JSON, SQL, XML, HTML,
+   YAML, TOML, CSV, TypeScript, JavaScript, Markdown, `.env`, or CSS.
 7. Extra npm packages: `pnpm --filter @utilix/frontend add <pkg>`, imported only inside the tool folder.
 8. Run `pnpm check` from the repo root and confirm `frontend/dist/assets/<slug>-*.js` exists.
 9. If this tool is on the backlog, tick it in `docs/agent/06-roadmap-and-tasks.md`.

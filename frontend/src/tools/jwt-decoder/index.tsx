@@ -1,5 +1,6 @@
 import { CircleAlert, Clock, FileKey, ShieldCheck, ShieldX } from 'lucide-react';
 import { useId, useMemo, useRef, useState } from 'react';
+import { CodeEditor } from '@/components/tool-kit/CodeEditor';
 import { CodeTextarea } from '@/components/tool-kit/CodeTextarea';
 import { SelectOption } from '@/components/tool-kit/SelectOption';
 import { SplitPane } from '@/components/tool-kit/SplitPane';
@@ -117,6 +118,8 @@ export default function JwtDecoderTool() {
           minHeightClassName="min-h-28"
         />
 
+        {token.trim() !== '' && <JwtColoredSegments rawToken={token} />}
+
         {decoded && (
           <>
             <div className="flex flex-wrap items-center gap-2" role="status">
@@ -136,8 +139,20 @@ export default function JwtDecoderTool() {
             </div>
 
             <SplitPane>
-              <CodeTextarea label="Header" value={prettyJson(decoded.header)} minHeightClassName="min-h-40" />
-              <CodeTextarea label="Payload" value={prettyJson(decoded.payload)} minHeightClassName="min-h-40" />
+              <CodeEditor
+                label="Header"
+                language="json"
+                value={prettyJson(decoded.header)}
+                readOnly
+                minHeightClassName="min-h-44"
+              />
+              <CodeEditor
+                label="Payload"
+                language="json"
+                value={prettyJson(decoded.payload)}
+                readOnly
+                minHeightClassName="min-h-44"
+              />
             </SplitPane>
 
             {claims.length > 0 && (
@@ -207,6 +222,56 @@ export default function JwtDecoderTool() {
         )}
       </div>
     </ToolPageShell>
+  );
+}
+
+function JwtColoredSegments({ rawToken }: { rawToken: string }) {
+  const trimmed = rawToken.trim();
+  const bearerMatch = /^(bearer\s+)/i.exec(trimmed);
+  const bearerPrefix = bearerMatch?.[1] ?? '';
+  const body = trimmed.slice(bearerPrefix.length);
+  const parts = body.split('.');
+
+  const segmentStyles = [
+    'text-[var(--syntax-tag)]',
+    'text-[var(--syntax-keyword)]',
+    'text-[var(--syntax-constant)]',
+  ];
+
+  return (
+    <section
+      aria-label="Color-coded JWT segments"
+      className="flex flex-col gap-2 rounded-lg border bg-card px-4 py-3"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span className="font-medium text-muted-foreground">Encoded JWT segments</span>
+        <div className="flex flex-wrap items-center gap-3 font-medium">
+          <span className="flex items-center gap-1.5 text-[var(--syntax-tag)]">
+            <span className="size-2 rounded-full bg-[var(--syntax-tag)]" aria-hidden />
+            Header
+          </span>
+          <span className="flex items-center gap-1.5 text-[var(--syntax-keyword)]">
+            <span className="size-2 rounded-full bg-[var(--syntax-keyword)]" aria-hidden />
+            Payload
+          </span>
+          <span className="flex items-center gap-1.5 text-[var(--syntax-constant)]">
+            <span className="size-2 rounded-full bg-[var(--syntax-constant)]" aria-hidden />
+            Signature
+          </span>
+        </div>
+      </div>
+      <div className="font-mono text-[13px] leading-relaxed break-all">
+        {bearerPrefix && <span className="text-muted-foreground">{bearerPrefix}</span>}
+        {parts.map((segment, index) => (
+          <span key={index}>
+            {index > 0 && <span className="px-0.5 font-bold text-muted-foreground">.</span>}
+            <span className={segmentStyles[index] ?? 'text-destructive underline'}>
+              {segment}
+            </span>
+          </span>
+        ))}
+      </div>
+    </section>
   );
 }
 

@@ -99,7 +99,7 @@ export function analyzeCron(input: string, options: CronOptions): CronAnalysis {
     return { expression, description: null, nextRuns: [], error: cleanError(error) };
   }
 
-  let description: string | null = null;
+  let description: string;
   try {
     description = cronstrue.toString(expression, {
       use24HourTimeFormat: options.use24Hour,

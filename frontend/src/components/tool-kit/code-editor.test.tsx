@@ -1,0 +1,152 @@
+import { StringStream, type StreamParser } from '@codemirror/language';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { CodeEditor, detectLanguageFromFilename } from './CodeEditor';
+import { loadLanguageExtension } from './language-loaders';
+import { csvStreamParser } from './languages/csv';
+import { envStreamParser } from './languages/env';
+import { tomlStreamParser } from './languages/toml';
+
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+function tokenizeLines<S>(parser: StreamParser<S>, text: string): { token: string | null; text: string }[] {
+  if (!parser.startState) throw new Error('Parser missing startState');
+  const state = parser.startState(2);
+  const results: { token: string | null; text: string }[] = [];
+  for (const line of text.split('\n')) {
+    const stream = new StringStream(line, 2, 2);
+    while (!stream.eol()) {
+      stream.start = stream.pos;
+      const token = parser.token(stream, state);
+      results.push({ token, text: stream.current() });
+    }
+  }
+  return results;
+}
+
+describe('detectLanguageFromFilename', () => {
+  it.each([
+    ['data.json', 'json'],
+    ['tsconfig.JSONC', 'json'],
+    ['query.sql', 'sql'],
+    ['catalog.xml', 'xml'],
+    ['logo.svg', 'xml'],
+    ['index.html', 'html'],
+    ['docker-compose.yml', 'yaml'],
+    ['config.yaml', 'yaml'],
+    ['Cargo.toml', 'toml'],
+    ['export.csv', 'csv'],
+    ['types.ts', 'typescript'],
+    ['Component.tsx', 'typescript'],
+    ['script.js', 'javascript'],
+    ['README.md', 'markdown'],
+    ['.env', 'env'],
+    ['.env.example', 'env'],
+    ['config/production.env', 'env'],
+    ['styles.css', 'css'],
+    ['notes.txt', 'plain'],
+    ['archive.tar.gz', 'plain'],
+    ['', 'plain'],
+  ] as const)('maps %j -> %s', (filename, expected) => {
+    expect(detectLanguageFromFilename(filename)).toBe(expected);
+  });
+});
+
+describe('custom stream tokenizers', () => {
+  it('tokenizes .env comments, export keyword, keys, operators, booleans, numbers, and strings', () => {
+    const tokens = tokenizeLines(
+      envStreamParser,
+      '# Database\nexport DB_PORT=5432 # default\nDEBUG=true\nAPI_KEY="sk_${ENV}"',
+    );
+    expect(tokens.some((t) => t.token === 'comment' && t.text === '# Database')).toBe(true);
+    expect(tokens.some((t) => t.token === 'keyword' && t.text === 'export')).toBe(true);
+    expect(tokens.some((t) => t.token === 'property' && t.text === 'DB_PORT')).toBe(true);
+    expect(tokens.some((t) => t.token === 'operator' && t.text === '=')).toBe(true);
+    expect(tokens.some((t) => t.token === 'number' && t.text === '5432')).toBe(true);
+    expect(tokens.some((t) => t.token === 'bool' && t.text === 'true')).toBe(true);
+    expect(tokens.some((t) => t.token === 'string' && t.text === '"sk_${ENV}"')).toBe(true);
+  });
+
+  it('tokenizes TOML headers, keys, strings, numbers, booleans, and comments', () => {
+    const tokens = tokenizeLines(
+      tomlStreamParser,
+      '[database]\nhost = "localhost"\nport = 5432\nenabled = true # active',
+    );
+    expect(tokens.some((t) => t.token === 'header' && t.text === '[database]')).toBe(true);
+    expect(tokens.some((t) => t.token === 'property' && t.text === 'host')).toBe(true);
+    expect(tokens.some((t) => t.token === 'string' && t.text === '"localhost"')).toBe(true);
+    expect(tokens.some((t) => t.token === 'number' && t.text === '5432')).toBe(true);
+    expect(tokens.some((t) => t.token === 'bool' && t.text === 'true')).toBe(true);
+    expect(tokens.some((t) => t.token === 'comment' && t.text === '# active')).toBe(true);
+  });
+
+  it('tokenizes CSV headers, delimiters, quoted fields, numbers, and booleans', () => {
+    const tokens = tokenizeLines(csvStreamParser, 'id,name,active\n42,"Lovelace, Ada",true');
+    expect(tokens.filter((t) => t.token === 'property').map((t) => t.text)).toEqual([
+      'id',
+      'name',
+      'active',
+    ]);
+    expect(tokens.some((t) => t.token === 'number' && t.text === '42')).toBe(true);
+    expect(tokens.some((t) => t.token === 'string' && t.text === '"Lovelace, Ada"')).toBe(true);
+    expect(tokens.some((t) => t.token === 'bool' && t.text === 'true')).toBe(true);
+  });
+});
+
+describe('loadLanguageExtension', () => {
+  it('dynamically resolves extensions for supported languages and SQL dialects', async () => {
+    expect(await loadLanguageExtension('plain')).toEqual([]);
+    expect(await loadLanguageExtension('json')).toBeDefined();
+    expect(await loadLanguageExtension('sql', 'mysql')).toBeDefined();
+    expect(await loadLanguageExtension('env')).toBeDefined();
+    expect(await loadLanguageExtension('toml')).toBeDefined();
+    expect(await loadLanguageExtension('csv')).toBeDefined();
+  });
+});
+
+describe('CodeEditor component', () => {
+  it('renders toolbar badge, stats, error banner, errorLine highlight, and clears editable content', async () => {
+    const user = userEvent.setup();
+    function Harness() {
+      const [value, setValue] = useState('{\n  "bad": \n}');
+      return (
+        <CodeEditor
+          label="JSON input"
+          language="json"
+          value={value}
+          onChange={setValue}
+          error="Line 2: Unexpected token"
+          errorLine={2}
+        />
+      );
+    }
+    const { container } = render(<Harness />);
+
+    expect(screen.getByText('JSON')).toBeInTheDocument();
+    expect(screen.getByText(/3 lines/)).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Line 2: Unexpected token');
+
+    // Wait for lazy CodeEditorInner to mount and apply `.cm-error-line` on line 2.
+    await waitFor(() => {
+      expect(container.querySelector('.cm-editor')).toBeInTheDocument();
+      expect(container.querySelector('.cm-error-line')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /clear/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/0 chars · 0 lines · 0 B/)).toBeInTheDocument();
+    });
+  });
+
+  it('renders read-only mode with Copy button and no Clear button', async () => {
+    render(<CodeEditor label="SQL output" language="sql" value="SELECT 1;" />);
+    await waitFor(() => {
+      expect(screen.getByLabelText('SQL output')).toHaveAttribute('aria-readonly', 'true');
+    });
+    expect(screen.getByText('SQL')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copy' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: /clear/i })).not.toBeInTheDocument();
+  });
+});

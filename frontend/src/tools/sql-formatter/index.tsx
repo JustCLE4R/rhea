@@ -1,6 +1,6 @@
 import { FileText } from 'lucide-react';
 import { useDeferredValue, useMemo, useState } from 'react';
-import { CodeTextarea } from '@/components/tool-kit/CodeTextarea';
+import { CodeEditor } from '@/components/tool-kit/CodeEditor';
 import { OptionsBar } from '@/components/tool-kit/OptionsBar';
 import { SelectOption } from '@/components/tool-kit/SelectOption';
 import { SplitPane } from '@/components/tool-kit/SplitPane';
@@ -66,17 +66,22 @@ export default function SqlFormatterTool() {
           <SelectOption label="Indent" value={indent} options={INDENT_OPTIONS} onValueChange={setIndent} triggerClassName="w-28" />
         </OptionsBar>
         <SplitPane>
-          <CodeTextarea
+          <CodeEditor
             label="SQL"
+            language="sql"
+            sqlDialect={dialect}
             value={input}
             onChange={setInput}
             placeholder="Paste a SQL query, e.g. select * from users where id = 1"
             error={result.error}
             minHeightClassName="min-h-[22rem] lg:min-h-[32rem]"
           />
-          <CodeTextarea
+          <CodeEditor
             label="Formatted SQL"
+            language="sql"
+            sqlDialect={dialect}
             value={result.output}
+            readOnly
             placeholder="Formatted SQL appears here"
             downloadFileName="query.sql"
             downloadMimeType="application/sql"

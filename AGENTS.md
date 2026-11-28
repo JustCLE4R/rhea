@@ -11,13 +11,13 @@ the specific doc in `docs/agent/` that the [task router](#5-task-router) points 
 
 | Area | Status |
 | --- | --- |
-| **Active phase** | **Phase 1 — Frontend Platform Foundation: implemented.** Next up: Phase 2 browser tools. |
-| Frontend (`frontend/`) | Done: app shell, auto-registry, tool-kit, 3 starter tools, 110 passing tests. |
+| **Active phase** | **Phase 2 — Browser Developer Utilities: implemented.** Next up: Phase 2 productivity tools. |
+| Frontend (`frontend/`) | Done: app shell, auto-registry, tool-kit (including lazy CodeMirror 6 `CodeEditor`), 19 tools (3 starter + 16 developer utilities). |
 | Shared (`shared/`) | Zod API contracts (RFC 9457 problem details, job schema), not yet consumed by a backend. |
 | Backend (`backend/`) | **Not started** (README placeholder only). Do NOT build until Phase 4 is requested. |
 | Deployment (`deploy/`) | Dockerfile, nginx.conf, compose written; config validated. **The Docker image has not yet been built or run**, so verify on first deploy (see `docs/agent/05`). |
-| Starter tools | `json-formatter`, `base64-codec`, `password-generator` |
-| Quality gate | `pnpm check` green; 110 tests; eager JS ≈ 197.5 KB gzip (budget 220 KB, `14`) |
+| Starter tools | `json-formatter`, `base64-codec`, `password-generator` (+ 16 Phase 2 developer utilities) |
+| Quality gate | `pnpm check` green; eager JS ≤ 220 KB gzip budget (`14`); CodeMirror & grammars split into async chunks |
 | CI | **None yet** (proposal in `15` §4) |
 
 **Out of scope until explicitly requested:** backend server, Prisma/MySQL, Redis/BullMQ,
@@ -48,8 +48,14 @@ authentication/accounts, GraphQL/tRPC, `@tanstack/react-query`, SSR/Next.js.
 8. **Infra safety.** Frontend and API share one origin (`/` and `/api/*`), never a sub-subdomain.
    Only the Nginx gateway publishes a host port, and only on `127.0.0.1:8080`. Never touch the
    host's `minecraft` MySQL database.
-9. **Verify before claiming done.** `pnpm check` must pass (see §4). Never claim success with
-   failing or skipped checks.
+9. **Syntax-highlighted code editors.** Structured-data and code tools MUST use the lazy-loaded
+   `@/components/tool-kit/CodeEditor` with the matching `language` prop (`json`, `sql`, `xml`,
+   `html`, `yaml`, `toml`, `csv`, `typescript`, `javascript`, `markdown`, `env`, `css`) — never a
+   raw monochrome `<textarea>` or `CodeTextarea` for code, markup, or config formats. Plain-text
+   tools continue using `CodeTextarea`. Never import `@codemirror/*` eagerly in `meta.ts`,
+   `AppShell`, `DashboardPage`, or `registry/`.
+10. **Verify before claiming done.** `pnpm check` must pass (see §4). Never claim success with
+    failing or skipped checks.
 
 ---
 

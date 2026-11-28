@@ -87,14 +87,15 @@ export default function JsonFormatterTool() {           // default export, named
   return (
     <ToolPageShell meta={toolMeta} onReset={reset} actions={<Button …>Load sample</Button>}>
       <SplitPane>
-        <CodeTextarea label="Input" value={input} onChange={setInput} error={…} />
-        <CodeTextarea label="Output" value={result.output} downloadFileName="data.json" />
+        <CodeEditor label="Input" language="json" value={input} onChange={setInput} error={…} errorLine={result.error?.line} />
+        <CodeEditor label="Output" language="json" value={result.output} readOnly downloadFileName="data.json" />
       </SplitPane>
     </ToolPageShell>
   );
 }
 ```
 - Always wrap in `<ToolPageShell meta={toolMeta}>` (import `toolMeta` from `./meta`; that's allowed).
+- **Use `CodeEditor` for code, markup, and structured config:** any panel editing or displaying JSON, SQL, XML/SVG, HTML, YAML, TOML, CSV, TypeScript, JavaScript, Markdown, `.env`, or CSS must use `@/components/tool-kit/CodeEditor` with the matching `language` prop (and pass `errorLine` when the parser reports a 1-based line number). Keep `CodeTextarea` for plain, unstructured text only. Never import `@codemirror/*` directly in `meta.ts` or app shell files — rely on `CodeEditor`'s dynamic `language-loaders.ts`.
 - State is local. Derive outputs with `useMemo`. If an output must be regenerated (randomness),
   do it **in the event handler** that changes the options, never with `setState` inside `useEffect`
   (the React Compiler lint rule `react-hooks/set-state-in-effect` fails the build).
@@ -196,15 +197,17 @@ pnpm create-tool --help
 4. Empty state, invalid input, very large input, mobile viewport, and dark mode all handled
    (archetype, states and accessibility: `12-ui-ux-and-accessibility.md`; untrusted input, HTML,
    files, crypto: `13-security-and-privacy.md`; tool chunk ≤ 50 KB gzip: `14` §2).
-5. Logic tests cover the cases in §2; the registry test passes automatically.
-6. `pnpm check` passes, and `frontend/dist/assets/<slug>-*.js` exists.
-7. If the tool introduced a new reusable pattern, consider promoting it to `tool-kit/` (separate
+5. Structured code/markup/config panels use `CodeEditor` with the matching `language` prop (never a raw monochrome `<textarea>`), and language grammars stay dynamically loaded in async chunks.
+6. Logic tests cover the cases in §2; the registry test passes automatically.
+7. `pnpm check` passes, and `frontend/dist/assets/<slug>-*.js` exists.
+8. If the tool introduced a new reusable pattern, consider promoting it to `tool-kit/` (separate
    change, with tests) and document it in `07-codebase-reference.md`.
-8. Tick the tool in `06-roadmap-and-tasks.md` if it was on the backlog.
+9. Tick the tool in `06-roadmap-and-tasks.md` if it was on the backlog.
 
 ### Self-review checklist (paste into your final message)
 - [ ] `meta.ts` imports only react / lucide-react / registry types
 - [ ] No `setState` in effects; outputs derived via `useMemo` or handler updates
+- [ ] Code/structured-data panels use `CodeEditor` with the right `language` prop (`CodeTextarea` for plain text only)
 - [ ] Inputs labelled; errors `role="alert"`; icon buttons have `aria-label`
 - [ ] Copy/Download use tool-kit components
 - [ ] Reset restores every option

@@ -17,6 +17,7 @@ see `07-codebase-reference.md`. For step-by-step changes, see `08-recipes.md`.
 | Components | shadcn/ui (new-york, zinc) on `radix-ui` umbrella package | Generated into `src/components/ui/` |
 | Animations | `tw-animate-css` | Imported in `index.css` |
 | Icons | `lucide-react` | One icon per tool in `meta.ts` |
+| Code editor | CodeMirror **6** (`@codemirror/*`, `@lezer/highlight`) | Lazy-loaded via `tool-kit/CodeEditor`; grammars loaded dynamically on demand |
 | Command palette | `cmdk` (via shadcn `command`) | ⌘K / Ctrl+K / `/` |
 | Toasts | `sonner` (via shadcn `sonner`) | Themed from our store, not `next-themes` |
 | Routing | `@tanstack/react-router` (code-based) | No file-based router plugin |
@@ -87,12 +88,23 @@ Every tool composes these so UX stays uniform. Prop details: `07-codebase-refere
 | --- | --- |
 | `ToolPageShell` | **Required** wrapper of every tool UI: breadcrumb, icon, title, description, category + execution badges, favorite toggle, optional `actions` (e.g. "Load sample") and `onReset` (renders a Reset button). Sets `document.title`. |
 | `SplitPane` | Input/output side-by-side on `lg+`, stacked on mobile. |
-| `CodeTextarea` | Monospace text input or (without `onChange`) read-only output. Shows char/line/byte counts, Clear, optional Download, Copy (default on for read-only), error banner (`role="alert"`). |
+| `CodeEditor` | **Required for structured data, code, markup, and config.** Lazy-loaded CodeMirror 6 editor with language badge, char/line/byte stats, Clear, Copy, optional Download, inline error banner, and `errorLine` row highlighting. |
+| `CodeTextarea` | Plain-text monospace `<textarea>` input or read-only output for unstructured text (Base64, raw strings, URLs, hashes, word counters). Shows char/line/byte counts, Clear, optional Download, Copy, and error banner (`role="alert"`). |
+| `OptionsBar` / `SelectOption` / `ToggleOption` | Standard bordered strip and labelled select/switch controls for tool options. |
 | `CopyButton` | Copy any string. Checkmark for 1.5 s + toast. Icon-only unless `label` is given. Disabled when the value is empty. |
 | `FileDropzone` | Drag-and-drop + click/keyboard file picking with `accept`/`maxSizeBytes` validation. Use it for future image/PDF/media tools. |
 | `ExecutionModeBadge` | "Local"/"Server" pill (`short`) or descriptive badge (`long`). |
 | `FavoriteButton` | Star toggle wired to the store (`icon` or `labeled`). |
 | `ToolErrorBoundary` / `ToolSkeleton` | Used by `ToolHostPage`. Tools don't render these themselves. |
+
+### `CodeEditor` vs. `CodeTextarea` (decision rule & architecture)
+- **Use `CodeEditor`** whenever a panel edits or displays structured code, config, or markup:
+  - `CodeLanguage`: `'plain' | 'json' | 'sql' | 'xml' | 'html' | 'yaml' | 'toml' | 'csv' | 'typescript' | 'javascript' | 'markdown' | 'env' | 'css'`
+  - Key props: `label`, `value`, `onChange?`, `language`, `sqlDialect?` (`'postgresql' | 'mysql' | 'sqlite' | 'sql'`), `readOnly?`, `placeholder?`, `minHeight?`, `maxHeight?`, `minHeightClassName?`, `lineNumbers?` (default `true`), `wordWrap?` (default `true`), `error?`, `errorLine?` (1-based offending line highlighted softly in red), `downloadFileName?`, `downloadMimeType?`, `copyable?`, `actions?`.
+  - Helper: `detectLanguageFromFilename(filename: string): CodeLanguage` maps extensions (`.json`, `.sql`, `.xml`, `.svg`, `.html`, `.yml`, `.yaml`, `.toml`, `.csv`, `.ts`, `.tsx`, `.js`, `.md`, `.env`, `.css`, etc.) to `CodeLanguage`.
+  - **Dynamic grammar loading:** `CodeEditor.tsx` lazy-loads `CodeEditorInner.tsx` via `React.lazy`, and `language-loaders.ts` imports each grammar on demand (`async () => import(...)`) so opening `json-formatter` downloads only the JSON grammar and never pulls SQL, XML, or Markdown into the bundle. Never import `@codemirror/*` in `meta.ts`, `AppShell`, `DashboardPage`, or `registry/`.
+  - **Light & dark syntax theme:** powered by semantic `--syntax-*` OKLCH CSS variables in `src/index.css` (`:root` and `.dark`) plus a `MutationObserver` on `html.dark` so keywords/tags, property keys/attributes, strings, numbers, booleans/null, comments, operators, and invalid tokens switch themes instantly with high contrast.
+- **Use `CodeTextarea`** only for plain, unstructured text (e.g. Base64 text, URL encoding, hash text input, plain string escaping, word/line utilities) where language syntax coloring does not apply.
 
 ---
 

@@ -1,6 +1,6 @@
 import { CheckCircle2, FileJson, XCircle } from 'lucide-react';
 import { useDeferredValue, useId, useMemo, useState } from 'react';
-import { CodeTextarea } from '@/components/tool-kit/CodeTextarea';
+import { CodeEditor } from '@/components/tool-kit/CodeEditor';
 import { SplitPane } from '@/components/tool-kit/SplitPane';
 import { ToolPageShell } from '@/components/tool-kit/ToolPageShell';
 import { Button } from '@/components/ui/button';
@@ -118,17 +118,21 @@ export default function JsonFormatterTool() {
         </div>
 
         <SplitPane>
-          <CodeTextarea
+          <CodeEditor
             label="Input"
+            language="json"
             value={input}
             onChange={setInput}
             placeholder='Paste JSON here, e.g. {"hello": "world"}'
             error={result.error ? formatJsonError(result.error) : null}
+            errorLine={result.error?.line}
             minHeightClassName="min-h-[22rem] lg:min-h-[32rem]"
           />
-          <CodeTextarea
+          <CodeEditor
             label="Output"
+            language="json"
             value={result.output}
+            readOnly
             placeholder="Formatted JSON appears here"
             downloadFileName={minify ? 'data.min.json' : 'data.json'}
             downloadMimeType="application/json"

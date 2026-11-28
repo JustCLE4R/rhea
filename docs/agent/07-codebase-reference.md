@@ -74,6 +74,37 @@ Breadcrumb (Dashboard / Category / Tool), icon, `h1` name, description, category
 `ExecutionModeBadge variant="long"`, then `actions`, a Reset button (if `onReset`), and the labeled
 `FavoriteButton`. Sets `document.title` to `"<name> · Tools"` and restores it on unmount.
 
+### `CodeEditor`
+```ts
+type CodeLanguage =
+  | 'plain' | 'json' | 'sql' | 'xml' | 'html' | 'yaml' | 'toml'
+  | 'csv' | 'typescript' | 'javascript' | 'markdown' | 'env' | 'css';
+type SqlEditorDialect = 'postgresql' | 'mysql' | 'sqlite' | 'sql';
+
+{
+  label: string; value: string;
+  onChange?: (value: string) => void;   // omit (or pass readOnly) → read-only output block
+  language: CodeLanguage;
+  sqlDialect?: SqlEditorDialect;        // default 'postgresql' when language === 'sql'
+  readOnly?: boolean;
+  placeholder?: string;
+  minHeight?: string; maxHeight?: string;
+  minHeightClassName?: string;          // default 'min-h-72'
+  lineNumbers?: boolean;                // default true
+  wordWrap?: boolean;                   // default true
+  error?: string | null;                // red banner (role="alert") + aria-invalid
+  errorLine?: number;                   // 1-based line highlighted softly in red
+  downloadFileName?: string;            // shows Download button
+  downloadMimeType?: string;            // default 'text/plain'
+  copyable?: boolean;                   // default: true when read-only
+  actions?: ReactNode;
+  className?: string; id?: string;
+}
+detectLanguageFromFilename(filename: string): CodeLanguage
+LANGUAGE_LABELS: Record<CodeLanguage, string>
+```
+Lazy-loads `CodeEditorInner` (`React.lazy` + `<Suspense>`) and dynamically imports only the active language grammar via `language-loaders.ts`.
+
 ### `CodeTextarea`
 ```ts
 {

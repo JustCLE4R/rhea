@@ -1,12 +1,13 @@
 import { Download, FileText } from 'lucide-react';
 import { useDeferredValue, useMemo, useState } from 'react';
-import { CodeTextarea } from '@/components/tool-kit/CodeTextarea';
+import { CodeEditor } from '@/components/tool-kit/CodeEditor';
 import { CopyButton } from '@/components/tool-kit/CopyButton';
 import { OptionsBar } from '@/components/tool-kit/OptionsBar';
 import { SplitPane } from '@/components/tool-kit/SplitPane';
 import { ToggleOption } from '@/components/tool-kit/ToggleOption';
 import { ToolPageShell } from '@/components/tool-kit/ToolPageShell';
 import { Button } from '@/components/ui/button';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { downloadText } from '@/lib/download';
 import { formatNumber } from '@/lib/format';
 import {
@@ -38,6 +39,7 @@ export default function MarkdownPreviewerTool() {
   const [markdown, setMarkdown] = useState('');
   const [breaks, setBreaks] = useState(DEFAULT_RENDER_OPTIONS.breaks);
   const [allowRemoteImages, setAllowRemoteImages] = useState(DEFAULT_RENDER_OPTIONS.allowRemoteImages);
+  const [outputTab, setOutputTab] = useState<'preview' | 'html'>('preview');
 
   const deferred = useDeferredValue(markdown);
   const html = useMemo(() => renderMarkdown(deferred, { breaks, allowRemoteImages }), [deferred, breaks, allowRemoteImages]);
@@ -47,6 +49,7 @@ export default function MarkdownPreviewerTool() {
     setMarkdown('');
     setBreaks(DEFAULT_RENDER_OPTIONS.breaks);
     setAllowRemoteImages(DEFAULT_RENDER_OPTIONS.allowRemoteImages);
+    setOutputTab('preview');
   }
 
   return (
@@ -75,8 +78,9 @@ export default function MarkdownPreviewerTool() {
           </span>
         </OptionsBar>
         <SplitPane>
-          <CodeTextarea
+          <CodeEditor
             label="Markdown"
+            language="markdown"
             value={markdown}
             onChange={setMarkdown}
             placeholder="# Start writing Markdown…"
@@ -85,30 +89,97 @@ export default function MarkdownPreviewerTool() {
             minHeightClassName="min-h-[24rem] lg:min-h-[36rem]"
           />
           <div className="flex min-w-0 flex-col gap-2">
-            <div className="flex min-h-8 items-center justify-between gap-2">
-              <span className="text-sm font-medium">Preview</span>
-              <div className="flex items-center gap-1">
-                <CopyButton value={html} label="Copy HTML" variant="ghost" />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={!html}
-                  onClick={() => downloadText(buildHtmlDocument(html, extractTitle(markdown)), 'document.html', 'text/html')}
+            {outputTab === 'preview' ? (
+              <>
+                <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
+                  <Tabs
+                    value={outputTab}
+                    onValueChange={(val) => setOutputTab(val === 'html' ? 'html' : 'preview')}
+                  >
+                    <TabsList aria-label="Output view" className="h-7">
+                      <TabsTrigger value="preview" className="text-xs">
+                        Preview
+                      </TabsTrigger>
+                      <TabsTrigger value="html" className="text-xs">
+                        HTML
+                      </TabsTrigger>
+                    </TabsList>
+                  </Tabs>
+                  <div className="flex items-center gap-1">
+                    <CopyButton value={html} label="Copy HTML" variant="ghost" />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={!html}
+                      onClick={() =>
+                        downloadText(
+                          buildHtmlDocument(html, extractTitle(markdown)),
+                          'document.html',
+                          'text/html',
+                        )
+                      }
+                    >
+                      <Download aria-hidden />
+                      Export HTML
+                    </Button>
+                  </div>
+                </div>
+                <div
+                  className="min-h-[24rem] overflow-auto rounded-md border bg-card px-4 py-2 lg:min-h-[36rem]"
+                  aria-label="Rendered Markdown preview"
                 >
-                  <Download aria-hidden />
-                  Export HTML
-                </Button>
-              </div>
-            </div>
-            <div className="min-h-[24rem] overflow-auto rounded-md border bg-card px-4 py-2 lg:min-h-[36rem]" aria-label="Rendered Markdown preview">
-              {html ? (
-                // Safe: `html` is sanitized by DOMPurify in renderMarkdown().
-                <div className={PROSE} dangerouslySetInnerHTML={{ __html: html }} />
-              ) : (
-                <p className="py-2 text-sm text-muted-foreground">The preview appears here.</p>
-              )}
-            </div>
+                  {html ? (
+                    // Safe: `html` is sanitized by DOMPurify in renderMarkdown().
+                    <div className={PROSE} dangerouslySetInnerHTML={{ __html: html }} />
+                  ) : (
+                    <p className="py-2 text-sm text-muted-foreground">The preview appears here.</p>
+                  )}
+                </div>
+              </>
+            ) : (
+              <CodeEditor
+                label="Sanitized HTML"
+                language="html"
+                value={html}
+                readOnly
+                placeholder="Sanitized HTML output appears here"
+                minHeightClassName="min-h-[24rem] lg:min-h-[36rem]"
+                actions={
+                  <>
+                    <Tabs
+                      value={outputTab}
+                      onValueChange={(val) => setOutputTab(val === 'html' ? 'html' : 'preview')}
+                    >
+                      <TabsList aria-label="Output view" className="h-7">
+                        <TabsTrigger value="preview" className="text-xs">
+                          Preview
+                        </TabsTrigger>
+                        <TabsTrigger value="html" className="text-xs">
+                          HTML
+                        </TabsTrigger>
+                      </TabsList>
+                    </Tabs>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={!html}
+                      onClick={() =>
+                        downloadText(
+                          buildHtmlDocument(html, extractTitle(markdown)),
+                          'document.html',
+                          'text/html',
+                        )
+                      }
+                    >
+                      <Download aria-hidden />
+                      Export HTML
+                    </Button>
+                  </>
+                }
+              />
+            )}
           </div>
         </SplitPane>
         <p className="text-xs text-muted-foreground">

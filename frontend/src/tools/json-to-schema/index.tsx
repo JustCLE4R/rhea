@@ -1,6 +1,6 @@
 import { FileJson } from 'lucide-react';
 import { useDeferredValue, useId, useMemo, useState } from 'react';
-import { CodeTextarea } from '@/components/tool-kit/CodeTextarea';
+import { CodeEditor } from '@/components/tool-kit/CodeEditor';
 import { OptionsBar } from '@/components/tool-kit/OptionsBar';
 import { SplitPane } from '@/components/tool-kit/SplitPane';
 import { ToggleOption } from '@/components/tool-kit/ToggleOption';
@@ -80,17 +80,20 @@ export default function JsonToSchemaTool() {
           />
         </OptionsBar>
         <SplitPane>
-          <CodeTextarea
+          <CodeEditor
             label="JSON"
+            language="json"
             value={input}
             onChange={setInput}
             placeholder='Paste sample JSON, e.g. {"id": 1, "name": "Ada"}'
             error={result.error}
             minHeightClassName="min-h-[22rem] lg:min-h-[32rem]"
           />
-          <CodeTextarea
+          <CodeEditor
             label={mode === 'zod' ? 'Zod schema' : 'TypeScript'}
+            language="typescript"
             value={result.output}
+            readOnly
             placeholder="Generated types appear here"
             downloadFileName={mode === 'zod' ? 'schema.ts' : 'types.ts'}
             downloadMimeType="text/typescript"

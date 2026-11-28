@@ -1,6 +1,6 @@
 import { CheckCircle2, FileText, XCircle } from 'lucide-react';
 import { useDeferredValue, useMemo, useState } from 'react';
-import { CodeTextarea } from '@/components/tool-kit/CodeTextarea';
+import { CodeEditor } from '@/components/tool-kit/CodeEditor';
 import { OptionsBar } from '@/components/tool-kit/OptionsBar';
 import { SelectOption } from '@/components/tool-kit/SelectOption';
 import { SplitPane } from '@/components/tool-kit/SplitPane';
@@ -63,17 +63,21 @@ export default function XmlFormatterTool() {
           )}
         </OptionsBar>
         <SplitPane>
-          <CodeTextarea
+          <CodeEditor
             label="XML"
+            language="xml"
             value={input}
             onChange={setInput}
             placeholder="Paste XML here, e.g. <note><to>Ada</to></note>"
             error={result.error ? formatXmlError(result.error) : null}
+            errorLine={result.error?.line}
             minHeightClassName="min-h-[22rem] lg:min-h-[32rem]"
           />
-          <CodeTextarea
+          <CodeEditor
             label={minify ? 'Minified XML' : 'Formatted XML'}
+            language="xml"
             value={result.output}
+            readOnly
             placeholder="Formatted XML appears here"
             downloadFileName={minify ? 'document.min.xml' : 'document.xml'}
             downloadMimeType="application/xml"

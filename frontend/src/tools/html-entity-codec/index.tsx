@@ -1,5 +1,6 @@
 import { ArrowLeftRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { CodeEditor } from '@/components/tool-kit/CodeEditor';
 import { CodeTextarea } from '@/components/tool-kit/CodeTextarea';
 import { OptionsBar } from '@/components/tool-kit/OptionsBar';
 import { SplitPane } from '@/components/tool-kit/SplitPane';
@@ -64,13 +65,38 @@ export default function HtmlEntityCodecTool() {
           {result.unknown.length > 0 && ` Unknown, left unchanged: ${result.unknown.slice(0, 5).join(' ')}${result.unknown.length > 5 ? ' …' : ''}`}
         </p>
         <SplitPane>
-          <CodeTextarea
-            label={isEncode ? 'Text' : 'HTML with entities'}
-            value={input}
-            onChange={setInput}
-            placeholder={isEncode ? 'Text to escape, e.g. <b>Tom & Jerry</b>' : 'HTML to decode, e.g. &lt;b&gt;&amp;copy;'}
-          />
-          <CodeTextarea label={isEncode ? 'Escaped HTML' : 'Decoded text'} value={result.output} placeholder="Result appears here" />
+          {isEncode ? (
+            <>
+              <CodeEditor
+                label="Text / HTML"
+                language="html"
+                value={input}
+                onChange={setInput}
+                placeholder="Text or HTML to escape, e.g. <b>Tom & Jerry</b>"
+              />
+              <CodeTextarea
+                label="Escaped HTML entities"
+                value={result.output}
+                placeholder="Result appears here"
+              />
+            </>
+          ) : (
+            <>
+              <CodeTextarea
+                label="HTML with entities"
+                value={input}
+                onChange={setInput}
+                placeholder="HTML to decode, e.g. &lt;b&gt;&amp;copy;"
+              />
+              <CodeEditor
+                label="Decoded HTML"
+                language="html"
+                value={result.output}
+                readOnly
+                placeholder="Decoded HTML appears here"
+              />
+            </>
+          )}
         </SplitPane>
       </div>
     </ToolPageShell>

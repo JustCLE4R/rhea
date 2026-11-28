@@ -1,6 +1,6 @@
 import { ArrowLeftRight, FileText } from 'lucide-react';
 import { useDeferredValue, useMemo, useState } from 'react';
-import { CodeTextarea } from '@/components/tool-kit/CodeTextarea';
+import { CodeEditor } from '@/components/tool-kit/CodeEditor';
 import { OptionsBar } from '@/components/tool-kit/OptionsBar';
 import { SelectOption } from '@/components/tool-kit/SelectOption';
 import { SplitPane } from '@/components/tool-kit/SplitPane';
@@ -87,17 +87,21 @@ export default function DataFormatConverterTool() {
           />
         </OptionsBar>
         <SplitPane>
-          <CodeTextarea
+          <CodeEditor
             label={`Input (${FORMAT_LABELS[from]})`}
+            language={from}
             value={input}
             onChange={setInput}
             placeholder={`Paste ${FORMAT_LABELS[from]} here…`}
             error={result.error ? formatParseError(result.error, from) : null}
+            errorLine={result.error?.line}
             minHeightClassName="min-h-[22rem] lg:min-h-[30rem]"
           />
-          <CodeTextarea
+          <CodeEditor
             label={`Output (${FORMAT_LABELS[to]})`}
+            language={to}
             value={result.output}
+            readOnly
             placeholder={`${FORMAT_LABELS[to]} appears here`}
             downloadFileName={`data.${EXTENSIONS[to].ext}`}
             downloadMimeType={EXTENSIONS[to].mime}
