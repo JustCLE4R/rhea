@@ -1,0 +1,24 @@
+Read `AGENTS.md` and `docs/agent/03-tool-development.md` before writing code. Reuse `@/components/tool-kit/FileDropzone` across all file-based image tools.
+
+Build the **Image Tools** category (all `executionMode: 'browser'`, `category: 'image'`). All processing must happen 100% locally via HTML5 `Canvas` / `OffscreenCanvas`, `Blob`, and lightweight browser libraries — never upload images anywhere. Always revoke created `URL.createObjectURL(...)` handles on cleanup/unmount to prevent memory leaks.
+
+### Tools to Build (one isolated folder per slug under `apps/web/src/tools/`)
+1. `image-resizer` — **Image Resizer**: Upload PNG/JPG/WebP, resize by exact width/height or percentage slider with aspect-ratio lock, resampling preview, output format/quality choice, before/after dimensions & file size comparison, and download.
+2. `image-cropper` — **Image Cropper & Rotator**: Interactive crop frame with aspect ratio presets (Free, `1:1`, `16:9`, `4:3`, `9:16`), 90-degree rotate left/right, horizontal/vertical flip, live cropped preview, and PNG/JPG/WebP export.
+3. `image-compressor` — **Image Compressor**: Compress JPEG/WebP/PNG locally with quality slider, optional max dimension cap, live before/after file size savings percentage, visual side-by-side comparison, and batch compression support (`browser-image-compression` or Canvas pipeline).
+4. `image-format-converter` — **Image Format Converter**: Convert single or multiple images between PNG, JPEG, WebP, and BMP (plus SVG to raster PNG/WebP at configurable scale) using Canvas, with background fill color option when converting transparent PNG/SVG to JPEG.
+5. `image-to-base64` — **Image to Base64 / Data URI Converter**: Drop an image to get raw Base64, Data URI (`data:image/...`), HTML `<img>` snippet, and CSS `background-image` snippet with byte size readout; also support reverse decoding (paste Base64/Data URI to preview and download image).
+6. `favicon-generator` — **Favicon & App Icon Generator**: Upload one square logo (PNG/SVG/WebP), preview across sizes, and generate a downloadable `.zip` (`jszip`) containing `favicon.ico` (real binary ICO header wrapping 16x16 & 32x32 PNGs), `favicon-16x16.png`, `favicon-32x32.png`, `apple-touch-icon.png` (180x180), `android-chrome-192x192.png`, `android-chrome-512x512.png`, `site.webmanifest`, and copyable HTML `<link>` tags.
+7. `exif-viewer-stripper` — **EXIF Metadata Viewer & Stripper**: Parse and display camera, lens, exposure, dimensions, software, and GPS coordinates (with clear privacy highlight if GPS exists) using `exifr`; include a one-click **"Strip All Metadata & Download Clean Image"** action that re-encodes via Canvas.
+8. `image-color-picker` — **Image Color Picker & Dominant Palette**: Render uploaded image onto Canvas, allow hovering/clicking any pixel with a zoomed loupe cursor to sample exact HEX/RGB/HSL values, and automatically extract the top 6–8 dominant colors via color quantization in `logic.ts`.
+9. `image-watermark` — **Image Watermark Tool**: Overlay custom text or a secondary logo image onto a photo with position presets (corners, center, tiled diagonal grid), opacity, font size, rotation angle, color, and full-resolution Canvas export.
+10. `svg-optimizer` — **SVG Optimizer & Viewer**: Paste or upload raw SVG markup, toggle optimization passes (strip comments, editor metadata, empty groups, precision rounding, minify), show original vs. optimized byte reduction, live preview on checkerboard background, and copy/download clean SVG (`svgo/browser` or pure safe DOM/string optimizer if `svgo/browser` has Node polyfill issues — verify clean Vite browser build!).
+11. `aspect-ratio-calculator` — **Aspect Ratio Calculator**: Pure math tool calculating reduced ratio (`16:9`, `4:3`, `21:9`, etc.), proportional missing width/height when locking a ratio, common resolution presets (720p, 1080p, 4K, Instagram, YouTube), and visual box preview.
+
+### Strict Rules
+- Every tool folder MUST contain `meta.ts` (lightweight ONLY), `logic.ts` (pure TS math/helpers like aspect-ratio math, ICO binary encoder, color quantization, byte formatting), `logic.test.ts` (Vitest unit tests), and `index.tsx`.
+- NEVER edit router, sidebar, dashboard, or registry files manually.
+- NEVER import across tool folders.
+- Clean up every `URL.createObjectURL` via `useEffect` cleanup or explicit revoke calls.
+- Work in batches of 3–4 tools, verifying `pnpm typecheck` and `pnpm test` after each batch.
+- At the end, run `pnpm typecheck`, `pnpm lint`, `pnpm test`, and `pnpm build` (verify zero Node-builtin polyfill build errors and confirm every image tool is its own lazy JS chunk in `apps/web/dist/assets/`).
