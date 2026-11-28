@@ -41,6 +41,30 @@ describe('app shell integration', () => {
     expect(within(grid).getByRole('link', { name: 'Password Generator' })).toBeInTheDocument();
   });
 
+  it('filters the dashboard by execution mode pill (Local / Server)', async () => {
+    const user = userEvent.setup();
+    const router = renderApp('/');
+    const modeGroup = await screen.findByRole('group', { name: 'Filter by execution mode' });
+    const localPill = within(modeGroup).getByRole('button', { name: /^Local/ });
+    const serverPill = within(modeGroup).getByRole('button', { name: /^Server/ });
+
+    expect(localPill).toHaveAttribute('aria-pressed', 'false');
+    expect(serverPill).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(localPill);
+    expect(localPill).toHaveAttribute('aria-pressed', 'true');
+    expect(router.state.location.search).toEqual({ mode: 'local' });
+
+    await user.click(serverPill);
+    expect(serverPill).toHaveAttribute('aria-pressed', 'true');
+    expect(router.state.location.search).toEqual({ mode: 'server' });
+    expect(await screen.findByText('No matching tools')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(router.state.location.search).toEqual({});
+    expect(within(screen.getByRole('region', { name: 'Tools' })).getByRole('link', { name: 'JSON Formatter & Validator' })).toBeInTheDocument();
+  });
+
   it('lazy-loads a tool by slug and records it as recently used', async () => {
     renderApp('/tools/json-formatter');
     expect(

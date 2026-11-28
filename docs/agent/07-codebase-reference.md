@@ -206,7 +206,7 @@ variants: `default, destructive, outline, secondary, ghost, link`. `SelectTrigge
 | --- | --- |
 | `app/router` → `router` | The app router (browser history) |
 | `app/router` → `createAppRouter({ history? })` | Factory; tests pass `createMemoryHistory({ initialEntries: ['/tools/x'] })` |
-| `app/router` → `DashboardSearch` | `{ q?: string; category?: ToolCategory }` |
+| `app/router` → `DashboardSearch` / `ExecutionFilter` | `{ q?: string; category?: ToolCategory; mode?: 'local' \| 'server' }` |
 | `app/providers` → `Providers` | TooltipProvider + ThemeSync + `<Toaster position="bottom-right" closeButton />` |
 
 Integration-test pattern (from `app/app.test.tsx`):

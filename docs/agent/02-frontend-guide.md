@@ -57,7 +57,7 @@ see `07-codebase-reference.md`. For step-by-step changes, see `08-recipes.md`.
 | Sidebar | `layout/Sidebar.tsx`, `layout/SidebarNav.tsx` | Desktop (`md+`). `w-60` expanded / `w-14` icon rail (persisted `sidebarCollapsed`; tooltips when collapsed). Sections: Dashboard, Favorites (empty hint), Categories with live counts (**empty categories hidden**). Active links styled via `data-[status=active]`. The same `SidebarNav` renders in the mobile drawer (`onNavigate` closes it). |
 | Top bar | `layout/TopBar.tsx` | Mobile hamburger + brand; desktop collapse toggle; search trigger with `⌘K`/`Ctrl K` hint; `ThemeToggle`; Settings button. |
 | Command palette | `layout/CommandSearch.tsx` | `⌘K`/`Ctrl+K` toggles; `/` opens when focus isn't in an input. Empty query shows Favorites + Recently used, then All tools and Categories. Matching uses cmdk fuzzy scoring over name, descriptions, category id/name, and keywords (passed as `keywords`). Item values are prefixed (`favorite:`, `recent:`, `category:`, `nav:`) so duplicates across groups stay unique. Enter navigates to `/tools/$slug`. |
-| Dashboard | `pages/DashboardPage.tsx` | Header + filter input (URL `?q=`), Favorites and Recently used chip rows (hidden while filtering), category pills (URL `?category=`; empty categories hidden; counts reflect the current query), `ToolGrid`, empty state with "Clear filters". |
+| Dashboard | `pages/DashboardPage.tsx` | Header + filter input (URL `?q=`), Favorites and Recently used chip rows (hidden while filtering), category pills (URL `?category=`; empty categories hidden) + execution mode pills (`Local` / `Server` via URL `?mode=local\|server`; counts cross-filter live), `ToolGrid`, empty state with "Clear filters". |
 | Category page | `pages/CategoryPage.tsx` | `/category/$category`; unknown id → not-found; empty category → empty state. |
 | Tool host | `pages/ToolHostPage.tsx` | See `01-architecture.md` §5. |
 | Settings | `layout/SettingsDialog.tsx` | Theme radio group; Export JSON (`tools-preferences-YYYY-MM-DD.json`); Import JSON (≤256 KB, Zod-validated, toasts errors); Clear recently used. |
@@ -68,7 +68,7 @@ see `07-codebase-reference.md`. For step-by-step changes, see `08-recipes.md`.
 
 | Path | Component | Search params |
 | --- | --- | --- |
-| `/` | `DashboardPage` | `q?: string` (≤200 chars), `category?: ToolCategory` (invalid values dropped) |
+| `/` | `DashboardPage` | `q?: string` (≤200 chars), `category?: ToolCategory`, `mode?: 'local' \| 'server'` (invalid values dropped) |
 | `/category/$category` | `CategoryPage` | none |
 | `/tools/$slug` | `ToolHostPage` | none defined yet (tools may add their own later; see `08-recipes.md` §8) |
 | anything else | `NotFoundPage` | n/a |

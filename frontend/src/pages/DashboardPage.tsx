@@ -1,6 +1,7 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { Clock, SearchX, Star, X } from 'lucide-react';
+import { Clock, Cloud, Laptop, type LucideIcon, SearchX, Star, X } from 'lucide-react';
 import { useEffect } from 'react';
+import type { ExecutionFilter } from '@/app/router';
 import { EmptyState } from '@/components/catalog/EmptyState';
 import { ToolGrid } from '@/components/catalog/ToolCard';
 import { ToolChipRow } from '@/components/catalog/ToolChipRow';
@@ -9,18 +10,41 @@ import { Input } from '@/components/ui/input';
 import { SITE_NAME } from '@/lib/site';
 import { cn } from '@/lib/utils';
 import { categoryCounts, resolveToolIds, searchTools, toolRegistry } from '@/registry';
-import type { ToolCategory } from '@/registry/types';
+import type { ExecutionMode, ToolCategory } from '@/registry/types';
 import { usePreferences } from '@/store/preferences';
+
+const EXECUTION_FILTERS: readonly {
+  id: ExecutionFilter;
+  label: string;
+  icon: LucideIcon;
+  matches: (mode: ExecutionMode) => boolean;
+}[] = [
+  {
+    id: 'local',
+    label: 'Local',
+    icon: Laptop,
+    matches: (executionMode) => executionMode === 'browser',
+  },
+  {
+    id: 'server',
+    label: 'Server',
+    icon: Cloud,
+    matches: (executionMode) =>
+      executionMode === 'server-sync' || executionMode === 'server-async',
+  },
+];
 
 function FilterPill({
   active,
   label,
   count,
+  icon: Icon,
   onClick,
 }: {
   active: boolean;
   label: string;
   count: number;
+  icon?: LucideIcon;
   onClick: () => void;
 }) {
   return (
@@ -35,6 +59,7 @@ function FilterPill({
           : 'bg-card text-muted-foreground hover:bg-accent hover:text-accent-foreground',
       )}
     >
+      {Icon && <Icon className="size-3.5" aria-hidden />}
       {label}
       <span className={cn('tabular-nums', active ? 'opacity-80' : 'opacity-60')}>{count}</span>
     </button>
@@ -42,7 +67,7 @@ function FilterPill({
 }
 
 export function DashboardPage() {
-  const { q = '', category } = useSearch({ from: '/' });
+  const { q = '', category, mode } = useSearch({ from: '/' });
   const navigate = useNavigate({ from: '/' });
   const favoriteIds = usePreferences((state) => state.favorites);
   const recentIds = usePreferences((state) => state.recentTools);
@@ -52,12 +77,21 @@ export function DashboardPage() {
     document.title = SITE_NAME;
   }, []);
 
-  function updateSearch(next: { q?: string; category?: ToolCategory | undefined }) {
+  function updateSearch(next: {
+    q?: string;
+    category?: ToolCategory | undefined;
+    mode?: ExecutionFilter | undefined;
+  }) {
     const nextQuery = 'q' in next ? next.q : q;
     const nextCategory = 'category' in next ? next.category : category;
+    const nextMode = 'mode' in next ? next.mode : mode;
     void navigate({
       to: '/',
-      search: { q: nextQuery || undefined, category: nextCategory },
+      search: {
+        q: nextQuery || undefined,
+        category: nextCategory,
+        mode: nextMode,
+      },
       replace: true,
     });
   }
@@ -65,9 +99,18 @@ export function DashboardPage() {
   const favorites = resolveToolIds(favoriteIds);
   const recents = resolveToolIds(recentIds);
   const searched = searchTools(q);
-  const visible = category ? searched.filter((tool) => tool.category === category) : searched;
+  const activeModeFilter = EXECUTION_FILTERS.find((item) => item.id === mode);
+  const modeFiltered = activeModeFilter
+    ? searched.filter((tool) => activeModeFilter.matches(tool.executionMode))
+    : searched;
+  const categoryFiltered = category
+    ? searched.filter((tool) => tool.category === category)
+    : searched;
+  const visible = category
+    ? modeFiltered.filter((tool) => tool.category === category)
+    : modeFiltered;
   const pills = categoryCounts.filter((item) => item.count > 0);
-  const isFiltering = q.trim().length > 0 || category !== undefined;
+  const isFiltering = q.trim().length > 0 || category !== undefined || mode !== undefined;
 
   return (
     <div className="flex flex-col gap-8">
@@ -125,22 +168,39 @@ export function DashboardPage() {
       )}
 
       <section className="flex flex-col gap-4" aria-label="Tools">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by category">
-          <FilterPill
-            label="All"
-            count={searched.length}
-            active={category === undefined}
-            onClick={() => updateSearch({ category: undefined })}
-          />
-          {pills.map((item) => (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by category">
             <FilterPill
-              key={item.id}
-              label={item.name}
-              count={searched.filter((tool) => tool.category === item.id).length}
-              active={category === item.id}
-              onClick={() => updateSearch({ category: category === item.id ? undefined : item.id })}
+              label="All"
+              count={modeFiltered.length}
+              active={category === undefined}
+              onClick={() => updateSearch({ category: undefined })}
             />
-          ))}
+            {pills.map((item) => (
+              <FilterPill
+                key={item.id}
+                label={item.name}
+                count={modeFiltered.filter((tool) => tool.category === item.id).length}
+                active={category === item.id}
+                onClick={() => updateSearch({ category: category === item.id ? undefined : item.id })}
+              />
+            ))}
+          </div>
+
+          <span className="mx-1 hidden h-4 w-px bg-border sm:inline-block" aria-hidden />
+
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by execution mode">
+            {EXECUTION_FILTERS.map((item) => (
+              <FilterPill
+                key={item.id}
+                icon={item.icon}
+                label={item.label}
+                count={categoryFiltered.filter((tool) => item.matches(tool.executionMode)).length}
+                active={mode === item.id}
+                onClick={() => updateSearch({ mode: mode === item.id ? undefined : item.id })}
+              />
+            ))}
+          </div>
         </div>
 
         {visible.length > 0 ? (
@@ -149,7 +209,15 @@ export function DashboardPage() {
           <EmptyState
             icon={SearchX}
             title="No matching tools"
-            description={q ? `Nothing matches "${q}".` : 'No tools in this category yet.'}
+            description={
+              q
+                ? `Nothing matches "${q}".`
+                : mode === 'server'
+                  ? 'No server-processed tools match the current filters yet.'
+                  : mode === 'local'
+                    ? 'No local browser tools match the current filters.'
+                    : 'No tools in this category yet.'
+            }
             action={
               <Button
                 type="button"

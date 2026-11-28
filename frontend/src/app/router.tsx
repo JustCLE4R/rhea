@@ -21,9 +21,16 @@ const rootRoute = createRootRoute({
   notFoundComponent: () => <NotFoundPage />,
 });
 
+export type ExecutionFilter = 'local' | 'server';
+
+export function isExecutionFilter(value: string): value is ExecutionFilter {
+  return value === 'local' || value === 'server';
+}
+
 export interface DashboardSearch {
   q?: string;
   category?: ToolCategory;
+  mode?: ExecutionFilter;
 }
 
 const dashboardRoute = createRoute({
@@ -35,6 +42,10 @@ const dashboardRoute = createRoute({
     category:
       typeof search.category === 'string' && isToolCategory(search.category)
         ? search.category
+        : undefined,
+    mode:
+      typeof search.mode === 'string' && isExecutionFilter(search.mode)
+        ? search.mode
         : undefined,
   }),
 });
