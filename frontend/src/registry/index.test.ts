@@ -46,11 +46,22 @@ describe('tool registry integrity', () => {
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
   });
 
-  it('registers each tool folder under its own slug', () => {
-    const folders = Object.keys(import.meta.glob('../tools/*/meta.ts')).map(
-      (path) => path.split('/').at(-2) ?? '',
+  it('registers each tool folder under its matching category and slug', () => {
+    const entries = Object.entries(
+      import.meta.glob<{ toolMeta: { slug: string; category: string } }>('../tools/*/*/meta.ts', {
+        eager: true,
+      }),
     );
+    const folders = entries.map(([filePath]) => filePath.split('/').at(-2) ?? '');
     expect(folders.sort()).toEqual(toolRegistry.map((tool) => tool.slug).sort());
+
+    for (const [filePath, mod] of entries) {
+      const segments = filePath.split('/');
+      const categoryDir = segments.at(-3) ?? '';
+      const slugDir = segments.at(-2) ?? '';
+      expect(slugDir).toBe(mod.toolMeta.slug);
+      expect(categoryDir).toBe(mod.toolMeta.category);
+    }
   });
 });
 

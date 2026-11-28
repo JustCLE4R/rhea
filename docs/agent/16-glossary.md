@@ -4,14 +4,14 @@ Shared vocabulary used across the code and docs. Use these exact terms in code, 
 
 | Term | Meaning |
 | --- | --- |
-| **Tool** / **mini-tool** | One self-contained utility (e.g. JSON Formatter). Lives in `frontend/src/tools/<slug>/`. |
+| **Tool** / **mini-tool** | One self-contained utility (e.g. JSON Formatter). Lives in `frontend/src/tools/<category>/<slug>/`. |
 | **Slug** | Kebab-case tool identifier = folder name = URL segment (`/tools/<slug>`). Never renamed after release. |
 | **Tool id** | `ToolDefinition.id`; equals the slug; what favorites and recents store. |
 | **`meta.ts`** / **tool meta** | A tool's lightweight metadata (`toolMeta: ToolDefinition`), bundled eagerly into the dashboard. |
 | **`logic.ts`** | A tool's pure, framework-free business logic (unit-tested, Worker-friendly). |
 | **`index.tsx`** / **tool UI** | A tool's default-exported React component; becomes its own lazy chunk. |
 | **`ToolDefinition`** | The metadata contract every tool exports (`registry/types.ts`). |
-| **Registry** / **auto-registry** | `registry/index.ts`: discovers every `tools/*/meta.ts` via `import.meta.glob` and offers lookup/search helpers. |
+| **Registry** / **auto-registry** | `registry/index.ts`: discovers every `tools/*/*/meta.ts` via `import.meta.glob` and offers lookup/search helpers. |
 | **Zero-touch registration** | Adding a tool requires creating only its folder; no other files change. |
 | **Category** | Grouping of tools (`ToolCategory`): developer, productivity, generators, image, pdf, media, network, ai. Display data in `registry/categories.ts`. |
 | **Execution mode** | Where a tool runs: `browser` (local), `server-sync` (Phase 4 API), `server-async` (Phase 5 job). Shown by `ExecutionModeBadge`. |

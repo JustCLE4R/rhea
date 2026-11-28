@@ -93,8 +93,18 @@ Percentage/Discount/Loan Calculators (`percentage-calculator`, `loan-calculator`
   - [x] `wcag-contrast-checker` — WCAG 2.1 AA/AAA Contrast Checker & Accessible Shade Suggester
   - [x] `css-visual-generator` — CSS Gradient, Box Shadow & Border Radius Builder (+ Tailwind)
   - [x] `keypair-generator` — Web Crypto RSA / ECDSA / Ed25519 PEM Keypair Generator
-- [ ] **Image (Canvas / `exifr`):** Resizer, Cropper, Compressor, Format Converter (PNG/JPG/WebP),
-  Image to Base64, Favicon Generator, EXIF Viewer. Use `FileDropzone`.
+- [x] **Image (`--category image`, 11 tools implemented):**
+  - [x] `image-resizer` — Image Resizer (pixels / percentage + aspect-ratio lock)
+  - [x] `image-cropper` — Image Cropper & Rotator (aspect presets, 90° rotate, flip H/V)
+  - [x] `image-compressor` — Image Compressor (quality, max-dimension cap & batch savings)
+  - [x] `image-format-converter` — Image Format Converter (PNG/JPEG/WebP, pure 24/32-bit BMP & SVG rasterizer)
+  - [x] `image-to-base64` — Image ↔ Base64 / Data URI Converter (+ HTML & CSS `CodeEditor` snippets)
+  - [x] `favicon-generator` — Favicon & App Icon Generator (binary `favicon.ico`, PNGs, `site.webmanifest`, `.zip`)
+  - [x] `exif-viewer-stripper` — EXIF Metadata Viewer & One-Click Canvas Stripper (`exifr` + GPS alert)
+  - [x] `image-color-picker` — Image Pixel Color Picker (zoomed loupe) & Median-Cut Dominant Palette
+  - [x] `image-watermark` — Image Watermark Tool (text / logo, corners, center & diagonal tiled grid)
+  - [x] `svg-optimizer` — SVG Optimizer & Safe Isolated Blob Viewer
+  - [x] `aspect-ratio-calculator` — Aspect Ratio Calculator (GCD reduction, proportional solver & presets)
 - [ ] **Light PDF (`pdf-lib`, <25 MB):** merge & split in the browser; move heavy loops to a Web Worker.
 
 ---

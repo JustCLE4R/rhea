@@ -96,3 +96,14 @@ prevents phantom editor errors (`09` §2).
 pnpm 12.23, Node ≥22 (dev on 24), React 19.3, Vite 8.4, Vitest 5.1, Tailwind 4.3, TanStack Router 1.170,
 Zustand 5.1, Zod 4.6, ESLint 10.15, typescript-eslint 8.74, eslint-plugin-react-hooks 7.1, jsdom 31,
 jest-dom 8. Upgrade deliberately; re-run `pnpm check` and the bundle checks in `02` §7.
+
+### D20 — Category-grouped tool folders (`frontend/src/tools/<category>/<slug>/`) (2026-11-29, user decision)
+**Why:** once the platform passed 40+ tools, a flat `frontend/src/tools/<slug>/` directory became
+cluttered and slow to browse when looking for a tool to update. Grouping tools inside category
+subfolders (`developer/`, `generators/`, `image/`, `productivity/`, …) keeps the workspace tidy as
+Utilix scales past 100 tools. **Implies:** `registry/index.ts` globs `../tools/*/*/meta.ts`;
+`registry/index.test.ts` enforces that every tool's parent directory matches `toolMeta.category`;
+`eslint-rules/tool-boundaries.js` isolates `<category>/<slug>` from both sibling and cross-category
+tools; `scripts/create-tool.mjs` writes to `frontend/src/tools/<category>/<slug>/` while still
+enforcing globally unique slugs; public URLs remain `/tools/<slug>` so bookmarks, favorites, and
+recent history never break.

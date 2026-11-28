@@ -11,12 +11,12 @@ the specific doc in `docs/agent/` that the [task router](#5-task-router) points 
 
 | Area | Status |
 | --- | --- |
-| **Active phase** | **Phase 2 Developer Utilities & Phase 3 Generators/Security: implemented.** Next up: Phase 2 productivity tools & Phase 3 media/PDF tools. |
-| Frontend (`frontend/`) | Done: app shell, auto-registry, tool-kit (including lazy CodeMirror 6 `CodeEditor`), 31 tools (3 starter + 16 developer utilities + 12 generators & security tools). |
+| **Active phase** | **Phase 2 Developer Utilities & Phase 3 Generators + Image Tools: implemented.** Next up: Phase 2 productivity tools & Phase 3 light PDF tools. |
+| Frontend (`frontend/`) | Done: app shell, auto-registry, tool-kit (including lazy CodeMirror 6 `CodeEditor`), 42 tools (3 starter + 16 developer utilities + 12 generators & security + 11 image tools). |
 | Shared (`shared/`) | Zod API contracts (RFC 9457 problem details, job schema), not yet consumed by a backend. |
 | Backend (`backend/`) | **Not started** (README placeholder only). Do NOT build until Phase 4 is requested. |
 | Deployment (`deploy/`) | Dockerfile, nginx.conf, compose written; config validated. **The Docker image has not yet been built or run**, so verify on first deploy (see `docs/agent/05`). |
-| Starter tools | `json-formatter`, `base64-codec`, `password-generator` (+ 16 developer utilities + 12 generators & security tools) |
+| Starter tools | `json-formatter`, `base64-codec`, `password-generator` (+ 16 developer + 12 generators/security + 11 image tools) |
 | Quality gate | `pnpm check` green; eager JS ≤ 220 KB gzip budget (`14`); CodeMirror & grammars split into async chunks |
 | CI | **None yet** (proposal in `15` §4) |
 
@@ -27,7 +27,7 @@ authentication/accounts, GraphQL/tRPC, `@tanstack/react-query`, SSR/Next.js.
 
 ## 2. Golden rules (non-negotiable)
 
-1. **Zero-touch tool registration.** A tool is one folder, `frontend/src/tools/<slug>/`, and is
+1. **Zero-touch tool registration.** A tool is one folder, `frontend/src/tools/<category>/<slug>/`, and is
    auto-discovered by `import.meta.glob` in `frontend/src/registry/index.ts`. Adding a tool must
    never require editing the router, sidebar, dashboard, search, or registry.
 2. **`meta.ts` stays tiny.** It may import only `lazy` from `react`, one icon from `lucide-react`,
@@ -77,7 +77,7 @@ authentication/accounts, GraphQL/tRPC, `@tanstack/react-query`, SSR/Next.js.
 ├── tsconfig.base.json                # Strict TS options, extended by every package
 ├── eslint.config.js                  # ONE flat config for the repo, with per-package sections
 ├── eslint-rules/tool-boundaries.js   # Custom rule: tool isolation / meta.ts / logic.ts purity
-├── scripts/create-tool.mjs           # `pnpm create-tool <slug>` scaffolder
+├── scripts/create-tool.mjs           # `pnpm create-tool <slug> --category <cat>` scaffolder
 ├── .vscode/                          # Editor: workspace TypeScript SDK, ESLint flat config
 ├── .dockerignore                     # Docker build context = repo root
 │
@@ -92,7 +92,7 @@ authentication/accounts, GraphQL/tRPC, `@tanstack/react-query`, SSR/Next.js.
 │   ├── src/registry/                 #   types, categories, auto-registry (+ integrity test)
 │   ├── src/store/preferences.ts      #   The ONLY global store (persisted preferences)
 │   ├── src/lib/                      #   cn, format, download, theme, platform, site, api-client
-│   ├── src/tools/<slug>/             #   One folder per tool (meta, logic, logic.test, index)
+│   ├── src/tools/<category>/<slug>/  #   Grouped by category; one folder per tool (meta, logic, logic.test, index)
 │   └── Dockerfile                    #   Static build → nginx image (context: repo root)
 ├── backend/                          # Phase 4+ (placeholder README)
 └── deploy/                           # docker-compose.yml + nginx.conf (gateway, mounted read-only)
@@ -127,7 +127,7 @@ Find your task, read the doc, then touch only the listed places.
 
 | If you are… | Read first | You will touch |
 | --- | --- | --- |
-| **Adding a new tool** | `03-tool-development.md`, `08-recipes.md` §1, `docs/prompts/ADD-NEW-TOOL.md` | Only `frontend/src/tools/<slug>/` |
+| **Adding a new tool** | `03-tool-development.md`, `08-recipes.md` §1, `docs/prompts/ADD-NEW-TOOL.md` | Only `frontend/src/tools/<category>/<slug>/` |
 | Changing an existing tool | `03-tool-development.md` | Only that tool's folder |
 | Building/changing a shared tool component | `02-frontend-guide.md` §4, `07-codebase-reference.md` §3 | `frontend/src/components/tool-kit/` + tests |
 | Changing the app shell (sidebar, search, dashboard, settings) | `02-frontend-guide.md` | `components/layout/`, `components/catalog/`, `pages/` |

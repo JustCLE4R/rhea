@@ -8,7 +8,7 @@ literally; the registry test and ESLint enforce most of it. Quick start: `08-rec
 ## 1. Anatomy of a tool
 
 ```text
-frontend/src/tools/<slug>/
+frontend/src/tools/<category>/<slug>/
 ├── meta.ts          REQUIRED  Lightweight metadata + lazy loader (bundled eagerly)
 ├── logic.ts         REQUIRED  Pure TypeScript business logic (no React)
 ├── logic.test.ts    REQUIRED  Vitest tests for logic.ts
@@ -17,9 +17,10 @@ frontend/src/tools/<slug>/
 └── *.ts / *.tsx     OPTIONAL  Extra private modules/subcomponents (stay inside the folder)
 ```
 
-`<slug>` is lowercase kebab-case (`/^[a-z0-9]+(?:-[a-z0-9]+)*$/`), must equal the folder name, and
-becomes the URL `/tools/<slug>`. **Never rename a slug or id once shipped:** users' favorites,
-recents and bookmarks reference them.
+`<category>` must match `toolMeta.category` (`developer`, `productivity`, `generators`, `image`, …),
+and `<slug>` is lowercase kebab-case (`/^[a-z0-9]+(?:-[a-z0-9]+)*$/`), must equal the inner folder
+name, and becomes the URL `/tools/<slug>`. **Never rename a slug or id once shipped:** users'
+favorites, recents and bookmarks reference them.
 
 ### Reference implementations (copy patterns from these)
 | Tool | Shows how to… |
@@ -145,7 +146,7 @@ Written once; **never list tools manually**. It exports:
 - `category` exists in `categories.ts`; `executionMode` is valid.
 - Non-empty `name`, `shortDescription`, `description`; ≥2 non-empty `keywords`.
 - `component` is a `React.lazy` component.
-- Every `tools/*/meta.ts` folder name equals its tool's `slug`.
+- Every `tools/<category>/<slug>/meta.ts` parent category folder equals `toolMeta.category`, and its inner folder name equals `toolMeta.slug`.
 - Registry sorted by name; helpers behave (lookups, `resolveToolIds`, counts, search).
 
 ---
@@ -191,8 +192,8 @@ pnpm create-tool --help
 
 ## 7. Definition of done for a tool
 
-1. Folder contains `meta.ts`, `logic.ts`, `logic.test.ts`, `index.tsx`; `slug` = folder name.
-2. **No file outside `frontend/src/tools/<slug>/` changed** to register or render it.
+1. Folder `frontend/src/tools/<category>/<slug>/` contains `meta.ts`, `logic.ts`, `logic.test.ts`, `index.tsx`; `<category>` = `toolMeta.category` and `<slug>` = `toolMeta.slug`.
+2. **No file outside `frontend/src/tools/<category>/<slug>/` changed** to register or render it.
 3. No imports from other tool folders; ESLint is clean.
 4. Empty state, invalid input, very large input, mobile viewport, and dark mode all handled
    (archetype, states and accessibility: `12-ui-ux-and-accessibility.md`; untrusted input, HTML,

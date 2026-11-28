@@ -13,7 +13,7 @@ recipe with `pnpm check`.
    ```bash
    pnpm create-tool jwt-decoder --name "JWT Decoder" --category developer --description "Decode JWT header and payload."
    ```
-3. Edit **only** `frontend/src/tools/jwt-decoder/`:
+3. Edit **only** `frontend/src/tools/developer/jwt-decoder/`:
    - `meta.ts`: real lucide icon, `shortDescription` (≤90 chars), `description`, ≥2 useful `keywords`.
    - `logic.ts`: pure functions returning `{ output, error }`; export defaults and samples.
    - `logic.test.ts`: happy paths, options, empty, malformed, Unicode, boundaries.
@@ -129,7 +129,7 @@ The dashboard already uses typed search params (`validateSearch` in `router.tsx`
 
 Keep the worker file inside the tool folder so it ships with the tool:
 ```ts
-// frontend/src/tools/<slug>/index.tsx
+// frontend/src/tools/<category>/<slug>/index.tsx
 const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
 ```
 `worker.ts` imports from `./logic` (pure, no DOM, which is why logic must stay DOM-free). Terminate the
@@ -140,9 +140,9 @@ worker on unmount. The `tool-boundaries` rule treats `worker.ts` as a normal too
 ## 10. Debug a failing check quickly
 
 ```bash
-pnpm typecheck                                                   # which package fails?
-pnpm exec eslint frontend/src/tools/<slug>                       # lint one folder
-pnpm --filter @utilix/frontend exec vitest run src/tools/<slug>  # one tool's tests
+pnpm typecheck                                                              # which package fails?
+pnpm exec eslint frontend/src/tools/<category>/<slug>                       # lint one folder
+pnpm --filter @utilix/frontend exec vitest run src/tools/<category>/<slug>  # one tool's tests
 pnpm --filter @utilix/frontend exec vitest run -t "name of test" # by test name
 pnpm build && ls frontend/dist/assets                            # inspect chunks
 ```

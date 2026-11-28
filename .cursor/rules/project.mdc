@@ -27,7 +27,7 @@ definition of done), then the doc it routes you to in `docs/agent/`:
 
 ## Critical guardrails
 1. **No backend/database/Redis work** until the user starts Phase 4.
-2. **Every tool lives in `frontend/src/tools/<slug>/`** with `meta.ts` (lightweight metadata + `lazy(() => import('./index'))`), `logic.ts` (pure TS), `logic.test.ts` (Vitest), and `index.tsx` (UI wrapped in `ToolPageShell`).
+2. **Every tool lives in `frontend/src/tools/<category>/<slug>/`** with `meta.ts` (lightweight metadata + `lazy(() => import('./index'))`), `logic.ts` (pure TS), `logic.test.ts` (Vitest), and `index.tsx` (UI wrapped in `ToolPageShell`).
 3. **Never import across tools**, and never import tools from app code.
 4. **Never manually register tools** in routes, sidebar, or search: rely on `import.meta.glob` in `frontend/src/registry/index.ts`.
 5. **Use `CodeEditor` for code and structured formats:** any tool panel editing or rendering JSON, SQL, XML, HTML, YAML, TOML, CSV, TypeScript, JavaScript, Markdown, `.env`, or CSS must use `@/components/tool-kit/CodeEditor` with the matching `language` prop (keep `CodeTextarea` for plain text, and never import `@codemirror/*` in `meta.ts` or app shell files).

@@ -83,7 +83,7 @@ export default defineConfig([
         {
           patterns: [
             {
-              group: ['@/tools', '@/tools/*'],
+              group: ['@/tools', '@/tools/*', '@/tools/**'],
               message:
                 'Never import tool modules via @/tools. Tools are auto-registered by src/registry/index.ts and must stay isolated.',
             },

@@ -6,13 +6,13 @@ interface ToolMetaModule {
 }
 
 /**
- * Zero-touch auto-registration. Every `src/tools/<slug>/meta.ts` is discovered at
- * build time. Only the lightweight metadata is bundled eagerly; each tool's UI is
- * referenced through `lazy()` and ships as its own chunk.
+ * Zero-touch auto-registration. Every `src/tools/<category>/<slug>/meta.ts` is
+ * discovered at build time. Only the lightweight metadata is bundled eagerly;
+ * each tool's UI is referenced through `lazy()` and ships as its own chunk.
  *
  * NEVER list tools manually in this file.
  */
-const modules = import.meta.glob<ToolMetaModule>('../tools/*/meta.ts', {
+const modules = import.meta.glob<ToolMetaModule>('../tools/*/*/meta.ts', {
   eager: true,
 });
 

@@ -1,9 +1,9 @@
 // @ts-check
 /**
- * Local ESLint rule enforcing tool isolation for `<srcDir>/tools/<slug>/**`.
+ * Local ESLint rule enforcing tool isolation for `<srcDir>/tools/<category>/<slug>/**`.
  * `srcDir` (absolute path of the app's `src/`, i.e. what `@/` maps to) is a required option.
  *
- * - Relative imports must stay inside the tool's own folder (no `../other-tool`).
+ * - Relative imports must stay inside the tool's own folder (no `../other-tool` or `../../other-cat/other-tool`).
  * - `@/...` imports are limited to `@/components/*`, `@/lib/*`, and `@/registry/types` (plus npm/workspace packages such as `@utilix/shared`).
  * - `meta.ts` may only import `react`, `lucide-react`, and `@/registry/types`, and may only
  *   dynamically import `./index` (keeps the eagerly-loaded registry tiny).
@@ -28,17 +28,18 @@ function normalizePath(filename) {
 /**
  * @param {string} filename absolute normalized path
  * @param {string} srcDir absolute normalized path of the app's `src/`
- * @returns {{ webSrc: string, toolSlug: string | null, relativeInTool: string | null } | null}
+ * @returns {{ webSrc: string, toolCategory: string | null, toolSlug: string | null, relativeInTool: string | null } | null}
  */
 function locate(filename, srcDir) {
   if (!filename.startsWith(`${srcDir}/`)) return null;
   const webSrc = srcDir;
   const rest = filename.slice(srcDir.length + 1);
-  const toolMatch = /^tools\/([^/]+)\/(.+)$/.exec(rest);
+  const toolMatch = /^tools\/([^/]+)\/([^/]+)\/(.+)$/.exec(rest);
   return {
     webSrc,
-    toolSlug: toolMatch ? (toolMatch[1] ?? null) : null,
-    relativeInTool: toolMatch ? (toolMatch[2] ?? null) : null,
+    toolCategory: toolMatch ? (toolMatch[1] ?? null) : null,
+    toolSlug: toolMatch ? (toolMatch[2] ?? null) : null,
+    relativeInTool: toolMatch ? (toolMatch[3] ?? null) : null,
   };
 }
 
@@ -75,7 +76,7 @@ const toolBoundaries = {
     const srcDir = normalizePath(/** @type {{ srcDir: string }} */ (context.options[0]).srcDir);
     const location = locate(filename, srcDir);
     if (!location) return {};
-    const { webSrc, toolSlug, relativeInTool } = location;
+    const { webSrc, toolCategory, toolSlug, relativeInTool } = location;
     const toolsDir = `${webSrc}/tools`;
     const fileDir = path.posix.dirname(filename);
     const isMeta = relativeInTool === 'meta.ts';
@@ -122,9 +123,10 @@ const toolBoundaries = {
         return;
       }
 
-      const ownDir = `${toolsDir}/${toolSlug}`;
+      const ownDir = `${toolsDir}/${toolCategory}/${toolSlug}`;
       if (resolved && resolved.startsWith(`${toolsDir}/`) && !resolved.startsWith(`${ownDir}/`) && resolved !== ownDir) {
-        const to = resolved.slice(toolsDir.length + 1).split('/')[0] ?? '';
+        const segments = resolved.slice(toolsDir.length + 1).split('/');
+        const to = segments[1] ?? segments[0] ?? '';
         context.report({ node, messageId: 'crossTool', data: { from: toolSlug, to } });
         return;
       }

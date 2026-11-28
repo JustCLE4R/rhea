@@ -53,7 +53,7 @@ instead of suppressing the rule.
   lower-cased (`C:` vs `c:` differs between CLI and editor). Don't switch to `path.posix.resolve`:
   it treats `C:/…` as relative and flags every `./logic` import.
 - Tools importing `@/store/*` are rejected on purpose. Use a tool-kit wrapper (`FavoriteButton`).
-- Run it on a folder: `pnpm exec eslint frontend/src/tools/<slug>`.
+- Run it on a folder: `pnpm exec eslint frontend/src/tools/<category>/<slug>`.
 
 ### 10. ESLint can't find config or plugins when run inside `frontend/`
 There's one config at the root and the ESLint packages are root devDeps. Run `pnpm lint` (or

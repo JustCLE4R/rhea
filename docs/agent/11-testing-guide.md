@@ -9,8 +9,8 @@ details (runner, jsdom polyfills) are in `02-frontend-guide.md` §8; failures in
 
 | You changed… | Required tests | Where |
 | --- | --- | --- |
-| A tool's logic | Unit tests for every exported function: happy path, every option, empty/whitespace, malformed (assert the message), Unicode/emoji, boundaries, large input if relevant | `tools/<slug>/logic.test.ts` |
-| A tool's UI (non-trivial interaction) | Optional interaction test | `tools/<slug>/index.test.tsx` |
+| A tool's logic | Unit tests for every exported function: happy path, every option, empty/whitespace, malformed (assert the message), Unicode/emoji, boundaries, large input if relevant | `tools/<category>/<slug>/logic.test.ts` |
+| A tool's UI (non-trivial interaction) | Optional interaction test | `tools/<category>/<slug>/index.test.tsx` |
 | A tool-kit component | Behaviour + accessibility (roles, labels, disabled states); export and unit-test pure helpers | `components/tool-kit/*.test.tsx` |
 | The preferences store | Actions, persistence shape, import/export validation | `store/preferences.test.ts` |
 | Registry / categories | Integrity tests already cover new tools; add a test when you add a helper | `registry/index.test.ts` |
@@ -27,7 +27,7 @@ details (runner, jsdom polyfills) are in `02-frontend-guide.md` §8; failures in
 ```bash
 pnpm test                                                        # all packages
 pnpm --filter @utilix/frontend test:watch                        # watch mode
-pnpm --filter @utilix/frontend exec vitest run src/tools/<slug>  # one folder
+pnpm --filter @utilix/frontend exec vitest run src/tools/<category>/<slug>  # one folder
 pnpm --filter @utilix/frontend exec vitest run -t "name"         # by test name
 ```
 Test files: `frontend/src/**/*.test.{ts,tsx}`. Environment: jsdom. Globals are **off**, so import
@@ -158,10 +158,10 @@ several places (sidebar + grid).
 ## 8. Verifying lint boundaries (manual, until a RuleTester suite exists)
 
 ```bash
-mkdir -p frontend/src/tools/zz-violator
-printf "import { formatJson } from '../json-formatter/logic';\nexport const x = formatJson;\n" > frontend/src/tools/zz-violator/index.tsx
-pnpm exec eslint frontend/src/tools/zz-violator     # expect: Tool 'zz-violator' must not import from tool 'json-formatter'
-rm -rf frontend/src/tools/zz-violator               # ALWAYS clean up
+mkdir -p frontend/src/tools/developer/zz-violator
+printf "import { formatJson } from '../json-formatter/logic';\nexport const x = formatJson;\n" > frontend/src/tools/developer/zz-violator/index.tsx
+pnpm exec eslint frontend/src/tools/developer/zz-violator     # expect: Tool 'zz-violator' must not import from tool 'json-formatter'
+rm -rf frontend/src/tools/developer/zz-violator               # ALWAYS clean up
 ```
 A proper `RuleTester` suite for `eslint-rules/tool-boundaries.js` would be a welcome improvement
 (it needs a root-level Vitest config or a `node --test` script).

@@ -9,7 +9,7 @@
  * non-interactive shells the name is derived from the slug and the category
  * defaults to "developer". The tool is auto-registered: no other file changes.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
@@ -90,7 +90,7 @@ async function prompt(question, fallback) {
 }
 
 // ---------------------------------------------------------------------------
-// Templates (kept lint-clean and type-safe; see frontend/src/tools/json-formatter
+// Templates (kept lint-clean and type-safe; see frontend/src/tools/developer/json-formatter
 // for the canonical, fully featured reference implementation).
 // ---------------------------------------------------------------------------
 
@@ -224,9 +224,17 @@ async function main() {
     fail(`Invalid slug "${slug}". Use lowercase kebab-case, e.g. "jwt-decoder".`);
   }
 
-  const toolDir = path.join(TOOLS_DIR, slug);
-  const relativeDir = path.relative(ROOT, toolDir).split(path.sep).join('/');
-  if (existsSync(toolDir)) fail(`A tool named "${slug}" already exists at ${relativeDir}/.`);
+  // Ensure slug is globally unique across all category folders (`frontend/src/tools/<category>/<slug>/`).
+  if (existsSync(TOOLS_DIR)) {
+    for (const entry of readdirSync(TOOLS_DIR, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const candidate = path.join(TOOLS_DIR, entry.name, slug);
+      if (existsSync(candidate)) {
+        const existingRel = path.relative(ROOT, candidate).split(path.sep).join('/');
+        fail(`A tool named "${slug}" already exists at ${existingRel}/.`);
+      }
+    }
+  }
 
   let name = values.name?.trim();
   if (!name) name = interactive ? await prompt('Display name:', toTitleCase(slug)) : toTitleCase(slug);
@@ -238,6 +246,10 @@ async function main() {
   if (!categories.includes(category)) {
     fail(`Invalid category "${category}". Choose one of: ${categories.join(', ')}.`);
   }
+
+  const toolDir = path.join(TOOLS_DIR, category, slug);
+  const relativeDir = path.relative(ROOT, toolDir).split(path.sep).join('/');
+  if (existsSync(toolDir)) fail(`A tool named "${slug}" already exists at ${relativeDir}/.`);
 
   const mode = values.mode;
   if (!EXECUTION_MODES.includes(mode)) {

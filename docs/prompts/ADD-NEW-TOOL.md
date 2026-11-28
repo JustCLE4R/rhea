@@ -6,8 +6,8 @@ Copy everything below the line, fill in the brackets, and give it to your coding
 
 Read `AGENTS.md`, `docs/agent/03-tool-development.md`, `docs/agent/08-recipes.md` §1, and
 `docs/agent/12-ui-ux-and-accessibility.md` (pick the archetype skeleton) before writing code. If the
-tool handles untrusted HTML, files, regexes, or crypto, also read `docs/agent/13-security-and-privacy.md`. Use `frontend/src/tools/json-formatter/` (text transform), `base64-codec` (modes),
-or `password-generator` (non-text UI) as the reference implementation closest to this tool.
+tool handles untrusted HTML, files, regexes, or crypto, also read `docs/agent/13-security-and-privacy.md`. Use `frontend/src/tools/developer/json-formatter/` (text transform), `developer/base64-codec` (modes),
+or `generators/password-generator` (non-text UI) as the reference implementation closest to this tool.
 
 **Tool to build**
 - **Name:** [e.g. JWT Decoder]
@@ -22,7 +22,7 @@ or `password-generator` (non-text UI) as the reference implementation closest to
 
 **Steps**
 1. Scaffold: `pnpm create-tool <slug> --name "<Name>" --category <category>`.
-2. Edit ONLY files inside `frontend/src/tools/<slug>/`. Do not touch the router, sidebar,
+2. Edit ONLY files inside `frontend/src/tools/<category>/<slug>/`. Do not touch the router, sidebar,
    dashboard, search, registry, or other tools.
 3. `meta.ts`: imports only `react` (lazy), one `lucide-react` icon, `type ToolDefinition`. Set a
    fitting icon, a `shortDescription` of ≤90 chars, `description`, and ≥2 search keywords (synonyms people type).

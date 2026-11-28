@@ -47,7 +47,7 @@ own build/dev/test setup.
 ├── tsconfig.base.json                # Strict compiler options (strict, noUncheckedIndexedAccess, …)
 ├── eslint.config.js                  # Root flat config: repo-wide → shared/ → frontend/ sections
 ├── eslint-rules/tool-boundaries.js   # Custom rule, configured with { srcDir: frontend/src }
-├── scripts/create-tool.mjs           # Scaffolder (writes into frontend/src/tools/<slug>/)
+├── scripts/create-tool.mjs           # Scaffolder (writes into frontend/src/tools/<category>/<slug>/)
 ├── .vscode/settings.json             # typescript.tsdk → workspace TS; ESLint flat config
 ├── .dockerignore                     # Context = repo root; excludes backend/, docs/, deploy/, node_modules
 │
@@ -102,10 +102,14 @@ own build/dev/test setup.
 │       │   ├── site.ts               # SITE_NAME ('Utilix')
 │       │   └── api-client.ts         # Phase 4 placeholder: apiFetch + ApiError (uses @utilix/shared)
 │       ├── test/setup.ts             # jest-dom matchers + jsdom polyfills (matchMedia, ResizeObserver…)
-│       └── tools/                    # 1 folder = 1 tool
-│           ├── json-formatter/
-│           ├── base64-codec/
-│           └── password-generator/
+│       └── tools/                    # Grouped by <category>/<slug> (1 inner folder = 1 tool)
+│           ├── developer/
+│           │   ├── json-formatter/
+│           │   └── base64-codec/
+│           ├── generators/
+│           │   └── password-generator/
+│           └── image/
+│               └── image-resizer/
 │
 ├── backend/                          # Phase 4: @utilix/backend (placeholder README now)
 └── deploy/
@@ -118,9 +122,9 @@ own build/dev/test setup.
 ## 4. Dependency direction (who may import whom)
 
 ```text
-frontend/src/tools/<slug>/*  ──►  @/components/*, @/lib/*, @/registry/types, @utilix/shared, npm
+frontend/src/tools/<cat>/<slug>/* ──► @/components/*, @/lib/*, @/registry/types, @utilix/shared, npm
 frontend/src/{app,pages,components,store,lib}  ──►  each other, @utilix/shared, npm   (NEVER tools/*)
-frontend/src/registry/index.ts  ──►  tools/*/meta.ts  (ONLY via import.meta.glob)
+frontend/src/registry/index.ts  ──►  tools/*/*/meta.ts  (ONLY via import.meta.glob)
 shared/  ──►  zod only            (no React, no @/*, no app packages)
 backend/ (Phase 4)  ──►  @utilix/shared, npm   (NEVER frontend/)
 ```
@@ -135,7 +139,7 @@ backend/ (Phase 4)  ──►  @utilix/shared, npm   (NEVER frontend/)
 
 ## 5. Runtime flow (how a tool gets on screen)
 
-1. **Build time:** `registry/index.ts` runs `import.meta.glob('../tools/*/meta.ts', { eager: true })`.
+1. **Build time:** `registry/index.ts` runs `import.meta.glob('../tools/*/*/meta.ts', { eager: true })`.
    Every `meta.ts` lands in the main bundle; every `index.tsx` becomes its own lazy chunk because
    `meta.ts` references it only through `lazy(() => import('./index'))`.
 2. **Navigation:** the user opens `/tools/json-formatter` (link, sidebar, or ⌘K). TanStack Router
