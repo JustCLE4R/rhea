@@ -1,6 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
 import { Clock, LayoutGrid, Star } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   CommandDialog,
   CommandEmpty,
@@ -41,8 +41,24 @@ function toolKeywords(tool: ToolDefinition): string[] {
 export function CommandSearch({ open, onOpenChange }: CommandSearchProps) {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
+  const listRef = useRef<HTMLDivElement>(null);
   const favoriteIds = usePreferences((state) => state.favorites);
   const recentIds = usePreferences((state) => state.recentTools);
+
+  // Reset list scroll position to the very top whenever the query changes or dialog opens.
+  // Also runs on the next animation frame so it wins after cmdk's internal scrollIntoView({ block: 'nearest' }).
+  useLayoutEffect(() => {
+    if (!open) return undefined;
+    if (listRef.current) {
+      listRef.current.scrollTop = 0;
+    }
+    const frame = requestAnimationFrame(() => {
+      if (listRef.current) {
+        listRef.current.scrollTop = 0;
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [query, open]);
 
   // Global shortcuts: Cmd/Ctrl+K toggles the palette; "/" opens it when not typing.
   useEffect(() => {
@@ -106,7 +122,7 @@ export function CommandSearch({ open, onOpenChange }: CommandSearchProps) {
         value={query}
         onValueChange={setQuery}
       />
-      <CommandList className="max-h-[min(60vh,420px)]">
+      <CommandList ref={listRef} className="max-h-[min(60vh,420px)]">
         <CommandEmpty>No tools found.</CommandEmpty>
 
         {isBrowsing && favorites.length > 0 && (
@@ -121,12 +137,13 @@ export function CommandSearch({ open, onOpenChange }: CommandSearchProps) {
         )}
         {isBrowsing && (favorites.length > 0 || recents.length > 0) && <CommandSeparator />}
 
-        <CommandGroup heading="All tools">
+        {/* Remount groups when switching back from search to browse so cmdk's DOM-sorting appendChild mutations reset cleanly. */}
+        <CommandGroup key={isBrowsing ? 'tools-browse' : 'tools-search'} heading="All tools">
           {toolRegistry.map((tool) => renderToolItem(tool, ''))}
         </CommandGroup>
 
         <CommandSeparator />
-        <CommandGroup heading="Categories">
+        <CommandGroup key={isBrowsing ? 'cats-browse' : 'cats-search'} heading="Categories">
           <CommandItem
             value="nav:dashboard"
             keywords={['dashboard', 'home', 'all tools']}

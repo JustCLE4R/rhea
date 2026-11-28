@@ -53,7 +53,8 @@ see `07-codebase-reference.md`. For step-by-step changes, see `08-recipes.md`.
 
 | Area | Component(s) | Behaviour |
 | --- | --- | --- |
-| Layout | `layout/AppShell.tsx` | Skip link; desktop sidebar + sticky top bar + `<main>` (`max-w-7xl`); mobile `Sheet` drawer; hosts `CommandSearch` and `SettingsDialog` open-state. |
+| Layout | `layout/AppShell.tsx` | Skip link; desktop sidebar + sticky top bar + `<main>` (`max-w-7xl`) + bottom `Footer`; mobile `Sheet` drawer; hosts `CommandSearch` and `SettingsDialog` open-state. |
+| Footer | `layout/Footer.tsx` | Subtle `1px` top-border workspace bar pinned to the bottom of `AppShell`: brand mark, local-privacy reassurance, live tool count, and clickable `⌘K` / `Ctrl K` quick-jump trigger. |
 | Sidebar | `layout/Sidebar.tsx`, `layout/SidebarNav.tsx` | Desktop (`md+`). `w-60` expanded / `w-14` icon rail (persisted `sidebarCollapsed`; tooltips when collapsed). Sections: Dashboard, Favorites (empty hint), Categories with live counts (**empty categories hidden**). Active links styled via `data-[status=active]`. The same `SidebarNav` renders in the mobile drawer (`onNavigate` closes it). |
 | Top bar | `layout/TopBar.tsx` | Mobile hamburger + brand; desktop collapse toggle; search trigger with `⌘K`/`Ctrl K` hint; `ThemeToggle`; Settings button. |
 | Command palette | `layout/CommandSearch.tsx` | `⌘K`/`Ctrl+K` toggles; `/` opens when focus isn't in an input. Empty query shows Favorites + Recently used, then All tools and Categories. Matching uses cmdk fuzzy scoring over name, descriptions, category id/name, and keywords (passed as `keywords`). Item values are prefixed (`favorite:`, `recent:`, `category:`, `nav:`) so duplicates across groups stay unique. Enter navigates to `/tools/$slug`. |

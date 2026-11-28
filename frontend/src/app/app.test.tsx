@@ -28,6 +28,8 @@ describe('app shell integration', () => {
     expect(within(grid).getByRole('link', { name: 'JSON Formatter & Validator' })).toBeInTheDocument();
     expect(within(grid).getByRole('link', { name: 'Base64 Encoder / Decoder' })).toBeInTheDocument();
     expect(within(grid).getByRole('link', { name: 'Password Generator' })).toBeInTheDocument();
+    const footer = screen.getByRole('contentinfo');
+    expect(within(footer).getByText(/Browser tools run 100% locally/)).toBeInTheDocument();
   });
 
   it('filters the dashboard by category pill', async () => {
@@ -87,6 +89,25 @@ describe('app shell integration', () => {
     renderApp('/tools/base64-codec');
     await user.click(await screen.findByRole('button', { name: /^Favorite$/ }));
     expect(usePreferences.getState().favorites).toEqual(['base64-codec']);
+  });
+
+  it('resets command palette scroll position to the top when clearing a search query', async () => {
+    const user = userEvent.setup();
+    renderApp('/');
+    await screen.findByRole('heading', { name: 'All tools' });
+
+    await user.keyboard('{Control>}k{/Control}');
+    const searchInput = await screen.findByPlaceholderText(/Search tools by name/i);
+    const list = screen.getByRole('listbox');
+
+    await user.type(searchInput, 'xml');
+    list.scrollTop = 220;
+    expect(list.scrollTop).toBe(220);
+
+    await user.clear(searchInput);
+    await waitFor(() => {
+      expect(list.scrollTop).toBe(0);
+    });
   });
 
   it('shows a not-found page for unknown tools and routes', async () => {

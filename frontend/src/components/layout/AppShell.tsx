@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/sheet';
 import { Brand } from './Brand';
 import { CommandSearch } from './CommandSearch';
+import { Footer } from './Footer';
 import { SettingsDialog } from './SettingsDialog';
 import { Sidebar } from './Sidebar';
 import { SidebarNav } from './SidebarNav';
@@ -44,6 +45,7 @@ export function AppShell() {
         >
           <Outlet />
         </main>
+        <Footer onOpenSearch={() => setSearchOpen(true)} />
       </div>
 
       <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>

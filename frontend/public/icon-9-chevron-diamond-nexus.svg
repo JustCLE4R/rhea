@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <defs>
+    <linearGradient id="ux-core" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#a78bfa"/>
+    </linearGradient>
+  </defs>
+  <rect width="32" height="32" rx="7" fill="#18181b"/>
+  <rect x="0.75" y="0.75" width="30.5" height="30.5" rx="6.25" fill="none" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1.5"/>
+  <g fill="none" stroke="#fafafa" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M8 12.2h4.2V8"/>
+    <path d="M24 12.2h-4.2V8"/>
+    <path d="M8 19.8h4.2V24"/>
+    <path d="M24 19.8h-4.2V24"/>
+  </g>
+  <rect x="12.9" y="12.9" width="6.2" height="6.2" rx="1.5" transform="rotate(45 16 16)" fill="url(#ux-core)"/>
+</svg>

@@ -16,6 +16,8 @@ import {
   formatRun,
   joinCron,
   localTimeZone,
+  sanitizeCronExpressionInput,
+  sanitizeCronFieldInput,
   splitCron,
 } from './logic';
 import { toolMeta } from './meta';
@@ -75,13 +77,21 @@ export default function CronGeneratorTool() {
   );
 
   function updateExpression(next: string) {
-    setExpression(next);
+    const sanitized = sanitizeCronExpressionInput(next);
+    if (sanitized === null) return;
+    setExpression(sanitized);
     setNow(new Date());
   }
 
   function updateField(index: number, value: string) {
-    const nextFields = fields.map((current, i) => (i === index ? value : current || '*'));
-    updateExpression(joinCron(nextFields));
+    const fieldDef = CRON_FIELDS[index];
+    if (!fieldDef) return;
+    const previousValue = fields[index] || '*';
+    const sanitized = sanitizeCronFieldInput(value, fieldDef.key, previousValue);
+    if (sanitized === null) return;
+    const nextFields = fields.map((current, i) => (i === index ? sanitized : current || '*'));
+    setExpression(joinCron(nextFields));
+    setNow(new Date());
   }
 
   function reset() {
@@ -187,6 +197,11 @@ export default function CronGeneratorTool() {
                     id={fieldId}
                     value={fields[index] ?? ''}
                     onChange={(event) => updateField(index, event.target.value)}
+                    onFocus={(event) => {
+                      if (event.currentTarget.value === '*') {
+                        event.currentTarget.select();
+                      }
+                    }}
                     placeholder="*"
                     className="font-mono text-sm"
                     spellCheck={false}

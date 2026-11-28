@@ -1,8 +1,10 @@
 import { CronExpressionParser } from 'cron-parser';
 import cronstrue from 'cronstrue';
 
+export type CronFieldKey = 'minute' | 'hour' | 'dayOfMonth' | 'month' | 'dayOfWeek';
+
 export interface CronField {
-  key: 'minute' | 'hour' | 'dayOfMonth' | 'month' | 'dayOfWeek';
+  key: CronFieldKey;
   label: string;
   hint: string;
 }
@@ -69,6 +71,182 @@ export function splitCron(expression: string): string[] {
 
 export function joinCron(fields: readonly string[]): string {
   return fields.map((field) => field.trim() || '*').join(' ');
+}
+
+interface FieldConstraint {
+  min: number;
+  max: number;
+  maxDigits: number;
+  names: readonly string[];
+}
+
+const MONTH_NAMES = [
+  'JAN',
+  'FEB',
+  'MAR',
+  'APR',
+  'MAY',
+  'JUN',
+  'JUL',
+  'AUG',
+  'SEP',
+  'OCT',
+  'NOV',
+  'DEC',
+] as const;
+
+const WEEKDAY_NAMES = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'] as const;
+
+const FIELD_CONSTRAINTS: Record<CronFieldKey, FieldConstraint> = {
+  minute: { min: 0, max: 59, maxDigits: 2, names: [] },
+  hour: { min: 0, max: 23, maxDigits: 2, names: [] },
+  dayOfMonth: { min: 1, max: 31, maxDigits: 2, names: [] },
+  month: { min: 1, max: 12, maxDigits: 2, names: MONTH_NAMES },
+  dayOfWeek: { min: 0, max: 7, maxDigits: 1, names: WEEKDAY_NAMES },
+};
+
+function isValidAtom(atom: string, constraint: FieldConstraint, allowPartialName: boolean): boolean {
+  if (/^\d+$/.test(atom)) {
+    if (atom.length > constraint.maxDigits) return false;
+    const num = Number(atom);
+    return num >= constraint.min && num <= constraint.max;
+  }
+  if (constraint.names.length > 0 && /^[A-Z]{1,3}$/.test(atom)) {
+    return allowPartialName
+      ? constraint.names.some((name) => name.startsWith(atom))
+      : constraint.names.includes(atom);
+  }
+  return false;
+}
+
+/**
+ * Checks whether a non-empty uppercase string is a valid (or valid in-progress)
+ * cron token for the given field.
+ */
+export function isValidCronFieldDraft(value: string, key: CronFieldKey): boolean {
+  if (value === '') return false;
+  if (value.startsWith(',') || value.includes(',,')) return false;
+
+  const constraint = FIELD_CONSTRAINTS[key];
+  const segments = value.split(',');
+
+  for (let segIdx = 0; segIdx < segments.length; segIdx += 1) {
+    const segment = segments[segIdx] ?? '';
+    const isLastSegment = segIdx === segments.length - 1;
+
+    // Allow a trailing comma (`1,`) only on the final segment while typing a list.
+    if (segment === '') {
+      if (!isLastSegment) return false;
+      continue;
+    }
+
+    const slashParts = segment.split('/');
+    if (slashParts.length > 2) return false;
+
+    const rangePart = slashParts[0] ?? '';
+    const hasStep = slashParts.length === 2;
+    const stepPart = slashParts[1] ?? '';
+
+    if (rangePart === '') return false;
+
+    if (hasStep && stepPart !== '') {
+      if (!/^\d+$/.test(stepPart) || stepPart.length > constraint.maxDigits) return false;
+      if (stepPart.startsWith('0')) return false;
+      const stepNum = Number(stepPart);
+      if (stepNum < 1 || stepNum > constraint.max) return false;
+    }
+
+    if (rangePart !== '*') {
+      const bounds = rangePart.split('-');
+      if (bounds.length > 2) return false;
+
+      const startBound = bounds[0] ?? '';
+      if (startBound === '') return false;
+
+      if (bounds.length === 1) {
+        // Partial alias (`J`, `JA`) is allowed only when actively typing the very end of the field.
+        const allowPartial = isLastSegment && !hasStep;
+        if (!isValidAtom(startBound, constraint, allowPartial)) return false;
+      } else {
+        // Once `-` is typed, the start bound must be a complete number or 3-letter alias.
+        if (!isValidAtom(startBound, constraint, false)) return false;
+        const endBound = bounds[1] ?? '';
+        if (endBound !== '') {
+          const allowPartialEnd = isLastSegment && !hasStep;
+          if (!isValidAtom(endBound, constraint, allowPartialEnd)) return false;
+        }
+      }
+    }
+  }
+
+  return true;
+}
+
+/**
+ * Normalizes a keystroke/paste into a single cron field:
+ * - Clearing the field (`""`) resets it to `"*"`.
+ * - Typing a value when the field is `"*"` replaces `"*"` instead of producing `"*5"` or `"5*"`,
+ *   while still preserving `"*\/"` for step expressions (`*\/15`).
+ * - Rejects characters, letters, or out-of-range numbers that cannot form a valid cron field
+ *   by returning `null` (caller keeps the previous value).
+ */
+export function sanitizeCronFieldInput(
+  rawInput: string,
+  key: CronFieldKey,
+  previousValue: string,
+): string | null {
+  const trimmed = rawInput.trim().toUpperCase();
+  if (trimmed === '') return '*';
+
+  let candidate = trimmed;
+  if (previousValue.trim() === '*' && candidate !== '*') {
+    if (candidate.startsWith('*') && !candidate.startsWith('*/')) {
+      candidate = candidate.slice(1);
+    } else if (candidate.endsWith('*') && !candidate.endsWith(',*')) {
+      candidate = candidate.slice(0, -1);
+    }
+  }
+
+  if (candidate === '') return '*';
+  return isValidCronFieldDraft(candidate, key) ? candidate : null;
+}
+
+const ALL_ALIASES = [...MONTH_NAMES, ...WEEKDAY_NAMES];
+const MACRO_KEYS = Object.keys(MACROS);
+
+/**
+ * Validates edits to the full 5-field cron expression input, blocking non-cron characters
+ * and invalid letters while still allowing normal editing, spaces, and `@daily`-style macros.
+ * Returns the normalized string (uppercasing month/weekday aliases), or `null` if invalid.
+ */
+export function sanitizeCronExpressionInput(rawInput: string): string | null {
+  if (rawInput === '') return '';
+
+  const trimmedStart = rawInput.trimStart();
+  if (trimmedStart.startsWith('@')) {
+    const macroCandidate = trimmedStart.trimEnd().toLowerCase();
+    if (!/^@[a-z]*$/.test(macroCandidate)) return null;
+    if (
+      macroCandidate !== '@' &&
+      !MACRO_KEYS.some((macro) => macro.startsWith(macroCandidate))
+    ) {
+      return null;
+    }
+    return macroCandidate;
+  }
+
+  // Only allow digits, cron operators, spaces, and valid month/weekday letters.
+  if (!/^[0-9*,\-/A-Za-z ]+$/.test(rawInput)) return null;
+
+  const uppercased = rawInput.replace(/[a-z]+/g, (match) => match.toUpperCase());
+  const letterTokens = uppercased.match(/[A-Z]+/g) ?? [];
+  for (const letters of letterTokens) {
+    if (!ALL_ALIASES.some((alias) => alias.startsWith(letters))) {
+      return null;
+    }
+  }
+
+  return uppercased;
 }
 
 function cleanError(error: unknown): string {

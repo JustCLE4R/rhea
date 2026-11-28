@@ -153,7 +153,7 @@ Then look up the symptom in `09-troubleshooting.md`.
 ## 11. Rebrand / rename the site
 
 Change `SITE_NAME` in `frontend/src/lib/site.ts` and `<title>` in `frontend/index.html`. Brand icon:
-`frontend/src/components/layout/Brand.tsx` (lucide `Boxes`) and `frontend/public/favicon.svg`.
+`frontend/src/components/layout/Brand.tsx` (`BrandLogo` Modular Nexus SVG) and `frontend/public/favicon.svg`.
 
 ---
 

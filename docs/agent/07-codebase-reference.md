@@ -172,7 +172,8 @@ failures (offers "Reload page"). `ToolSkeleton` takes no props.
 | `catalog/ToolCard` → `ToolGrid` | `{ tools: readonly ToolDefinition[] }`: responsive 1/2/3/4-column grid |
 | `catalog/ToolChipRow` | `{ title: string; icon: LucideIcon; tools; action?: ReactNode }`: renders nothing when `tools` is empty |
 | `catalog/EmptyState` | `{ icon: LucideIcon; title: string; description?: ReactNode; action?: ReactNode }` |
-| `layout/AppShell` | Root route component (renders `<Outlet/>`) |
+| `layout/AppShell` | Root route component (renders `<Outlet/>` and `Footer`) |
+| `layout/Footer` | `{ onOpenSearch?: () => void }`: bottom workspace bar with brand, privacy note, tool count, and `⌘K` / `Ctrl K` trigger |
 | `layout/SidebarNav` | `{ collapsed?: boolean; onNavigate?: () => void }` |
 | `layout/CommandSearch` | `{ open: boolean; onOpenChange(open): void }` (registers global shortcuts) |
 | `layout/SettingsDialog` | `{ open: boolean; onOpenChange(open): void }` |
