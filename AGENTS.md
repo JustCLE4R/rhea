@@ -11,12 +11,12 @@ the specific doc in `docs/agent/` that the [task router](#5-task-router) points 
 
 | Area | Status |
 | --- | --- |
-| **Active phase** | **Phase 2 — Browser Developer Utilities: implemented.** Next up: Phase 2 productivity tools. |
-| Frontend (`frontend/`) | Done: app shell, auto-registry, tool-kit (including lazy CodeMirror 6 `CodeEditor`), 19 tools (3 starter + 16 developer utilities). |
+| **Active phase** | **Phase 2 Developer Utilities & Phase 3 Generators/Security: implemented.** Next up: Phase 2 productivity tools & Phase 3 media/PDF tools. |
+| Frontend (`frontend/`) | Done: app shell, auto-registry, tool-kit (including lazy CodeMirror 6 `CodeEditor`), 31 tools (3 starter + 16 developer utilities + 12 generators & security tools). |
 | Shared (`shared/`) | Zod API contracts (RFC 9457 problem details, job schema), not yet consumed by a backend. |
 | Backend (`backend/`) | **Not started** (README placeholder only). Do NOT build until Phase 4 is requested. |
 | Deployment (`deploy/`) | Dockerfile, nginx.conf, compose written; config validated. **The Docker image has not yet been built or run**, so verify on first deploy (see `docs/agent/05`). |
-| Starter tools | `json-formatter`, `base64-codec`, `password-generator` (+ 16 Phase 2 developer utilities) |
+| Starter tools | `json-formatter`, `base64-codec`, `password-generator` (+ 16 developer utilities + 12 generators & security tools) |
 | Quality gate | `pnpm check` green; eager JS ≤ 220 KB gzip budget (`14`); CodeMirror & grammars split into async chunks |
 | CI | **None yet** (proposal in `15` §4) |
 

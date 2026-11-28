@@ -48,20 +48,23 @@ Keep the checkboxes current. When you finish an item, tick it here and update `A
 All `executionMode: 'browser'`. Build each with `pnpm create-tool <slug> --name "…" --category <cat>`
 and follow `03-tool-development.md`. Suggested slugs:
 
-### Developer (`--category developer`)
-| Tool | Slug | Notes |
-| --- | --- | --- |
-| JWT Decoder | `jwt-decoder` | Decode header/payload (Base64URL), show `exp`/`iat` as dates; no signature verification claims |
-| URL Encoder/Decoder | `url-codec` | `encodeURIComponent` vs `encodeURI`; query-string parser table |
-| UUID/ULID Generator | `uuid-generator` | `crypto.randomUUID()`; v4 + v7; ULID; bulk + copy all |
-| Hash Generator | `hash-generator` | Web Crypto SHA-1/256/384/512 (text + file via `FileDropzone`); hex/Base64 output |
-| Regex Tester | `regex-tester` | Flags, match highlighting, groups table; guard catastrophic patterns (time limit / Worker) |
-| Text Diff Checker | `text-diff` | Line/word diff; a small diff lib is OK inside the tool chunk |
-| SQL Formatter | `sql-formatter` | `sql-formatter` npm package, imported only in the tool |
-| Markdown Previewer | `markdown-preview` | Sanitize HTML output (e.g. DOMPurify) |
-| XML Formatter | `xml-formatter` | `DOMParser` validation with error location |
-| Cron Expression Helper | `cron-helper` | Human-readable description + next N run times |
-| JSON ↔ YAML ↔ CSV | `data-converter` | `yaml` / `papaparse` inside the tool only |
+### Developer (`--category developer`) ✅ (16 implemented)
+- [x] `jwt-decoder` — JWT Decoder (Base64URL header/payload + color-coded segments)
+- [x] `url-codec` — URL Encoder/Decoder + query-string parser
+- [x] `html-entity-codec` — HTML Entity Encoder/Decoder
+- [x] `hash-generator` — Web Crypto SHA-1/256/384/512 (text + file via `FileDropzone`)
+- [x] `regex-tester` — Regex flags, match highlighting, capture groups
+- [x] `text-diff` — Line/word diff checker
+- [x] `sql-formatter` — SQL Formatter (`sql-formatter` + `CodeEditor`)
+- [x] `markdown-previewer` — Sanitized Markdown Previewer (`CodeEditor` + `DOMPurify`)
+- [x] `xml-formatter` — XML Formatter & validator (`DOMParser` + `CodeEditor`)
+- [x] `cron-generator` — Cron Expression Generator & human-readable schedule preview
+- [x] `data-format-converter` — JSON ↔ YAML ↔ TOML ↔ CSV (`CodeEditor`)
+- [x] `json-to-schema` — JSON to TypeScript / Zod Schema (`CodeEditor`)
+- [x] `env-formatter` — `.env` Formatter & Inspector (`CodeEditor`)
+- [x] `string-escape` — String Escape / Unescape utility
+- [x] `number-base-converter` — BigInt Number Base Converter (bin/oct/dec/hex)
+- [x] `docker-run-to-compose` — `docker run` to `docker-compose.yml` (`CodeEditor`)
 
 ### Productivity (`--category productivity`)
 Word/Character Counter (`text-counter`), Text Cleaner (`text-cleaner`), Case Converter (`case-converter`),
@@ -69,19 +72,30 @@ Duplicate Line Remover (`dedupe-lines`), List Sorter (`list-sorter`), Date Calcu
 Timestamp Converter (`timestamp-converter`), Unit Converter (`unit-converter`),
 Percentage/Discount/Loan Calculators (`percentage-calculator`, `loan-calculator`), Pomodoro Timer (`pomodoro-timer`).
 
-**Platform work likely needed in Phase 2** (do as separate, tested tool-kit changes):
-- A reusable options bar component (the `rounded-lg border bg-card px-4 py-3` pattern repeats).
-- URL search params for tool options (`08-recipes.md` §8) for bookmarkable configurations.
+**Platform work in Phase 2**:
+- [x] Reusable options bar components (`OptionsBar`, `SelectOption`, `ToggleOption`) + lazy CodeMirror 6 `CodeEditor`.
+- [ ] URL search params for tool options (`08-recipes.md` §8) for bookmarkable configurations.
 
 ---
 
 ## Phase 3: Generators & browser-side media / light PDF
 
-- **Generators:** QR Code Generator, Random Number/String Generator, Color Palette Generator,
-  CSS Gradient/Shadow Generator, Aspect Ratio & WCAG Contrast Checker.
-- **Image (Canvas / `exifr`):** Resizer, Cropper, Compressor, Format Converter (PNG/JPG/WebP),
+- [x] **Generators & Security (`--category generators`, 12 tools implemented):**
+  - [x] `passphrase-generator` — Diceware Passphrase Generator
+  - [x] `uuid-generator` — UUID v4/v7, ULID & NanoID Generator + Inspector
+  - [x] `random-generator` — Cryptographic Random Number, String, Coin & Dice Generator
+  - [x] `qr-code-tool` — QR Code Generator (SVG/PNG) & Local Image Scanner
+  - [x] `barcode-generator` — Barcode Generator (Code128, EAN-13, UPC, Code39, ITF)
+  - [x] `totp-authenticator` — RFC 6238 TOTP / 2FA Code Tester (Web Crypto)
+  - [x] `auth-header-generator` — Basic Auth, Prefixed API Keys & HMAC-SHA256 Signatures
+  - [x] `mock-data-generator` — Lorem Ipsum & Structured Mock Data (JSON/CSV/SQL)
+  - [x] `color-palette-generator` — Color Picker, Converter (HEX/RGB/HSL/HSV/OKLCH), Harmonies & 50–950 Scale
+  - [x] `wcag-contrast-checker` — WCAG 2.1 AA/AAA Contrast Checker & Accessible Shade Suggester
+  - [x] `css-visual-generator` — CSS Gradient, Box Shadow & Border Radius Builder (+ Tailwind)
+  - [x] `keypair-generator` — Web Crypto RSA / ECDSA / Ed25519 PEM Keypair Generator
+- [ ] **Image (Canvas / `exifr`):** Resizer, Cropper, Compressor, Format Converter (PNG/JPG/WebP),
   Image to Base64, Favicon Generator, EXIF Viewer. Use `FileDropzone`.
-- **Light PDF (`pdf-lib`, <25 MB):** merge & split in the browser; move heavy loops to a Web Worker.
+- [ ] **Light PDF (`pdf-lib`, <25 MB):** merge & split in the browser; move heavy loops to a Web Worker.
 
 ---
 
