@@ -1,0 +1,14 @@
+# Build context is the repository root (frontend needs shared/ and the workspace lockfile).
+**/node_modules
+**/dist
+**/coverage
+**/*.tsbuildinfo
+**/*.log
+**/.env
+**/.env.*
+.git
+.cursor
+.gemini
+docs
+backend
+deploy

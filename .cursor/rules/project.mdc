@@ -1,0 +1,22 @@
+---
+description: Core architecture, tool-isolation, and verification rules for the tools.mydomain.dev utility platform
+globs:
+alwaysApply: true
+---
+
+# Project Rules (tools.mydomain.dev)
+
+Always read and follow `AGENTS.md` and the corresponding specification files in `docs/agent/`:
+- `docs/agent/01-architecture.md` — System architecture & state separation
+- `docs/agent/02-frontend-guide.md` — React 19, Vite, Tailwind v4, shadcn/ui, TanStack Router, tool-kit
+- `docs/agent/03-tool-development.md` — Plug-and-play isolated tool structure & auto-registry
+- `docs/agent/04-backend-and-database.md` — Phase 4–5 Fastify, Prisma 7, aaPanel MySQL 8, Redis/BullMQ
+- `docs/agent/05-deployment-and-infra.md` — Docker Compose, Nginx gateway (`127.0.0.1:8080`), Cloudflare Tunnel
+- `docs/agent/06-roadmap-and-tasks.md` — Phased tasks & verification checklist
+
+## Critical Guardrails
+1. **Do NOT build backend/database/Redis during Phase 1.**
+2. **Every tool lives in `frontend/src/tools/<slug>/`** with `meta.ts` (lightweight metadata + `lazy(() => import('./index'))`), `logic.ts` (pure TS), `logic.test.ts` (Vitest), and `index.tsx` (UI).
+3. **Never import across tools** (`tools/a/*` cannot import `tools/b/*`).
+4. **Never manually register tools** in routes, sidebar, or search — rely strictly on `import.meta.glob` in `frontend/src/registry/index.ts`.
+5. **Always verify** with `pnpm typecheck`, `pnpm lint`, `pnpm test`, and `pnpm build` before concluding.
