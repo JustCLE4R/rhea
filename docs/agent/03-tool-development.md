@@ -1,163 +1,211 @@
-# 03 — Plug-and-Play Tool Development Guide
+# 03 — Tool Development Contract
 
-This guide defines the **exact contract** for creating, isolating, testing, and auto-registering mini-tools so the platform scales seamlessly from 3 tools to 100+ tools.
+The exact contract for creating, isolating, testing and auto-registering mini-tools. Follow it
+literally; the registry test and ESLint enforce most of it. Quick start: `08-recipes.md` §1.
 
 ---
 
-## 1. Anatomy of a Single Tool
-
-Every tool MUST live in its own directory under `frontend/src/tools/<slug>/`:
+## 1. Anatomy of a tool
 
 ```text
 frontend/src/tools/<slug>/
-├── meta.ts         # REQUIRED: Lightweight metadata + React.lazy component loader
-├── logic.ts        # REQUIRED: Pure TypeScript business logic (zero React imports)
-├── logic.test.ts   # REQUIRED: Vitest unit tests for logic.ts (happy paths + edge cases)
-├── index.tsx       # REQUIRED: Default-exported React UI component (lazy loaded)
-└── index.test.tsx  # OPTIONAL: React Testing Library interaction tests
+├── meta.ts          REQUIRED  Lightweight metadata + lazy loader (bundled eagerly)
+├── logic.ts         REQUIRED  Pure TypeScript business logic (no React)
+├── logic.test.ts    REQUIRED  Vitest tests for logic.ts
+├── index.tsx        REQUIRED  Default-exported UI component (its own lazy chunk)
+├── index.test.tsx   OPTIONAL  Testing Library interaction tests
+└── *.ts / *.tsx     OPTIONAL  Extra private modules/subcomponents (stay inside the folder)
 ```
 
-### Strict Rules Per File
-- **`meta.ts` (CRITICAL):**
-  - Exports `export const toolMeta: ToolDefinition = { ... }`.
-  - Allowed imports: `lazy` from `'react'`, one icon from `'lucide-react'`, and `type { ToolDefinition }` from `'@/registry/types'`.
-  - **FORBIDDEN** in `meta.ts`: importing `logic.ts`, heavy npm libraries, CSS files, or UI components directly. Only reference `./index` inside `lazy(() => import('./index'))`.
-- **`logic.ts`:**
-  - Pure, deterministic functions where possible (accept inputs + options, return typed result objects `{ output, error, ... }`).
-  - Zero React imports so it can be tested at millisecond speed in Vitest or moved into a Web Worker later without rewriting.
-- **`index.tsx`:**
-  - Must `export default function <ToolName>Tool() { ... }`.
-  - Wraps its UI in `<ToolPageShell meta={toolMeta}>`.
-  - Keeps input/output state local (`useState`), so navigating away frees memory cleanly.
-  - Heavy npm dependencies (e.g., `pdf-lib`, `exifr`, CodeMirror, syntax highlighters) MUST ONLY be imported inside this tool's `index.tsx` or `logic.ts`—never in shared layout files.
+`<slug>` is lowercase kebab-case (`/^[a-z0-9]+(?:-[a-z0-9]+)*$/`), must equal the folder name, and
+becomes the URL `/tools/<slug>`. **Never rename a slug or id once shipped:** users' favorites,
+recents and bookmarks reference them.
+
+### Reference implementations (copy patterns from these)
+| Tool | Shows how to… |
+| --- | --- |
+| `json-formatter` | Live text transform with `useDeferredValue` + `useMemo`, a `Select` option, `Switch` toggles, valid/invalid status, "Load sample" action, located error messages, download output |
+| `base64-codec` | Mode switching with `Tabs`, dependent toggles (disabled in one mode), "Swap" action, decode error surfacing |
+| `password-generator` | Non-text UI (sliders, switch list, result list), regenerate-on-change **in event handlers** (no effects), injectable randomness for tests, Zod-validated options, strength badge |
 
 ---
 
-## 2. Canonical Registry Types (`frontend/src/registry/types.ts`)
+## 2. File rules
+
+### `meta.ts` (critical: bundled into the dashboard for every user)
+```ts
+import { lazy } from 'react';
+import { Braces } from 'lucide-react';
+import type { ToolDefinition } from '@/registry/types';
+
+export const toolMeta: ToolDefinition = {
+  id: 'json-formatter',                 // = slug; stable forever
+  slug: 'json-formatter',               // = folder name
+  name: 'JSON Formatter & Validator',   // display name (unique, Title Case)
+  shortDescription: 'Pretty-print, minify, sort keys, and validate JSON with precise error locations.',
+  description: 'Longer sentence or two shown in the tool header.',
+  category: 'developer',                // must be a ToolCategory
+  keywords: ['json', 'format', 'beautify', 'minify', 'validate'], // ≥2; synonyms people type
+  icon: Braces,                         // exactly one lucide icon
+  executionMode: 'browser',             // 'browser' | 'server-sync' | 'server-async'
+  component: lazy(() => import('./index')),
+};
+```
+- Allowed imports: **only** `react` (for `lazy`), `lucide-react`, `@/registry/types`.
+- Allowed dynamic import: **only** `'./index'`.
+- Forbidden: `./logic`, any npm library, CSS, UI components, constants from other files.
+- Field guidance: `shortDescription` ≤ ~90 chars (card, two lines max); `keywords` should include
+  verbs and synonyms ("beautify", "prettify") and common misspellings if relevant. The category
+  name is searched automatically, so don't repeat it.
+
+### `logic.ts`
+- Pure, deterministic functions: inputs + options in, typed result out. **Never throw for user
+  input errors.** Return `{ output, error }`-style results:
+  ```ts
+  export interface TransformResult { output: string; error: string | null }
+  ```
+  (Richer error types are fine, e.g. `JsonErrorInfo { message, line?, column? }`.)
+- Empty input → empty output and no error (UI shows its empty state, not a red banner).
+- Export `DEFAULT_*_OPTIONS` constants and `SAMPLE_*` data so the UI and tests share them.
+- No React, no `@/components/*` (ESLint-enforced). Browser APIs (`TextEncoder`, `crypto`, `atob`)
+  are fine. Inject non-determinism (randomness, time) as optional parameters for testability
+  (see `RandomSource` in `password-generator/logic.ts`).
+- Validate options with Zod when they come from UI controls or URL params.
+- Keep it Worker-friendly (no DOM access) so heavy logic can move into a Web Worker later.
+
+### `logic.test.ts`
+Cover: happy paths, every option, **empty input**, whitespace-only input, malformed input with
+the exact error message/location, Unicode/emoji, boundary values (min/max), large inputs where
+relevant, and security-sensitive edge cases (e.g. the `__proto__` key in JSON).
+
+### `index.tsx`
+```tsx
+export default function JsonFormatterTool() {           // default export, named <Pascal>Tool
+  const [input, setInput] = useState('');
+  const deferred = useDeferredValue(input);              // keeps typing smooth on large input
+  const result = useMemo(() => formatJson(deferred, opts), [deferred, opts]);
+  return (
+    <ToolPageShell meta={toolMeta} onReset={reset} actions={<Button …>Load sample</Button>}>
+      <SplitPane>
+        <CodeTextarea label="Input" value={input} onChange={setInput} error={…} />
+        <CodeTextarea label="Output" value={result.output} downloadFileName="data.json" />
+      </SplitPane>
+    </ToolPageShell>
+  );
+}
+```
+- Always wrap in `<ToolPageShell meta={toolMeta}>` (import `toolMeta` from `./meta`; that's allowed).
+- State is local. Derive outputs with `useMemo`. If an output must be regenerated (randomness),
+  do it **in the event handler** that changes the options, never with `setState` inside `useEffect`
+  (the React Compiler lint rule `react-hooks/set-state-in-effect` fails the build).
+- Provide `onReset` that restores all defaults.
+- Heavy npm dependencies (pdf-lib, exifr, CodeMirror, …) may be imported **only** here, in
+  `logic.ts`, or in other files inside the tool folder. They then stay inside the tool's chunk.
+- Use `useId()` for label/input ids; follow the UI conventions in `02-frontend-guide.md` §6.
+
+---
+
+## 3. Registry types (`frontend/src/registry/types.ts`)
 
 ```ts
-import type { ComponentType, LazyExoticComponent } from 'react';
-import type { LucideIcon } from 'lucide-react';
-
 export type ToolCategory =
-  | 'developer'
-  | 'productivity'
-  | 'generators'
-  | 'image'
-  | 'pdf'
-  | 'media'
-  | 'network'
-  | 'ai';
+  | 'developer' | 'productivity' | 'generators' | 'image' | 'pdf' | 'media' | 'network' | 'ai';
 
 export type ExecutionMode = 'browser' | 'server-sync' | 'server-async';
 
 export interface ToolDefinition {
-  id: string;                 // Unique stable ID (usually identical to slug)
-  slug: string;               // URL segment: /tools/<slug> (kebab-case)
-  name: string;               // Display name, e.g. "JSON Formatter & Validator"
-  shortDescription: string;   // 1-line card summary (max ~90 chars)
-  description: string;        // Full description for ToolPageShell header
-  category: ToolCategory;
-  keywords: string[];         // Search synonyms for Cmd+K discovery
-  icon: LucideIcon;
-  executionMode: ExecutionMode;
+  id: string; slug: string; name: string; shortDescription: string; description: string;
+  category: ToolCategory; keywords: string[]; icon: LucideIcon; executionMode: ExecutionMode;
   component: LazyExoticComponent<ComponentType>;
 }
 
-export interface CategoryMeta {
-  id: ToolCategory;
-  name: string;
-  description: string;
-  icon: LucideIcon;
-}
+export interface CategoryMeta { id: ToolCategory; name: string; description: string; icon: LucideIcon }
 ```
+Category display metadata (name, description, icon, order) lives in `registry/categories.ts`.
+Adding a category: `08-recipes.md` §3.
 
 ---
 
-## 3. Zero-Touch Auto-Registry (`frontend/src/registry/index.ts`)
+## 4. Auto-registry (`frontend/src/registry/index.ts`)
 
-Write this file ONCE. Never manually list individual tools here:
+Written once; **never list tools manually**. It exports:
 
-```ts
-import type { ToolCategory, ToolDefinition } from './types';
+| Export | Purpose |
+| --- | --- |
+| `toolRegistry` | All tools, sorted by `name` |
+| `toolMap` / `getToolBySlug(slug)` | Lookup by slug (used by `ToolHostPage`) |
+| `getToolById(id)` / `resolveToolIds(ids)` | Resolve stored favorites/recents in order, silently dropping removed tools |
+| `getToolsByCategory(cat)` | Category page |
+| `categoryCounts` | Every category in display order with `count` (sidebar, pills, palette) |
+| `searchTools(query, tools?)` | Case-insensitive search over name, descriptions, category, keywords; **every** whitespace-separated term must match |
 
-interface ToolMetaModule {
-  toolMeta: ToolDefinition;
-}
-
-const modules = import.meta.glob<ToolMetaModule>('../tools/*/meta.ts', {
-  eager: true,
-});
-
-export const toolRegistry: ToolDefinition[] = Object.values(modules)
-  .map((mod) => mod.toolMeta)
-  .sort((a, b) => a.name.localeCompare(b.name));
-
-export const toolMap = new Map<string, ToolDefinition>(
-  toolRegistry.map((tool) => [tool.slug, tool]),
-);
-
-export function getToolBySlug(slug: string): ToolDefinition | undefined {
-  return toolMap.get(slug);
-}
-
-export function getToolsByCategory(category: ToolCategory): ToolDefinition[] {
-  return toolRegistry.filter((tool) => tool.category === category);
-}
-
-export function searchTools(query: string): ToolDefinition[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return toolRegistry;
-  return toolRegistry.filter((tool) => {
-    const haystack = [
-      tool.name,
-      tool.shortDescription,
-      tool.description,
-      tool.category,
-      ...tool.keywords,
-    ]
-      .join(' ')
-      .toLowerCase();
-    return haystack.includes(q);
-  });
-}
-```
-
-### Mandatory Registry Integrity Test (`frontend/src/registry/index.test.ts`)
-Always keep a Vitest suite asserting:
-1. `toolRegistry.length > 0`
-2. Every tool has a unique `id` and unique kebab-case `slug`
-3. Every tool's `category` exists in `categories.ts`
-4. Every tool has non-empty `name`, `shortDescription`, and at least 2 `keywords`
+### Registry integrity test (`registry/index.test.ts`), which automatically covers every new tool
+- At least one tool; unique `id` and `slug`; kebab-case `id`/`slug`.
+- `category` exists in `categories.ts`; `executionMode` is valid.
+- Non-empty `name`, `shortDescription`, `description`; ≥2 non-empty `keywords`.
+- `component` is a `React.lazy` component.
+- Every `tools/*/meta.ts` folder name equals its tool's `slug`.
+- Registry sorted by name; helpers behave (lookups, `resolveToolIds`, counts, search).
 
 ---
 
-## 4. Tool Scaffolder CLI (`scripts/create-tool.mjs`)
+## 5. Enforced boundaries (`eslint-rules/tool-boundaries.js`)
 
-Implement `scripts/create-tool.mjs` (repo root, generates into `frontend/src/tools/`) wired to the root `package.json` as `"create-tool": "node scripts/create-tool.mjs"`.
+Configured in the root `eslint.config.js` as `'local/tool-boundaries': ['error', { srcDir: <frontend/src> }]`.
 
-Usage:
+| Situation | Result | Message starts with |
+| --- | --- | --- |
+| Tool imports another tool (relative or alias) | ❌ | `Tool 'a' must not import from tool 'b'` |
+| Tool uses a relative import that leaves its folder (e.g. `../../lib/x`) | ❌ | `Relative imports must stay inside the tool folder` |
+| Tool imports `@/store/*`, `@/pages/*`, `@/app/*`, `@/registry` (index) | ❌ | `Tools may only import '@/components/*', '@/lib/*', '@/registry/types', '@utilix/shared', or npm packages` |
+| `meta.ts` imports anything but `react`, `lucide-react`, `@/registry/types` | ❌ | `meta.ts must stay lightweight` |
+| `meta.ts` lazy-imports anything but `./index` | ❌ | `meta.ts may only lazy-load './index'` |
+| `logic.ts` imports `react`, `react-dom`, `@/components/*` | ❌ | `logic.ts must be pure TypeScript` |
+| App code imports a tool module | ❌ | `App code must not import tool modules directly` |
+| Anything imports `@/tools/*` (except `registry/index.ts`) | ❌ | `no-restricted-imports`: `Never import tool modules via @/tools` |
+| Tool imports `@/components/*`, `@/lib/*`, `@/registry/types`, `@utilix/shared`, npm | ✅ | n/a |
+
+If a tool needs something from `@/store` (e.g. favorites), use a tool-kit component that wraps it
+(like `FavoriteButton`) rather than importing the store in the tool.
+
+---
+
+## 6. Scaffolder (`scripts/create-tool.mjs`)
+
 ```bash
-pnpm create-tool jwt-decoder --name "JWT Decoder" --category developer
+pnpm create-tool <slug> [--name "Tool Name"] [--category <cat>] [--description "…"] [--mode browser|server-sync|server-async]
+pnpm create-tool --help
 ```
-
-Behavior:
-1. Validate slug is lowercase kebab-case (`/^[a-z0-9]+(?:-[a-z0-9]+)*$/`) and folder does not already exist.
-2. Validate category is one of the allowed `ToolCategory` values.
-3. Generate `frontend/src/tools/<slug>/` with valid, lint-clean starter files:
-   - `meta.ts`
-   - `logic.ts`
-   - `logic.test.ts`
-   - `index.tsx`
-4. Print next steps and the auto-registered URL `/tools/<slug>`.
+- Validates the slug format and that the folder doesn't exist; validates the category by
+  **parsing the `ToolCategory` union from `registry/types.ts`** (single source of truth) and the mode.
+- Interactive terminal: prompts for missing slug, name, and category. Non-interactive (agents/CI):
+  name defaults to Title Case of the slug, category to `developer`. **Agents should always pass
+  `--name` and `--category` explicitly.**
+- Generates lint-clean, passing `meta.ts` (Wrench icon, keywords from slug + category),
+  `logic.ts` (`transform()` trim placeholder), `logic.test.ts`, `index.tsx`
+  (`ToolPageShell` + `SplitPane` + two `CodeTextarea`s).
+- After scaffolding, **replace** the placeholder icon, description, keywords, logic and tests.
 
 ---
 
-## 5. Definition of Done for Any New Tool
+## 7. Definition of done for a tool
 
-Before marking any tool complete:
-1. Folder exists at `frontend/src/tools/<slug>/` with `meta.ts`, `logic.ts`, `logic.test.ts`, `index.tsx`.
-2. Zero files outside `frontend/src/tools/<slug>/` were edited to register the tool.
-3. Zero imports from other folders under `frontend/src/tools/`.
-4. Tool handles empty state, invalid input errors gracefully, mobile viewport, and dark mode cleanly.
-5. `pnpm typecheck`, `pnpm lint`, `pnpm test`, and `pnpm build` all pass, and `frontend/dist/assets/` contains a separate lazy JS chunk for the tool.
+1. Folder contains `meta.ts`, `logic.ts`, `logic.test.ts`, `index.tsx`; `slug` = folder name.
+2. **No file outside `frontend/src/tools/<slug>/` changed** to register or render it.
+3. No imports from other tool folders; ESLint is clean.
+4. Empty state, invalid input, very large input, mobile viewport, and dark mode all handled
+   (archetype, states and accessibility: `12-ui-ux-and-accessibility.md`; untrusted input, HTML,
+   files, crypto: `13-security-and-privacy.md`; tool chunk ≤ 50 KB gzip: `14` §2).
+5. Logic tests cover the cases in §2; the registry test passes automatically.
+6. `pnpm check` passes, and `frontend/dist/assets/<slug>-*.js` exists.
+7. If the tool introduced a new reusable pattern, consider promoting it to `tool-kit/` (separate
+   change, with tests) and document it in `07-codebase-reference.md`.
+8. Tick the tool in `06-roadmap-and-tasks.md` if it was on the backlog.
+
+### Self-review checklist (paste into your final message)
+- [ ] `meta.ts` imports only react / lucide-react / registry types
+- [ ] No `setState` in effects; outputs derived via `useMemo` or handler updates
+- [ ] Inputs labelled; errors `role="alert"`; icon buttons have `aria-label`
+- [ ] Copy/Download use tool-kit components
+- [ ] Reset restores every option
+- [ ] Own chunk present in `dist/assets/`

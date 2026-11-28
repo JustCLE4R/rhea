@@ -1,4 +1,10 @@
-# Prompt: Start Phase 1 (Copy & Paste Into Your AI Coding Agent)
+# Prompt: Start Phase 1 — ✅ COMPLETED (kept for reference)
+
+> Phase 1 is implemented (see `AGENTS.md` §1 and `docs/agent/06-roadmap-and-tasks.md`). Don't run
+> this prompt again. For new work use `ADD-NEW-TOOL.md`, `START-PHASE-2.md`, or `START-PHASE-4.md`.
+> It's kept so the original intent stays visible.
+
+---
 
 Read `AGENTS.md` and ALL documents inside `docs/agent/` before writing any code.
 

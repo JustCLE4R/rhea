@@ -1,111 +1,149 @@
 # 01 — System Architecture & State Design
 
-## 1. Architectural Vision
+## 1. Architectural vision
 
-`tools.mydomain.dev` is a personal, self-hosted utility platform architected as a **client-first static SPA** that grows incrementally into a **modular monolith backend + isolated heavy worker tier** without ever requiring a rewrite.
+`tools.mydomain.dev` is a personal, self-hosted utility platform. It starts as a **client-first
+static SPA** and grows into a **modular-monolith backend + isolated heavy-worker tier** without a
+rewrite. Each tool declares where it runs through `executionMode`.
 
-### Three Execution Tiers
+### Three execution tiers
 
-| Tier | Where It Runs | Introduced | Purpose & Examples |
-| :--- | :--- | :--- | :--- |
-| **1. Browser-Only** | User's browser (Main thread + Web Workers + Canvas + Web Crypto + lightweight WASM) | Phase 1–3 | Instant UX, zero server load, maximum privacy (inputs never leave device). Developer text/code tools, calculators, generators, client-side image resize/crop/compress/EXIF, small `pdf-lib` merge/split (<25 MB). |
-| **2. Backend Synchronous** | Fastify 5 API container (`backend`) | Phase 4 | Fast native C/C++ operations (<3–5 sec) and CORS-restricted network checks: `sharp` batch image processing, `qpdf` medium PDF operations, HTTP header/DNS/SSL inspectors, lightweight AI text proxies. |
-| **3. Background Workers** | Dedicated BullMQ Worker container + `redis:7-alpine` | Phase 5 | CPU/RAM-heavy or long-running tasks (>5 sec, up to 15+ min): Ghostscript PDF compression, Poppler PDF-to-Image, Tesseract OCR, FFmpeg video/audio conversion, `yt-dlp` downloads, heavy AI pipelines. |
+| Tier | `executionMode` | Where it runs | Introduced | Examples |
+| :--- | :--- | :--- | :--- | :--- |
+| **1. Browser-only** | `'browser'` | User's browser (main thread, Web Workers, Canvas, Web Crypto, light WASM) | Phase 1–3 | Formatters, encoders, generators, calculators, client-side image resize/EXIF, small `pdf-lib` merges (<25 MB). Inputs never leave the device. |
+| **2. Backend synchronous** | `'server-sync'` | Fastify 5 API container (`backend/`) | Phase 4 | `sharp` batch images, `qpdf`, HTTP header/DNS/SSL inspectors (<3–5 s). |
+| **3. Background workers** | `'server-async'` | BullMQ worker container + `redis:7-alpine` | Phase 5 | Ghostscript compression, Poppler, Tesseract OCR, FFmpeg, `yt-dlp` (>5 s, up to 15+ min). |
 
-### Why Static SPA (Vite + React 19) Over Next.js / SSR
-- Utility tools operate on ephemeral user inputs in the browser (`localStorage`, `FileReader`, Canvas, Web Crypto, Web Workers).
-- SSR adds hydration friction and consumes Node.js RAM on a home server with zero benefit for a personal workspace.
-- Static assets served by Nginx behind Cloudflare Edge deliver sub-50 ms loads and consume ~20 MB RAM during Phases 1–3.
-
----
-
-## 2. State Management Separation Rules
-
-NEVER dump all application state into a single global store. Strictly separate state into four distinct layers:
-
-1. **Tool Local State (`useState` / `useReducer` inside each tool):**
-   - Tool inputs, outputs, validation errors, preview buffers, temporary UI toggles.
-   - Automatically unmounted and garbage-collected when the user switches to another tool—essential when scaling to 100+ tools.
-2. **Shareable Tool Options (URL Search Params via TanStack Router):**
-   - Optional lightweight config parameters (e.g., `?indent=2`, `?mode=encode`) so configured tool states can be bookmarked.
-3. **Persistent User Preferences (`zustand` + `persist` -> `localStorage`):**
-   - Store ONLY lightweight shell preferences in `frontend/src/store/preferences.ts`:
-     - `favorites: string[]` (array of tool IDs)
-     - `recentTools: string[]` (ordered array of tool IDs, capped at 8)
-     - `theme: 'system' | 'light' | 'dark'`
-     - `sidebarCollapsed: boolean`
-   - Provide JSON Export/Import in a Settings modal so users can transfer favorites across devices without accounts.
-4. **Server / Async Job State (Phase 4+ — `@tanstack/react-query`):**
-   - Do not install until Phase 4. Manages upload mutations, job status polling, and download links.
+### Why a static SPA (Vite + React 19), not Next.js/SSR
+- Tools work on ephemeral input in the browser (`FileReader`, Canvas, Web Crypto, Web Workers).
+- SSR adds hydration complexity and Node RAM on a home server with no benefit for a personal tool.
+- Nginx serves static assets behind Cloudflare: sub-50 ms loads, ~10–20 MB RAM.
 
 ---
 
-## 3. Target Repository Structure
+## 2. State management layers
 
-Standard pnpm workspace monorepo. Repo-wide tooling lives at the root (ESLint config and rules,
-repo scripts, `tsconfig.base.json`, TypeScript/ESLint devDependencies), and root scripts run across
-packages with `pnpm -r`. Packages hold only their own build/dev/test setup. `frontend/` and
-`backend/` never import each other: cross-project code goes through `shared/` (`@utilix/shared`).
+Never put all state in one global store. Use exactly these four layers:
+
+| # | Layer | Mechanism | What belongs there | Lifetime |
+| - | --- | --- | --- | --- |
+| 1 | **Tool-local state** | `useState` / `useReducer` / `useMemo` inside the tool | Inputs, outputs, errors, toggles, previews | Unmounted (garbage-collected) when you leave the tool |
+| 2 | **Shareable options** | URL search params (TanStack Router) | Bookmarkable config (e.g. dashboard `?q=` / `?category=`; future tool options like `?indent=4`) | URL |
+| 3 | **Persistent preferences** | `zustand` + `persist` → `localStorage` (`frontend/src/store/preferences.ts`) | ONLY `favorites`, `recentTools` (max 8), `theme`, `sidebarCollapsed` | Across sessions; export/import via Settings |
+| 4 | **Server/job state** | `@tanstack/react-query` | Upload mutations, job polling, downloads | **Phase 4+ only; do not install before** |
+
+---
+
+## 3. Repository structure (as built)
+
+Standard **pnpm workspace monorepo**. Repo-wide tooling lives at the root. Packages hold only their
+own build/dev/test setup.
 
 ```text
-tools-platform/
-├── package.json                      # Root scripts: dev, build, typecheck, lint, test, check, create-tool
-├── pnpm-workspace.yaml               # frontend, shared (backend in Phase 4)
+.
+├── package.json                      # Root scripts (pnpm -r …) + devDeps: typescript, eslint, plugins
+├── pnpm-workspace.yaml               # packages: frontend, shared   (Phase 4: + backend)
 ├── pnpm-lock.yaml
-├── tsconfig.base.json                # Strict TS base extended by every package
-├── eslint.config.js                  # Root flat config with per-package sections
-├── eslint-rules/tool-boundaries.js   # Custom tool-isolation rule (frontend/src/tools)
-├── scripts/create-tool.mjs           # CLI tool scaffolder
-├── .vscode/                          # Workspace TS SDK + ESLint editor settings
-├── .dockerignore                     # Docker build context = repo root
-├── shared/                           # @utilix/shared: Zod API contracts (frontend + future backend)
-│   ├── package.json
-│   ├── tsconfig.json
+├── tsconfig.base.json                # Strict compiler options (strict, noUncheckedIndexedAccess, …)
+├── eslint.config.js                  # Root flat config: repo-wide → shared/ → frontend/ sections
+├── eslint-rules/tool-boundaries.js   # Custom rule, configured with { srcDir: frontend/src }
+├── scripts/create-tool.mjs           # Scaffolder (writes into frontend/src/tools/<slug>/)
+├── .vscode/settings.json             # typescript.tsdk → workspace TS; ESLint flat config
+├── .dockerignore                     # Context = repo root; excludes backend/, docs/, deploy/, node_modules
+│
+├── shared/                           # @utilix/shared (ships TS source; consumers compile it)
+│   ├── package.json                  # exports "./src/index.ts"; dep: zod
+│   ├── tsconfig.json                 # extends ../tsconfig.base.json
 │   └── src/
-│       ├── index.ts
-│       ├── api.ts                    # API_BASE_PATH + RFC 9457 problem details
-│       └── jobs.ts                   # Job status / job schema (Phase 5 ready)
-├── frontend/                         # @utilix/frontend: Phase 1+ Vite + React 19 SPA
-│   ├── index.html
-│   ├── package.json                  # Scripts: dev, build, preview, typecheck, test
-│   ├── tsconfig.json
-│   ├── tsconfig.app.json
-│   ├── tsconfig.node.json
-│   ├── vite.config.ts
-│   ├── components.json
-│   ├── Dockerfile
+│       ├── index.ts                  # re-exports api + jobs
+│       ├── api.ts                    # API_BASE_PATH ('/api/v1'), problemDetailsSchema (RFC 9457)
+│       └── jobs.ts                   # jobStatusSchema, jobSchema, enqueueJobResponseSchema
+│
+├── frontend/                         # @utilix/frontend
+│   ├── index.html                    # Inline pre-mount theme script (zero-FOUC)
+│   ├── package.json                  # Scripts: dev, build, preview, typecheck (tsc -b), test, test:watch
+│   ├── vite.config.ts                # react + tailwind plugins, @ alias, vendor groups, Vitest config
+│   ├── components.json               # shadcn/ui config (new-york, zinc, lucide)
+│   ├── tsconfig.json                 # Solution file → tsconfig.app.json + tsconfig.node.json
+│   ├── tsconfig.app.json             # src/ (DOM libs, vite/client types, @/* paths)
+│   ├── tsconfig.node.json            # vite.config.ts (node types)
+│   ├── Dockerfile                    # Multi-stage: pnpm build → nginx:stable-alpine
+│   ├── public/favicon.svg
 │   └── src/
-│       ├── main.tsx
-│       ├── index.css
+│       ├── main.tsx                  # createRoot → <Providers><RouterProvider/></Providers>
+│       ├── index.css                 # Tailwind v4 + tw-animate-css + theme tokens (:root / .dark)
 │       ├── app/
-│       │   ├── App.tsx
-│       │   ├── router.tsx            # TanStack Router code-based tree
-│       │   └── providers.tsx         # Theme sync + Sonner Toaster
+│       │   ├── router.tsx            # Code-based route tree + createAppRouter() factory
+│       │   ├── providers.tsx         # TooltipProvider, ThemeSync, sonner Toaster
+│       │   └── app.test.tsx          # Integration tests (routing, lazy tools, favorites, 404s)
 │       ├── components/
-│       │   ├── ui/                   # shadcn/ui primitives
-│       │   ├── layout/               # AppShell, Sidebar, TopBar, CommandSearch, ThemeToggle, SettingsDialog
-│       │   └── tool-kit/             # Reusable utility blocks (ToolPageShell, SplitPane, CopyButton, etc.)
-│       ├── store/
-│       │   └── preferences.ts        # Zustand persisted store
-│       ├── lib/
-│       │   ├── utils.ts              # cn() helper + formatting helpers
-│       │   └── api-client.ts         # Placeholder relative `/api/v1` helper for Phase 4
+│       │   ├── ui/                   # shadcn/ui primitives (generated)
+│       │   ├── layout/               # AppShell, Sidebar, SidebarNav, TopBar, Brand, CommandSearch,
+│       │   │                         #   ThemeToggle, SettingsDialog
+│       │   ├── catalog/              # ToolCard + ToolGrid, ToolChipRow, EmptyState
+│       │   └── tool-kit/             # ToolPageShell, ToolErrorBoundary, ToolSkeleton, CopyButton,
+│       │                             #   SplitPane, CodeTextarea, FileDropzone, ExecutionModeBadge,
+│       │                             #   FavoriteButton (+ tool-kit.test.tsx)
+│       ├── pages/                    # DashboardPage, CategoryPage, ToolHostPage, NotFoundPage
 │       ├── registry/
-│       │   ├── types.ts
-│       │   ├── categories.ts
-│       │   ├── index.ts              # import.meta.glob auto-discovery
-│       │   └── index.test.ts         # Registry integrity test (unique slugs/ids, valid categories)
-│       ├── pages/
-│       │   ├── DashboardPage.tsx
-│       │   ├── CategoryPage.tsx
-│       │   ├── ToolHostPage.tsx
-│       │   └── NotFoundPage.tsx
-│       └── tools/                    # 100% isolated mini-tools (1 folder = 1 tool)
+│       │   ├── types.ts              # ToolDefinition, ToolCategory, ExecutionMode, CategoryMeta
+│       │   ├── categories.ts         # Category list (display order) + lookup helpers
+│       │   ├── index.ts              # import.meta.glob auto-registry + query helpers
+│       │   └── index.test.ts         # Registry integrity test
+│       ├── store/
+│       │   ├── preferences.ts        # Zustand persisted store + export/import (Zod-validated)
+│       │   └── preferences.test.ts
+│       ├── lib/
+│       │   ├── utils.ts              # cn() (clsx + tailwind-merge)
+│       │   ├── format.ts             # formatNumber, formatBytes, getTextStats
+│       │   ├── download.ts           # downloadText, downloadBlob
+│       │   ├── theme.ts              # resolveTheme, applyTheme, onSystemThemeChange
+│       │   ├── platform.ts           # isApplePlatform (⌘K vs Ctrl K)
+│       │   ├── site.ts               # SITE_NAME ('Utilix')
+│       │   └── api-client.ts         # Phase 4 placeholder: apiFetch + ApiError (uses @utilix/shared)
+│       ├── test/setup.ts             # jest-dom matchers + jsdom polyfills (matchMedia, ResizeObserver…)
+│       └── tools/                    # 1 folder = 1 tool
 │           ├── json-formatter/
 │           ├── base64-codec/
 │           └── password-generator/
-├── backend/                          # @utilix/backend in Phase 4 (depends on @utilix/shared); placeholder README now
+│
+├── backend/                          # Phase 4: @utilix/backend (placeholder README now)
 └── deploy/
-    ├── nginx.conf                    # Gateway: static SPA + future /api/ proxy (mounted read-only)
-    └── docker-compose.yml            # Phase 1 gateway container (127.0.0.1:8080:80)
+    ├── docker-compose.yml            # tools-gateway (127.0.0.1:8080:80) + commented Phase 4/5 services
+    └── nginx.conf                    # SPA fallback, caching, security headers, /healthz, future /api/
 ```
+
+---
+
+## 4. Dependency direction (who may import whom)
+
+```text
+frontend/src/tools/<slug>/*  ──►  @/components/*, @/lib/*, @/registry/types, @utilix/shared, npm
+frontend/src/{app,pages,components,store,lib}  ──►  each other, @utilix/shared, npm   (NEVER tools/*)
+frontend/src/registry/index.ts  ──►  tools/*/meta.ts  (ONLY via import.meta.glob)
+shared/  ──►  zod only            (no React, no @/*, no app packages)
+backend/ (Phase 4)  ──►  @utilix/shared, npm   (NEVER frontend/)
+```
+
+- Enforced by `eslint-rules/tool-boundaries.js` plus `no-restricted-imports` sections in
+  `eslint.config.js`. See `03-tool-development.md` §5 for the exact rule messages.
+- Tool-kit components may import `@/store/preferences` (e.g. `FavoriteButton`) and
+  `@/registry/categories`, but **never** `@/registry` (index). That would create a cycle:
+  registry → meta → lazy index → tool-kit → registry.
+
+---
+
+## 5. Runtime flow (how a tool gets on screen)
+
+1. **Build time:** `registry/index.ts` runs `import.meta.glob('../tools/*/meta.ts', { eager: true })`.
+   Every `meta.ts` lands in the main bundle; every `index.tsx` becomes its own lazy chunk because
+   `meta.ts` references it only through `lazy(() => import('./index'))`.
+2. **Navigation:** the user opens `/tools/json-formatter` (link, sidebar, or ⌘K). TanStack Router
+   matches the generic `/tools/$slug` route and renders `ToolHostPage`.
+3. **Lookup:** `ToolHostPage` calls `getToolBySlug(slug)`. If it's unknown, it renders "Tool not found".
+4. **Recents:** an effect calls `recordToolVisit(tool.id)` (persisted, capped at 8).
+5. **Render:** `<ToolErrorBoundary key={slug} resetKey={slug}>` → `<Suspense fallback={<ToolSkeleton/>}>`
+   → `<tool.component/>`. The chunk downloads on first visit. The tool renders
+   `<ToolPageShell meta={toolMeta}>`, which provides the breadcrumb, badges, favorite toggle and
+   `document.title`.
+6. **Leaving:** the tool unmounts and its local state is garbage-collected.

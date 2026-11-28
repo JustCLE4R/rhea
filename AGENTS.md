@@ -1,124 +1,198 @@
-# AGENTS.md — Personal Utility Platform (`tools.mydomain.dev`)
+# AGENTS.md — Utilix, a personal utility platform (`tools.mydomain.dev`)
 
-This repository is a self-hosted personal web utility platform designed to grow cleanly to **50–100+ independent mini-tools** without becoming a tightly coupled monolith.
-
-Read this file first before planning, scaffolding, or editing code. Detailed domain rules live in `docs/agent/` — open the relevant doc before touching that subsystem.
-
----
-
-## 1. Current Phase & Scope Guardrail
-
-- **Active Phase:** **Phase 1 — Frontend Platform Foundation** (plus 3 starter tools and Phase 1 static Docker deployment).
-- **Do NOT build in Phase 1:** Backend Fastify server (`backend`), Prisma schema/migrations, MySQL connection, Redis, BullMQ worker, authentication/accounts, or GraphQL/tRPC. Keep clean extension points for Phases 4–5 only.
+A self-hosted web platform of small, independent utility tools ("mini-tools"), designed to grow
+to **100+ tools** without becoming a tightly coupled monolith. This file is the entry point for
+any AI coding agent or human contributor. **Read it fully before planning or editing.** Then open
+the specific doc in `docs/agent/` that the [task router](#5-task-router) points you to.
 
 ---
 
-## 2. Finalized Technology Stack
+## 1. Current state (keep this section up to date)
 
-### Frontend (Phases 1–3 — Build Now)
-- **Project Layout & Package Manager:** Standard `pnpm` workspace monorepo. Repo-wide tooling lives at the root (`eslint.config.js`, `eslint-rules/`, `scripts/`, `tsconfig.base.json`, TypeScript/ESLint devDependencies) and root scripts run across all packages (`pnpm -r`). Packages (`frontend/`, `shared/`, later `backend/`) hold only their own build/dev/test setup. Cross-project code goes through `shared/` (`@utilix/shared`), never direct imports between `frontend/` and `backend/`.
-- **Language:** TypeScript (strict mode)
-- **Framework & Build:** React 19 + Vite (static SPA — no Next.js, no SSR)
-- **Styling & UI:** Tailwind CSS v4 (`@tailwindcss/vite` + `@import "tailwindcss";`, no `tailwind.config.js`), `shadcn/ui` (Radix primitives, `sonner`, `tw-animate-css`), `lucide-react`, `cmdk` (`Cmd+K` search)
-- **Routing:** `@tanstack/react-router` (code-based routing auto-generated from tool registry)
-- **State & Validation:**
-  - Local React state for tool inputs/outputs (unmounts cleanly on route change)
-  - URL search params (via TanStack Router) for shareable tool options when useful
-  - `zustand` (`persist` -> `localStorage`) strictly for user preferences (`favorites`, `recentTools`, `theme`, `sidebarCollapsed`)
-  - `zod` for schemas and validation
-- **Testing & Quality:** Vitest, `@testing-library/react`, `@testing-library/jest-dom`, `jsdom`, ESLint (with cross-tool import boundary rules)
+| Area | Status |
+| --- | --- |
+| **Active phase** | **Phase 1 — Frontend Platform Foundation: implemented.** Next up: Phase 2 browser tools. |
+| Frontend (`frontend/`) | Done: app shell, auto-registry, tool-kit, 3 starter tools, 110 passing tests. |
+| Shared (`shared/`) | Zod API contracts (RFC 9457 problem details, job schema), not yet consumed by a backend. |
+| Backend (`backend/`) | **Not started** (README placeholder only). Do NOT build until Phase 4 is requested. |
+| Deployment (`deploy/`) | Dockerfile, nginx.conf, compose written; config validated. **The Docker image has not yet been built or run**, so verify on first deploy (see `docs/agent/05`). |
+| Starter tools | `json-formatter`, `base64-codec`, `password-generator` |
+| Quality gate | `pnpm check` green; 110 tests; eager JS ≈ 197.5 KB gzip (budget 220 KB, `14`) |
+| CI | **None yet** (proposal in `15` §4) |
 
-### Backend, Database & Workers (Phases 4–5 — Future Reference Only)
-- **Backend API:** Fastify 5 (Node.js + TypeScript modular monolith in `backend`)
-- **Database:** Existing host aaPanel **MySQL 8** using a dedicated `tools_db` database & `tools_user` (strictly isolated from the server's existing `minecraft` CoreProtect database)
-- **ORM:** Prisma 7 (pinned `prisma@7` + `@prisma/client@^7` + `@prisma/adapter-mariadb`)
-- **Background Jobs:** BullMQ + `redis:7-alpine` container (Phase 5)
-- **Native File/Media Engines:** `sharp`, `qpdf`, `Ghostscript` (`-dSAFER`), `poppler`, `Tesseract`, `FFmpeg`, `yt-dlp`
-- **Hosting & Ingress:** Docker Compose (managed in aaPanel) + Nginx gateway (`127.0.0.1:8080:80`) + host `systemd` `cloudflared` tunnel routing `https://tools.mydomain.dev` (`/` -> frontend, `/api/*` -> backend)
+**Out of scope until explicitly requested:** backend server, Prisma/MySQL, Redis/BullMQ,
+authentication/accounts, GraphQL/tRPC, `@tanstack/react-query`, SSR/Next.js.
 
 ---
 
-## 3. Repository Map
+## 2. Golden rules (non-negotiable)
+
+1. **Zero-touch tool registration.** A tool is one folder, `frontend/src/tools/<slug>/`, and is
+   auto-discovered by `import.meta.glob` in `frontend/src/registry/index.ts`. Adding a tool must
+   never require editing the router, sidebar, dashboard, search, or registry.
+2. **`meta.ts` stays tiny.** It may import only `lazy` from `react`, one icon from `lucide-react`,
+   and `type { ToolDefinition }` from `@/registry/types`, and may only `lazy(() => import('./index'))`.
+   All metas are bundled eagerly into the dashboard, so anything heavy here bloats every page.
+3. **No cross-tool imports.** `tools/a/**` never imports `tools/b/**`. App code (pages, layout,
+   lib, …) never imports tool modules. Shared code goes to `frontend/src/components/tool-kit/`,
+   `frontend/src/lib/`, or the `shared/` package. Enforced by ESLint (`local/tool-boundaries`).
+4. **Pure logic.** Business logic lives in `logic.ts` (no React, no DOM UI) with Vitest coverage
+   in `logic.test.ts`, including empty and malformed input.
+5. **Fault isolation.** Every tool renders inside `<ToolErrorBoundary>` + `<Suspense>` (done for you
+   by `ToolHostPage`). Never bypass `ToolHostPage` to render a tool.
+6. **State layering.** Tool state is local `useState`. Shareable options go in URL search params.
+   Only shell preferences (`favorites`, `recentTools`, `theme`, `sidebarCollapsed`) go in the
+   persisted Zustand store. Never add tool data to the global store.
+7. **Monorepo boundaries.** `frontend/` and `backend/` never import each other. Cross-project code
+   goes through `@utilix/shared`, which must stay framework-agnostic (no React, no Node-only APIs).
+8. **Infra safety.** Frontend and API share one origin (`/` and `/api/*`), never a sub-subdomain.
+   Only the Nginx gateway publishes a host port, and only on `127.0.0.1:8080`. Never touch the
+   host's `minecraft` MySQL database.
+9. **Verify before claiming done.** `pnpm check` must pass (see §4). Never claim success with
+   failing or skipped checks.
+
+---
+
+## 3. Repository map
 
 ```text
 .
-├── AGENTS.md                         # You are here (universal agent instructions)
-├── CLAUDE.md                         # Claude Code entry shim -> AGENTS.md
-├── .cursor/rules/project.mdc         # Cursor always-apply rule -> AGENTS.md
-├── .gemini/settings.json             # Gemini CLI context config -> AGENTS.md
+├── AGENTS.md                         # ← you are here (universal agent entry point)
+├── CLAUDE.md                         # Claude Code shim → AGENTS.md
+├── .cursor/rules/project.mdc         # Cursor always-apply rule → AGENTS.md
+├── .gemini/settings.json             # Gemini CLI context → AGENTS.md
 ├── docs/
-│   ├── agent/
-│   │   ├── 01-architecture.md        # System tiers, state rules, full folder layout
-│   │   ├── 02-frontend-guide.md      # React/Vite/Tailwind v4/shadcn/UI/tool-kit spec
-│   │   ├── 03-tool-development.md    # Plug-and-play tool anatomy, auto-registry, CLI scaffold
-│   │   ├── 04-backend-and-database.md# Phase 4–5 Fastify + Prisma 7 + MySQL 8 + BullMQ spec
-│   │   ├── 05-deployment-and-infra.md# Docker Compose, Nginx gateway, Cloudflare Tunnel spec
-│   │   └── 06-roadmap-and-tasks.md   # Phased build checklist, starter tools, full tool backlog
-│   └── prompts/
-│       ├── START-PHASE-1.md          # Kickoff prompt for Phase 1
-│       └── ADD-NEW-TOOL.md           # Reusable prompt for adding tools #4–100+
-├── package.json                      # Root scripts (pnpm -r) + repo-wide devDeps (TypeScript, ESLint)
-├── pnpm-workspace.yaml               # frontend, shared (backend in Phase 4)
-├── pnpm-lock.yaml
-├── tsconfig.base.json                # Strict TS base extended by every package
-├── eslint.config.js                  # Root flat config (per-package sections)
-├── eslint-rules/tool-boundaries.js   # Custom tool-isolation rule for frontend/src/tools
-├── scripts/create-tool.mjs           # CLI generator: pnpm create-tool <slug>
-├── .vscode/                          # Workspace TS SDK + ESLint settings
+│   ├── agent/                        # Binding specs + reference (see task router)
+│   └── prompts/                      # Copy-paste prompts (add tool, start phases)
+│
+├── package.json                      # Root scripts (pnpm -r) + repo-wide devDeps: TypeScript, ESLint
+├── pnpm-workspace.yaml               # Packages: frontend, shared (backend in Phase 4)
+├── pnpm-lock.yaml                    # Single lockfile for the whole workspace
+├── tsconfig.base.json                # Strict TS options, extended by every package
+├── eslint.config.js                  # ONE flat config for the repo, with per-package sections
+├── eslint-rules/tool-boundaries.js   # Custom rule: tool isolation / meta.ts / logic.ts purity
+├── scripts/create-tool.mjs           # `pnpm create-tool <slug>` scaffolder
+├── .vscode/                          # Editor: workspace TypeScript SDK, ESLint flat config
 ├── .dockerignore                     # Docker build context = repo root
-├── shared/                           # @utilix/shared: Zod API contracts (frontend + future backend)
+│
+├── shared/                           # @utilix/shared: Zod API contracts (TS source, no build)
 ├── frontend/                         # @utilix/frontend: Vite + React 19 SPA
-│   └── Dockerfile                    # Static build -> nginx image
-├── backend/                          # Phase 4+ Fastify API + workers (placeholder README in Phase 1)
+│   ├── src/app/                      #   router.tsx (routes), providers.tsx (theme, toaster)
+│   ├── src/components/ui/            #   shadcn/ui primitives (generated; keep close to upstream)
+│   ├── src/components/layout/        #   AppShell, Sidebar, TopBar, CommandSearch, Settings…
+│   ├── src/components/tool-kit/      #   Building blocks every tool uses (ToolPageShell, …)
+│   ├── src/components/catalog/       #   Tool cards/grid, chip rows, empty states
+│   ├── src/pages/                    #   Dashboard, Category, ToolHost, NotFound
+│   ├── src/registry/                 #   types, categories, auto-registry (+ integrity test)
+│   ├── src/store/preferences.ts      #   The ONLY global store (persisted preferences)
+│   ├── src/lib/                      #   cn, format, download, theme, platform, site, api-client
+│   ├── src/tools/<slug>/             #   One folder per tool (meta, logic, logic.test, index)
+│   └── Dockerfile                    #   Static build → nginx image (context: repo root)
+├── backend/                          # Phase 4+ (placeholder README)
 └── deploy/                           # docker-compose.yml + nginx.conf (gateway, mounted read-only)
 ```
 
 ---
 
-## 4. Mandatory Commands & Verification Workflow
+## 4. Commands (always run from the repo root)
 
-Before finishing ANY task, run and confirm ALL relevant checks pass with zero errors. Run commands **from the repo root** (`pnpm check` runs typecheck + lint + test + build across all packages):
+Toolchain: **Node ≥ 22**, **pnpm 12** (pinned via `packageManager`; use `corepack enable` or
+`npm i -g pnpm`). Never use npm or yarn to install packages, because that breaks the workspace lockfile.
 
-- Install dependencies: `pnpm install`
-- Dev server: `pnpm dev`
-- Type check: `pnpm typecheck`
-- Lint (including cross-tool isolation): `pnpm lint`
-- Unit & component tests: `pnpm test`
-- Production build: `pnpm build`
-- Scaffold a new tool: `pnpm create-tool <slug> --name "Tool Name" --category developer`
-
-Never claim a task is complete if typecheck, lint, tests, or build fail or were skipped.
-
----
-
-## 5. Non-Negotiable Architecture Rules
-
-1. **Zero-Touch Tool Auto-Registration:**
-   - Every tool lives in its own vertical-slice folder: `frontend/src/tools/<slug>/`.
-   - `frontend/src/registry/index.ts` auto-discovers tools via `import.meta.glob<{ toolMeta: ToolDefinition }>('../tools/*/meta.ts', { eager: true })`.
-   - Adding a new tool MUST NOT require editing router, sidebar, dashboard, or search files.
-2. **Strict `meta.ts` vs. `index.tsx` Split (Anti-Bloat):**
-   - `meta.ts` holds ONLY lightweight metadata + `component: lazy(() => import('./index'))`.
-   - NEVER import heavy libraries (editors, PDF libs, image processors, crypto libs) or React UI code inside `meta.ts`.
-   - Every tool MUST build into its own lazy-loaded JS chunk inside `frontend/dist/assets/`.
-3. **Zero Cross-Tool Imports:**
-   - Code inside `frontend/src/tools/<tool-a>/` MUST NEVER import from `frontend/src/tools/<tool-b>/`.
-   - Enforce this via ESLint `no-restricted-imports`. Promote shared utilities to `src/components/tool-kit/` or `src/lib/`.
-4. **Fault Isolation:**
-   - Every tool renders inside `<ToolErrorBoundary>` and `<Suspense fallback={<ToolSkeleton />}>`. A crash in one tool must never crash the app shell.
-5. **Pure Testable Logic:**
-   - Put business logic in `logic.ts` (pure TypeScript, no React imports) with thorough Vitest coverage in `logic.test.ts`.
-6. **Infrastructure & Security Rules:**
-   - Serve frontend and future API on the **same origin** (`https://tools.mydomain.dev/` and `https://tools.mydomain.dev/api/*`). Never use a second-level subdomain like `backend.tools.mydomain.dev` (breaks Cloudflare Free Universal SSL).
-   - Bind ONLY the Nginx gateway container to `127.0.0.1:8080:80`. Never publish host ports for backend, worker, or Redis containers.
-   - Never modify, drop, or connect to the host's existing `minecraft` MySQL database.
+| Command | What it does |
+| --- | --- |
+| `pnpm install` | Install every workspace package |
+| `pnpm dev` | Run every package's `dev` (frontend → http://localhost:5173) |
+| `pnpm typecheck` | `tsc` in every package (`frontend`: `tsc -b`, `shared`: `tsc --noEmit`) |
+| `pnpm lint` | `eslint . --max-warnings 0` over the whole repo (includes tool-isolation rules) |
+| `pnpm lint:fix` | ESLint autofix |
+| `pnpm test` | Vitest in every package that has tests |
+| `pnpm build` | Build every package (frontend → `frontend/dist/`) |
+| **`pnpm check`** | **typecheck + lint + test + build. Must pass before finishing ANY task.** |
+| `pnpm create-tool <slug> --name "…" --category <cat>` | Scaffold a new tool |
+| `pnpm --filter @utilix/frontend <script>` | Run one package's script (e.g. `preview`, `test:watch`) |
+| `pnpm --filter @utilix/frontend exec vitest run <path>` | Run a subset of frontend tests |
 
 ---
 
-## 6. Which Document to Read Before Acting
+## 5. Task router
 
-- **Setting up the repo or UI shell:** Read `docs/agent/01-architecture.md` and `docs/agent/02-frontend-guide.md`.
-- **Creating or modifying any mini-tool:** Read `docs/agent/03-tool-development.md`.
-- **Configuring Docker / Nginx / Cloudflare deployment:** Read `docs/agent/05-deployment-and-infra.md`.
-- **Starting Phase 4 (Backend/MySQL) or Phase 5 (BullMQ/Workers):** Read `docs/agent/04-backend-and-database.md`.
-- **Checking acceptance criteria and phase tasks:** Read `docs/agent/06-roadmap-and-tasks.md`.
+Find your task, read the doc, then touch only the listed places.
+
+| If you are… | Read first | You will touch |
+| --- | --- | --- |
+| **Adding a new tool** | `03-tool-development.md`, `08-recipes.md` §1, `docs/prompts/ADD-NEW-TOOL.md` | Only `frontend/src/tools/<slug>/` |
+| Changing an existing tool | `03-tool-development.md` | Only that tool's folder |
+| Building/changing a shared tool component | `02-frontend-guide.md` §4, `07-codebase-reference.md` §3 | `frontend/src/components/tool-kit/` + tests |
+| Changing the app shell (sidebar, search, dashboard, settings) | `02-frontend-guide.md` | `components/layout/`, `components/catalog/`, `pages/` |
+| Adding a shadcn/ui primitive | `08-recipes.md` §2, `09-troubleshooting.md` | `frontend/src/components/ui/` |
+| Adding a category | `08-recipes.md` §3 | `registry/types.ts` + `registry/categories.ts` |
+| Changing preferences / theme | `02-frontend-guide.md` §5, `08-recipes.md` §5 | `store/preferences.ts` (+ `index.html` if the storage key/shape changes) |
+| Adding an API contract schema | `08-recipes.md` §4 | `shared/src/` |
+| Adding a dependency | `08-recipes.md` §6 | The right package's `package.json` via `pnpm --filter … add` |
+| Lint/TS/test/build problem | `09-troubleshooting.md` | Depends |
+| Docker / Nginx / Cloudflare | `05-deployment-and-infra.md` | `deploy/`, `frontend/Dockerfile`, `.dockerignore` |
+| Starting Phase 4/5 (backend, DB, workers) | `04-backend-and-database.md`, `docs/prompts/START-PHASE-4.md` | `backend/`, `shared/`, `deploy/`, workspace + ESLint config |
+| Unsure why something is the way it is | `10-decisions.md` | Nothing. Don't re-decide settled questions without the user |
+| Looking up an API (store, registry, tool-kit props) | `07-codebase-reference.md` | n/a |
+| Writing or fixing tests | `11-testing-guide.md` | `*.test.ts(x)` next to the code |
+| Designing a tool's UI / UX / accessibility | `12-ui-ux-and-accessibility.md` (archetype skeletons) | The tool's `index.tsx` |
+| Handling untrusted input, files, HTML, crypto, randomness | `13-security-and-privacy.md` | The tool's `logic.ts` / `index.tsx` |
+| Adding a library, or anything affecting bundle size or speed | `14-performance-and-dependencies.md` | `package.json` of the right package |
+| Setup, commits, CI, releases, maintenance | `15-workflow-and-maintenance.md` | n/a |
+| Unsure what a term means | `16-glossary.md` | n/a |
+| Planning what to build next | `06-roadmap-and-tasks.md` | n/a |
+
+### Full doc index (`docs/agent/`)
+| Doc | Covers |
+| --- | --- |
+| `01-architecture` | Execution tiers, state layers, repo tree, dependency direction, runtime flow |
+| `02-frontend-guide` | Stack/versions, config files, app shell, routes, preferences/theme, design tokens, bundle rules, test setup |
+| `03-tool-development` | Tool contract, registry, ESLint boundaries, scaffolder, tool definition of done |
+| `04-backend-and-database` | Phase 4–5 spec (Fastify, Prisma, MySQL, BullMQ) + monorepo integration checklist |
+| `05-deployment-and-infra` | Topology, Dockerfile, nginx, compose, server procedures, verification |
+| `06-roadmap-and-tasks` | Status, acceptance checklist, follow-ups, backlog with slugs |
+| `07-codebase-reference` | Exact exports and props (registry, store, tool-kit, lib, router, shared) |
+| `08-recipes` | Step-by-step how-tos (tool, shadcn, category, schema, deps, store, …) |
+| `09-troubleshooting` | Known problems, symptom → cause → fix |
+| `10-decisions` | Settled decisions and reasons (don't re-decide) |
+| `11-testing-guide` | What to test and how (logic, components, browser APIs, store, integration) |
+| `12-ui-ux-and-accessibility` | Tool archetypes + skeletons, states, microcopy, a11y and responsive checklists |
+| `13-security-and-privacy` | Privacy promise, browser threat model, CSP plan, supply chain, secrets |
+| `14-performance-and-dependencies` | Bundle baseline and budgets, measuring, runtime patterns, dependency and upgrade policy |
+| `15-workflow-and-maintenance` | Setup, everyday loop, git conventions, CI proposal, releases, agent operating guide |
+| `16-glossary` | Shared vocabulary |
+
+---
+
+## 6. Definition of done (every task)
+
+1. `pnpm check` passes from the repo root with zero errors and zero warnings.
+2. New behaviour has tests: logic in `logic.test.ts`; shared components and store changes get tests too.
+3. If you added a tool: `frontend/dist/assets/<slug>-*.js` exists (its own lazy chunk), and no file
+   outside its folder changed.
+4. UI works in light **and** dark mode and on a narrow (mobile) viewport; empty, working, error and
+   success states handled (`12` §2); accessibility checklist passes (`12` §5).
+5. Untrusted input is handled safely (`13` §8); bundle budgets are respected (`14` §2).
+6. Docs updated if you changed a contract, command, structure, or decision: `AGENTS.md` §1 (state),
+   `07-codebase-reference.md` (APIs), `10-decisions.md` (new decisions), `06` (roadmap checkboxes).
+7. Don't commit, push, or deploy unless the user asked. When you do, use Conventional Commits (`15` §3).
+
+---
+
+## 7. Common agent mistakes (avoid these)
+
+- ❌ Editing `router.tsx`, `SidebarNav.tsx`, `DashboardPage.tsx`, or `registry/index.ts` to add a tool.
+- ❌ Importing `./logic` or a heavy library in `meta.ts`.
+- ❌ Creating `tailwind.config.js` / `postcss.config.js` (Tailwind v4 is CSS-configured in `src/index.css`).
+- ❌ Adding a broad `codeSplitting` group (e.g. all `node_modules` or all of `radix-ui`) in `vite.config.ts`:
+  it drags tool-only code into the dashboard (`09-troubleshooting.md`).
+- ❌ Upgrading TypeScript to 7.x (typescript-eslint supports only `<6.1`) or using `baseUrl` (deprecated in TS 6).
+- ❌ Running the shadcn CLI and keeping its `import { cn } from "cn"` output (`09-troubleshooting.md`).
+- ❌ Using `npm install`, adding a per-package lockfile, or adding ESLint/TypeScript to a package
+  (they live at the root).
+- ❌ Calling `setState` inside `useEffect` to derive data (React Compiler lint rule `set-state-in-effect`).
+  Derive with `useMemo` or update in the event handler (see the password generator).
+- ❌ Changing `PREFERENCES_STORAGE_KEY` or the persisted shape without updating the inline theme
+  script in `frontend/index.html` and bumping the persist `version`.
+- ❌ Publishing backend/worker/redis ports, or binding the gateway to `0.0.0.0`.

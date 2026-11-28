@@ -1,0 +1,98 @@
+# 10 — Decision Log
+
+Settled decisions and their reasons. **Don't reverse one without the user's explicit approval.**
+If a change is approved, add a new entry that supersedes the old one (keep the history).
+Format: decision · why · implications. Dates are when the decision was made.
+
+---
+
+### D1 — Static SPA (Vite + React), no SSR (spec)
+**Why:** tools work on ephemeral client-side input; SSR adds RAM/complexity on a home server for no
+benefit. **Implies:** no Next.js/Remix; backend features arrive as a separate API (Phase 4).
+
+### D2 — Repo layout: standard pnpm monorepo with top-level `frontend/`, `shared/`, `backend/` (2026-11-28, user decision)
+**Why:** the user wanted frontend and backend clearly separated at the top level, with everything
+shared or repo-wide at the root "like a normal monorepo". **History:** started as `apps/web` →
+renamed to `frontend/` → briefly made fully standalone (no root package) → user asked to move shared
+things back → current layout. **Implies:** root holds `package.json` (generic `pnpm -r` scripts),
+the lockfile, `tsconfig.base.json`, `eslint.config.js`, `eslint-rules/`, `scripts/`, `.vscode/`;
+packages hold only their own build/dev/test config. Don't reintroduce `apps/*` or per-package
+lockfiles/ESLint configs.
+
+### D3 — Package names `@utilix/frontend`, `@utilix/shared` (later `@utilix/backend`) (2026-11-28)
+**Why:** one consistent scope. **Implies:** use `pnpm --filter @utilix/<name>`.
+
+### D4 — `@utilix/shared` ships TypeScript source, no build step (2026-11-28)
+**Why:** simplest setup; Vite and `tsc` compile it as part of the consumer. **Implies:**
+`exports: "./src/index.ts"`; only syntax every consumer can compile; zod is the only dependency
+(one deduped copy).
+
+### D5 — TypeScript pinned to `~6.0.3` (2026-11-28)
+**Why:** typescript-eslint 8.x requires `<6.1` (TS 7 was available but incompatible).
+**Implies:** no `baseUrl` (deprecated in 6.0); revisit when typescript-eslint supports 7.
+
+### D6 — Vite 8 (Rolldown) with only `vendor-react` + `vendor-router` manual groups (2026-11-28)
+**Why:** a broader `vendor-ui` group was eagerly preloaded and contained tool-only Radix
+Slider/Select/Tabs, which violates "the dashboard never downloads tool code". Rolldown's default
+splitting keeps tool-only deps in lazy shared chunks. Measured eager JS dropped ~207 → ~197 KB gzip.
+**Implies:** add groups only for always-loaded shell libraries (`09` §11).
+
+### D7 — Tailwind v4 configured in CSS; shadcn/ui new-york + zinc (spec + 2026-11-28)
+**Implies:** no `tailwind.config.js`; tokens in `frontend/src/index.css`; added `--success` and
+`--warning` tokens; sonner is themed from our store (no `next-themes`).
+
+### D8 — Code-based TanStack Router with one generic `/tools/$slug` route (spec)
+**Why:** zero-touch registration; no per-tool route edits. **Implies:** tools are resolved at
+runtime from the registry; `createAppRouter({ history })` exists for tests.
+
+### D9 — Custom ESLint rule `local/tool-boundaries` (2026-11-28)
+**Why:** `no-restricted-imports` can't resolve relative paths per tool folder, enforce the
+`meta.ts` allowlist, or keep `logic.ts` pure. **Implies:** the rule takes `{ srcDir }`; it's still
+backed by a `no-restricted-imports` ban on `@/tools/*`; tested by planting violations (no
+RuleTester suite yet; adding one would be welcome).
+
+### D10 — Zustand only for shell preferences; Zod-validated persistence (spec + 2026-11-28)
+**Implies:** key `tools-preferences`, `version: 1`, custom `merge` ignores corrupt data,
+export format `{ format: 'tools-preferences', version: 1, … }`, import ≤256 KB.
+
+### D11 — Product name "Utilix" (2026-11-28, assumption)
+**Why:** taken from the repository folder name; the docs only say `tools.mydomain.dev`. **Implies:**
+centralised in `SITE_NAME` + `index.html` `<title>`; easy to change (`08` §11).
+
+### D12 — Starter-tool behaviours (2026-11-28)
+- **json-formatter:** own strict JSON scanner for error locations (engines disagree; Safari has no
+  positions). `sortKeys` uses `Object.fromEntries` so `"__proto__"` stays an own key. BOM stripped.
+- **base64-codec:** UTF-8 via `TextEncoder`/`TextDecoder(fatal)`. Decoding is lenient (accepts
+  URL-safe, unpadded, whitespace) and rejects bad characters/padding with clear messages. URL-safe /
+  omit-padding toggles apply to encoding only.
+- **password-generator:** `crypto.getRandomValues` + rejection sampling; at least one character from
+  each enabled set, then Fisher–Yates shuffle. The symbol set excludes quotes, backslash and backtick
+  (shell-friendly). Ambiguous set is exactly `0O1lI`. Strength thresholds: <30 very weak, <45 weak,
+  <60 fair, <80 strong, otherwise very strong (bits = length × log2(pool)).
+
+### D13 — Docker: repo-root build context, nginx config mounted (not baked), hardened container (2026-11-28)
+**Why:** the frontend needs `shared/`; the gateway config is infrastructure that will gain the
+`/api/` proxy and should be editable without rebuilding. **Implies:** `node:24-alpine` builder,
+`nginx:stable-alpine` runtime, healthcheck in compose (`/healthz`), `read_only` + tmpfs,
+`no-new-privileges`, loopback-only port.
+
+### D14 — nginx: headers repeated per location; missing assets 404 (2026-11-28)
+**Why:** `add_header` inheritance gotcha; stale-chunk requests must not receive HTML.
+
+### D15 — No Content-Security-Policy yet (2026-11-28)
+**Why:** the inline theme script needs a hash/nonce. Tracked as a follow-up in `06`.
+
+### D16 — No web fonts; system font fallbacks (2026-11-28)
+**Why:** zero network cost and no FOUT for a personal tool.
+
+### D17 — Tool-kit has no barrel file (2026-11-28)
+**Why:** explicit per-file imports keep tool chunks minimal and dependencies obvious.
+
+### D18 — `.vscode/` settings are committed (2026-11-28)
+**Why:** force the workspace TypeScript version (6.0.3) and the root ESLint flat config in the editor;
+prevents phantom editor errors (`09` §2).
+
+### D19 — Toolchain versions at Phase 1 (2026-11-28)
+pnpm 12.23, Node ≥22 (dev on 24), React 19.3, Vite 8.4, Vitest 5.1, Tailwind 4.3, TanStack Router 1.170,
+Zustand 5.1, Zod 4.6, ESLint 10.15, typescript-eslint 8.74, eslint-plugin-react-hooks 7.1, jsdom 31,
+jest-dom 8. Upgrade deliberately; re-run `pnpm check` and the bundle checks in `02` §7.

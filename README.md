@@ -60,6 +60,26 @@ has a commented same-origin `/api/` proxy block for Phase 4. Backend, worker, an
 documented (commented) in the compose file and must never publish host ports. See
 [`docs/agent/05-deployment-and-infra.md`](docs/agent/05-deployment-and-infra.md).
 
+## Documentation
+
+| Read | For |
+| --- | --- |
+| [`AGENTS.md`](AGENTS.md) | Start here: current state, rules, commands, task router (written for AI agents, useful for humans) |
+| [`docs/agent/01-architecture.md`](docs/agent/01-architecture.md) | Architecture, state layers, repo tree |
+| [`docs/agent/02-frontend-guide.md`](docs/agent/02-frontend-guide.md) | Frontend stack, shell, UI conventions, testing |
+| [`docs/agent/03-tool-development.md`](docs/agent/03-tool-development.md) | How tools work and how to build one |
+| [`docs/agent/07-codebase-reference.md`](docs/agent/07-codebase-reference.md) | API reference (registry, store, tool-kit, lib, shared) |
+| [`docs/agent/08-recipes.md`](docs/agent/08-recipes.md) | Step-by-step how-tos |
+| [`docs/agent/09-troubleshooting.md`](docs/agent/09-troubleshooting.md) | Known problems and fixes |
+| [`docs/agent/10-decisions.md`](docs/agent/10-decisions.md) | Why things are the way they are |
+| [`docs/agent/11-testing-guide.md`](docs/agent/11-testing-guide.md) | What to test and how |
+| [`docs/agent/12-ui-ux-and-accessibility.md`](docs/agent/12-ui-ux-and-accessibility.md) | Tool layouts, UX states, accessibility |
+| [`docs/agent/13-security-and-privacy.md`](docs/agent/13-security-and-privacy.md) | Privacy promise and security rules |
+| [`docs/agent/14-performance-and-dependencies.md`](docs/agent/14-performance-and-dependencies.md) | Bundle budgets and dependency policy |
+| [`docs/agent/15-workflow-and-maintenance.md`](docs/agent/15-workflow-and-maintenance.md) | Setup, git conventions, CI, maintenance |
+| [`docs/agent/16-glossary.md`](docs/agent/16-glossary.md) | Terminology |
+| [`docs/prompts/`](docs/prompts/) | Copy-paste prompts for AI agents (add a tool, start Phase 2 / 4) |
+
 ## Roadmap
 
 Phase 2–3 add more browser tools; Phase 4 adds a Fastify API (aaPanel MySQL 8 via Prisma 7);

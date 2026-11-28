@@ -1,69 +1,102 @@
-# 06 — Phased Roadmap, Starter Tool Specs & Backlog
+# 06 — Roadmap, Acceptance Criteria & Tool Backlog
 
-## Phase 1: Platform Foundation (BUILD NOW)
-
-### Core Deliverables
-- [ ] Initialize a standard `pnpm` workspace monorepo (root `package.json` with `pnpm -r` scripts and repo-wide TypeScript/ESLint, root `eslint.config.js` + `tsconfig.base.json` + `scripts/`, `shared/` = `@utilix/shared`, `frontend/` = `@utilix/frontend`).
-- [ ] Configure Vite + React 19 + TypeScript (strict) + Tailwind CSS v4 (`@tailwindcss/vite`) + shadcn/ui + `@/*` aliases.
-- [ ] Configure ESLint flat config with strict cross-tool import boundary rules (`frontend/src/tools/**` cannot import sibling tool folders).
-- [ ] Configure Vitest + React Testing Library + jsdom.
-- [ ] Build App Shell: responsive collapsible sidebar + mobile drawer, top bar, FOUC-free dark mode toggle (`system` / `light` / `dark`), `Cmd+K` global fuzzy search (`cmdk`), Settings modal (Preferences JSON export/import + clear recents).
-- [ ] Build Zustand persisted preferences store (`favorites`, `recentTools` max 8, `theme`, `sidebarCollapsed`).
-- [ ] Build `import.meta.glob` auto-registry (`src/registry/`) + registry integrity test (`index.test.ts`).
-- [ ] Build TanStack Router code-based tree (`/`, `/category/$category`, `/tools/$slug`, `NotFoundPage`) with `<ToolErrorBoundary>` and `<Suspense fallback={<ToolSkeleton />}>`.
-- [ ] Build shared `src/components/tool-kit/` primitives (`ToolPageShell`, `ToolErrorBoundary`, `ToolSkeleton`, `CopyButton`, `SplitPane`, `CodeTextarea`, `FileDropzone`).
-- [ ] Build `scripts/create-tool.mjs` (`pnpm create-tool <slug> --name "..." --category ...`).
-- [ ] Build 3 starter tools (specifications below).
-- [ ] Create Phase 1 deployment files (`frontend/Dockerfile`, `deploy/nginx.conf`, `deploy/docker-compose.yml`) and root `README.md`.
-
-### Phase 1 Starter Tools (Proof of Architecture)
-1. **`json-formatter`** (`category: 'developer'`, `executionMode: 'browser'`):
-   - Format JSON with selectable indent (`2 spaces`, `4 spaces`, `Tab`), Minify mode, Sort Keys alphabetically toggle.
-   - Validate JSON and display human-readable syntax error message (with line/column position extracted when available).
-   - "Load Sample" button, Copy output, Download `.json` file.
-   - Pure `logic.ts` + thorough `logic.test.ts` (valid objects, nested arrays, sort keys, minify, invalid JSON, empty input).
-2. **`base64-codec`** (`category: 'developer'`, `executionMode: 'browser'`):
-   - Encode & Decode text with full **UTF-8 / Unicode / emoji safety** (using `TextEncoder` / `TextDecoder`, NOT naive `btoa`/`atob` that crashes on non-Latin1 characters).
-   - URL-safe Base64 toggle (`+` -> `-`, `/` -> `_`, optional padding strip).
-   - Live Swap button (moves output into input and toggles encode/decode mode).
-   - Graceful error feedback on malformed Base64 input.
-   - Pure `logic.ts` + thorough `logic.test.ts` (ASCII, emoji/Unicode, URL-safe mode, invalid Base64, empty string).
-3. **`password-generator`** (`category: 'generators'`, `executionMode: 'browser'`):
-   - Cryptographically secure generation via `crypto.getRandomValues` (unbiased rejection sampling — no `Math.random()`).
-   - Length slider (`8` to `128`), toggles for Uppercase, Lowercase, Numbers, Symbols, Exclude Ambiguous characters (`0O1lI`).
-   - Bulk generate (`1` to `20` passwords), entropy/strength indicator badge, Regenerate button, per-row Copy and Copy All buttons.
-   - Pure `logic.ts` + thorough `logic.test.ts` (length compliance, charset guarantees, ambiguous exclusion, bulk count, entropy calculation).
-
-### Phase 1 Acceptance Checklist (ALL Must Pass Before Finishing)
-1. `pnpm install` (at the repo root) exits 0 with zero workspace/peer errors.
-2. `pnpm typecheck` exits 0 with zero TypeScript errors.
-3. `pnpm lint` exits 0 and enforces cross-tool isolation rules.
-4. `pnpm test` passes all starter tool tests + registry integrity test.
-5. `pnpm build` exits 0 AND `frontend/dist/assets/` contains separate lazy JS chunks for `json-formatter`, `base64-codec`, and `password-generator` (confirming code splitting works).
-6. Running `pnpm create-tool demo-test --name "Demo Test" --category developer` generates a valid folder cleanly (remove the temporary `demo-test` folder after verifying).
+Keep the checkboxes current. When you finish an item, tick it here and update `AGENTS.md` §1.
 
 ---
 
-## Future Phases & Tool Backlog (Do NOT Build in Phase 1)
+## Phase 1: Platform Foundation ✅ (implemented)
 
-### Phase 2: Core Browser Developer & Productivity Tools
-- **Developer:** JWT Decoder, URL Encoder/Decoder, UUID/ULID Generator, Hash Generator (Web Crypto SHA-256/512), Regex Tester, Text Diff Checker, SQL Formatter, Markdown Previewer, XML Formatter, Cron Expression Generator, JSON ↔ YAML ↔ CSV Converter.
-- **Productivity:** Word/Character Counter, Text Cleaner, Case Converter, Duplicate Line Remover, List Sorter, Date Calculator, Timestamp Converter, Unit Converter, Percentage/Discount/Loan Calculators, Pomodoro Timer.
+### Core deliverables
+- [x] Standard pnpm workspace monorepo: root `package.json` (`pnpm -r` scripts, TypeScript + ESLint
+      devDeps), root `eslint.config.js` + `eslint-rules/`, `tsconfig.base.json`, `scripts/`;
+      packages `shared/` (`@utilix/shared`) and `frontend/` (`@utilix/frontend`).
+- [x] Vite 8 + React 19 + TypeScript 6 (strict) + Tailwind CSS v4 (`@tailwindcss/vite`) + shadcn/ui + `@/*` alias.
+- [x] ESLint flat config with tool-isolation rule (`local/tool-boundaries`), `@/tools` ban, and `shared/` purity.
+- [x] Vitest + Testing Library + jsdom (setup with polyfills).
+- [x] App shell: collapsible sidebar + mobile drawer, top bar, zero-FOUC theme (`system`/`light`/`dark`),
+      ⌘K command palette, Settings (export/import JSON, clear recents).
+- [x] Zustand persisted preferences (`favorites`, `recentTools` ≤ 8, `theme`, `sidebarCollapsed`), Zod-validated.
+- [x] `import.meta.glob` auto-registry + integrity test.
+- [x] TanStack Router tree (`/`, `/category/$category`, `/tools/$slug`, 404) with `ToolErrorBoundary` + `Suspense`.
+- [x] Tool-kit: `ToolPageShell`, `ToolErrorBoundary`, `ToolSkeleton`, `CopyButton`, `SplitPane`,
+      `CodeTextarea`, `FileDropzone` (+ `ExecutionModeBadge`, `FavoriteButton`).
+- [x] `scripts/create-tool.mjs` (`pnpm create-tool`).
+- [x] Starter tools: `json-formatter`, `base64-codec`, `password-generator`.
+- [x] Deployment files: `frontend/Dockerfile`, `deploy/nginx.conf`, `deploy/docker-compose.yml`, READMEs.
 
-### Phase 3: Generators & Browser-Side Media / Light PDF
-- **Generators:** QR Code Generator, Random Number/String Generator, Color Palette Generator, CSS Gradient/Shadow Generator, Aspect Ratio & WCAG Contrast Checker.
-- **Image (Browser Canvas / `exifr`):** Image Resizer, Cropper, Compressor, Format Converter (PNG/JPG/WebP), Image to Base64, Favicon Generator, EXIF Metadata Viewer.
-- **Light PDF (`pdf-lib` <25 MB):** Basic PDF Merger & Splitter in browser; add Web Worker offloading for heavy client loops.
+### Phase 1 acceptance checklist (re-run after any platform change)
+1. [x] `pnpm install` (root) exits 0.
+2. [x] `pnpm typecheck` exits 0.
+3. [x] `pnpm lint` exits 0 and flags planted cross-tool / meta / logic / shell violations.
+4. [x] `pnpm test` passes (110 tests: starter tools, tool-kit, store, registry, app integration).
+5. [x] `pnpm build` exits 0 and `frontend/dist/assets/` has `json-formatter-*.js`, `base64-codec-*.js`, `password-generator-*.js`.
+6. [x] `pnpm create-tool demo-test --name "Demo Test" --category developer` produces a folder that
+       passes all checks (deleted afterwards).
 
-### Phase 4: Backend API + aaPanel MySQL 8 (`backend`)
-- Enable `--profile backend` (Fastify 5 + Prisma 7 + `@prisma/adapter-mariadb` -> aaPanel MySQL 8 `tools_db`).
-- Implement chunked uploads (10–20 MB), magic-byte validation, RFC 9457 error handling, rate limiting, and `/api/` Nginx proxy.
-- Ship fast sync tools: `sharp` batch image processing, `qpdf` medium PDF operations, HTTP Header / DNS / SSL Inspector.
+### Open follow-ups from Phase 1
+- [ ] **Build and run the Docker image** on a machine with Docker running and do `05` §6 checks.
+- [ ] Add a Content-Security-Policy to `deploy/nginx.conf` (needs a hash for the inline theme script; draft policy in `13` §4).
+- [ ] Commit the current working tree. Only an initial `feat:` commit exists; later restructures and docs are uncommitted.
+- [ ] Add CI running `pnpm check` + the Docker build (proposal in `15` §4).
+- [ ] Add a `RuleTester` suite for `eslint-rules/tool-boundaries.js` (`11` §8).
+- [ ] Optional: consider `zod/mini` in the shell if the entry chunk size matters (currently ~103 KB gzip; budgets in `14` §2).
 
-### Phase 5: Heavy Processing & BullMQ Workers
-- Enable `--profile worker` (`redis:7-alpine` + BullMQ worker container + `/data/tmp` shared volume + 15-min TTL cleanup).
-- Implement SSE job progress streaming (`GET /api/v1/jobs/:id/events`) and Cloudflare Access auth protection.
-- Ship heavy tools: PDF Compressor (`Ghostscript`), PDF to Image (`poppler`), Image to PDF, OCR (`Tesseract`), Video/Audio Converter (`FFmpeg`), Media Downloader (`yt-dlp`).
+---
 
-### Phase 6: AI & Advanced Scalability
-- Proxied LLM / AI utilities, optional passkey/OAuth sync, optional hardware video transcode passthrough (`/dev/dri`).
+## Phase 2: Core browser developer & productivity tools (NEXT)
+
+All `executionMode: 'browser'`. Build each with `pnpm create-tool <slug> --name "…" --category <cat>`
+and follow `03-tool-development.md`. Suggested slugs:
+
+### Developer (`--category developer`)
+| Tool | Slug | Notes |
+| --- | --- | --- |
+| JWT Decoder | `jwt-decoder` | Decode header/payload (Base64URL), show `exp`/`iat` as dates; no signature verification claims |
+| URL Encoder/Decoder | `url-codec` | `encodeURIComponent` vs `encodeURI`; query-string parser table |
+| UUID/ULID Generator | `uuid-generator` | `crypto.randomUUID()`; v4 + v7; ULID; bulk + copy all |
+| Hash Generator | `hash-generator` | Web Crypto SHA-1/256/384/512 (text + file via `FileDropzone`); hex/Base64 output |
+| Regex Tester | `regex-tester` | Flags, match highlighting, groups table; guard catastrophic patterns (time limit / Worker) |
+| Text Diff Checker | `text-diff` | Line/word diff; a small diff lib is OK inside the tool chunk |
+| SQL Formatter | `sql-formatter` | `sql-formatter` npm package, imported only in the tool |
+| Markdown Previewer | `markdown-preview` | Sanitize HTML output (e.g. DOMPurify) |
+| XML Formatter | `xml-formatter` | `DOMParser` validation with error location |
+| Cron Expression Helper | `cron-helper` | Human-readable description + next N run times |
+| JSON ↔ YAML ↔ CSV | `data-converter` | `yaml` / `papaparse` inside the tool only |
+
+### Productivity (`--category productivity`)
+Word/Character Counter (`text-counter`), Text Cleaner (`text-cleaner`), Case Converter (`case-converter`),
+Duplicate Line Remover (`dedupe-lines`), List Sorter (`list-sorter`), Date Calculator (`date-calculator`),
+Timestamp Converter (`timestamp-converter`), Unit Converter (`unit-converter`),
+Percentage/Discount/Loan Calculators (`percentage-calculator`, `loan-calculator`), Pomodoro Timer (`pomodoro-timer`).
+
+**Platform work likely needed in Phase 2** (do as separate, tested tool-kit changes):
+- A reusable options bar component (the `rounded-lg border bg-card px-4 py-3` pattern repeats).
+- URL search params for tool options (`08-recipes.md` §8) for bookmarkable configurations.
+
+---
+
+## Phase 3: Generators & browser-side media / light PDF
+
+- **Generators:** QR Code Generator, Random Number/String Generator, Color Palette Generator,
+  CSS Gradient/Shadow Generator, Aspect Ratio & WCAG Contrast Checker.
+- **Image (Canvas / `exifr`):** Resizer, Cropper, Compressor, Format Converter (PNG/JPG/WebP),
+  Image to Base64, Favicon Generator, EXIF Viewer. Use `FileDropzone`.
+- **Light PDF (`pdf-lib`, <25 MB):** merge & split in the browser; move heavy loops to a Web Worker.
+
+---
+
+## Phase 4: Backend API + aaPanel MySQL 8 (`backend/`)
+
+Spec: `04-backend-and-database.md`. Integration steps: `04` §5. Prompt: `docs/prompts/START-PHASE-4.md`.
+- Enable the `backend` compose profile (Fastify 5 + Prisma 7 + `@prisma/adapter-mariadb` → aaPanel MySQL 8 `tools_db`).
+- Chunked uploads (10–20 MB), magic-byte validation, RFC 9457 errors, rate limiting, `/api/` proxy.
+- Fast sync tools: `sharp` batch images, `qpdf`, HTTP header / DNS / SSL inspector.
+
+## Phase 5: Heavy processing & BullMQ workers
+- Enable the `worker` profile (`redis:7-alpine` + BullMQ worker + `/data/tmp` volume + 15-min TTL cleanup).
+- SSE job progress (`GET /api/v1/jobs/:id/events`), Cloudflare Access protection.
+- Tools: PDF compressor (Ghostscript), PDF → image (Poppler), image → PDF, OCR (Tesseract),
+  video/audio converter (FFmpeg), media downloader (`yt-dlp`).
+
+## Phase 6: AI & advanced
+- Proxied LLM utilities, optional passkey/OAuth sync, optional hardware transcode passthrough (`/dev/dri`).

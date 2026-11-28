@@ -1,21 +1,42 @@
-# Prompt: Add a New Independent Tool (Tools #4 to #100+)
+# Prompt: Add a New Tool
 
-Read `AGENTS.md` and `docs/agent/03-tool-development.md` before writing code. Inspect `frontend/src/tools/json-formatter/` as the canonical reference.
+Copy everything below the line, fill in the brackets, and give it to your coding agent.
 
-Create a new independent tool in `frontend/src/tools/<slug>/`:
+---
 
-- **Name:** [e.g., JWT Decoder]
-- **Slug:** [e.g., jwt-decoder]
+Read `AGENTS.md`, `docs/agent/03-tool-development.md`, `docs/agent/08-recipes.md` §1, and
+`docs/agent/12-ui-ux-and-accessibility.md` (pick the archetype skeleton) before writing code. If the
+tool handles untrusted HTML, files, regexes, or crypto, also read `docs/agent/13-security-and-privacy.md`. Use `frontend/src/tools/json-formatter/` (text transform), `base64-codec` (modes),
+or `password-generator` (non-text UI) as the reference implementation closest to this tool.
+
+**Tool to build**
+- **Name:** [e.g. JWT Decoder]
+- **Slug:** [e.g. jwt-decoder]  (kebab-case; becomes `/tools/<slug>`; never renamed later)
 - **Category:** [developer | productivity | generators | image | pdf | media | network | ai]
-- **Execution Mode:** [browser | server-sync | server-async]
-- **Required Features:**
+- **Execution mode:** [browser]  (server modes only once the backend exists)
+- **Features:**
   - [Feature 1]
   - [Feature 2]
   - [Feature 3]
+- **Allowed extra npm packages (optional):** [e.g. none / `jwt-decode`]
 
-Strict Rules:
-1. Create ONLY files inside `frontend/src/tools/<slug>/` (`meta.ts`, `logic.ts`, `logic.test.ts`, `index.tsx`). Do NOT edit router, sidebar, dashboard, or registry files.
-2. Keep `meta.ts` ultra-lightweight (no heavy imports) and lazy-load `index.tsx`.
-3. Put all business logic in pure TypeScript inside `logic.ts` with thorough Vitest unit tests in `logic.test.ts` (including malformed/empty inputs and edge cases).
-4. Never import from another folder inside `frontend/src/tools/`. Reuse shared components from `@/components/tool-kit/` and `@/components/ui/`.
-5. Run `pnpm typecheck`, `pnpm lint`, `pnpm test`, and `pnpm build` and confirm the new tool produces its own lazy-loaded JS chunk in `frontend/dist/assets/`.
+**Steps**
+1. Scaffold: `pnpm create-tool <slug> --name "<Name>" --category <category>`.
+2. Edit ONLY files inside `frontend/src/tools/<slug>/`. Do not touch the router, sidebar,
+   dashboard, search, registry, or other tools.
+3. `meta.ts`: imports only `react` (lazy), one `lucide-react` icon, `type ToolDefinition`. Set a
+   fitting icon, a `shortDescription` of ≤90 chars, `description`, and ≥2 search keywords (synonyms people type).
+4. `logic.ts`: pure TypeScript, no React; return `{ output, error }`-style results; never throw for
+   user input; empty input → empty output with no error; export defaults and samples.
+5. `logic.test.ts`: happy paths, every option, empty/whitespace input, malformed input (assert the
+   message), Unicode/emoji, min/max boundaries.
+6. `index.tsx`: default export `<Pascal>Tool`, wrapped in `ToolPageShell` with `onReset`; use
+   tool-kit components (`SplitPane`, `CodeTextarea`, `CopyButton`, `FileDropzone`); local state;
+   derive output with `useMemo` (no `setState` in `useEffect`); labelled inputs; works in dark mode
+   and on mobile.
+7. Extra npm packages: `pnpm --filter @utilix/frontend add <pkg>`, imported only inside the tool folder.
+8. Run `pnpm check` from the repo root and confirm `frontend/dist/assets/<slug>-*.js` exists.
+9. If this tool is on the backlog, tick it in `docs/agent/06-roadmap-and-tasks.md`.
+
+**Final report:** list the files created, the check results (typecheck / lint / test count / build),
+the chunk file name and size, and the self-review checklist from `03-tool-development.md` §7.

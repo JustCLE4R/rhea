@@ -1,108 +1,164 @@
-# 02 — Frontend Setup, Design System & Tool-Kit Specification
+# 02 — Frontend Guide: Stack, Configuration, Shell & Conventions
 
-## 1. Exact Dependency & Tooling Setup (Phase 1)
-
-### pnpm Workspace Monorepo
-```yaml
-# pnpm-workspace.yaml
-packages:
-  - "frontend"
-  - "shared"
-  # Phase 4: add "backend"
-```
-- **Root** (repo-wide tooling): `package.json` with `pnpm -r` scripts (`dev`, `build`, `typecheck`,
-  `test`), `lint` (`eslint .`), `check`, `create-tool`, plus TypeScript/ESLint devDependencies;
-  `eslint.config.js` + `eslint-rules/`; `scripts/`; `tsconfig.base.json`; `.vscode/`. Run commands from the root.
-- **`frontend/`** (`@utilix/frontend`): only app-specific setup: Vite/Vitest config, `components.json`,
-  `tsconfig*.json` (extending `../tsconfig.base.json`), `Dockerfile`, and its own `dev`/`build`/`preview`/`typecheck`/`test` scripts.
-- API contract schemas come from `@utilix/shared` (`"workspace:*"`). Never import from `backend/`.
-
-### Vite + Tailwind CSS v4 + shadcn/ui Configuration Rules
-Follow these exact steps to prevent the most common Vite + Tailwind v4 + shadcn/ui setup failures:
-
-1. **Tailwind CSS v4:**
-   - Install `tailwindcss` and `@tailwindcss/vite`.
-   - Do **NOT** create `tailwind.config.js` or `postcss.config.js`.
-   - Register `tailwindcss()` inside `frontend/vite.config.ts` alongside `react()`.
-   - Start `frontend/src/index.css` with `@import "tailwindcss";` and `@import "tw-animate-css";` followed by shadcn/ui CSS variables (`@theme inline`, `:root`, `.dark`).
-2. **TypeScript Path Aliases (`@/*`):**
-   - Install `@types/node` as a devDependency in `frontend`.
-   - Configure `"paths": { "@/*": ["./src/*"] }` in **BOTH** `frontend/tsconfig.json` AND `frontend/tsconfig.app.json` (include `"baseUrl": "."` if required by shadcn CLI resolution, or verify `tsc -b` passes cleanly without deprecation errors).
-   - Mirror the alias in `frontend/vite.config.ts`:
-     ```ts
-     resolve: {
-       alias: {
-         '@': path.resolve(__dirname, './src'),
-       },
-     }
-     ```
-3. **shadcn/ui Primitives:**
-   - Use `sonner` for toast notifications (do NOT use the deprecated shadcn `toast` component).
-   - Include core primitives in `src/components/ui/`: `button`, `input`, `textarea`, `card`, `badge`, `dialog`, `command`, `dropdown-menu`, `separator`, `switch`, `slider`, `select`, `tabs`, `tooltip`, `scroll-area`, `skeleton`, `label`, `sonner`.
-4. **TanStack Router (Code-Based Routing):**
-   - Use `@tanstack/react-router` code-based route tree in `src/app/router.tsx`:
-     - `/` -> `DashboardPage`
-     - `/category/$category` -> `CategoryPage`
-     - `/tools/$slug` -> `ToolHostPage`
-     - Catch-all `notFoundComponent` -> `NotFoundPage`
-   - Do NOT hardcode individual tool paths manually in `router.tsx`; `ToolHostPage` resolves `$slug` dynamically from `toolMap` in `src/registry/index.ts`.
+Describes `frontend/` (`@utilix/frontend`) **as built**. For exact function and prop signatures,
+see `07-codebase-reference.md`. For step-by-step changes, see `08-recipes.md`.
 
 ---
 
-## 2. Visual Design & UX Standards
+## 1. Stack & versions
 
-- **Aesthetic:** Compact, modern, high-craft developer utility workspace (inspired by Linear, Raycast, and Vercel). Crisp 1px borders, clear typographic hierarchy, monospace fonts for code/data inputs, zero marketing fluff.
-- **Dark Mode (Zero FOUC):**
-  - Support `'system' | 'light' | 'dark'` persisted in Zustand.
-  - Inject a tiny synchronous inline `<script>` in `frontend/index.html` `<head>` that reads the stored theme from `localStorage` (falling back to `prefers-color-scheme: dark`) and sets the `dark` class on `<html>` *before* React mounts.
-- **Responsive Layout (`AppShell`):**
-  - **Desktop:** Sticky top bar (search trigger button showing `Cmd+K` / `Ctrl+K`, theme toggle, settings button) + collapsible left sidebar (Dashboard, Favorites section, Categories with live tool count badges).
-  - **Mobile:** Top bar with hamburger button opening a slide-over navigation sheet/drawer; all tool split panes stack vertically cleanly on small screens.
-- **Global Command Palette (`CommandSearch`):**
-  - Triggered via `Cmd+K` (macOS), `Ctrl+K` (Windows/Linux), or clicking the TopBar search trigger.
-  - Searches across `toolRegistry` matching `name`, `description`, `category`, and `keywords`.
-  - Shows Favorites and Recently Used tools when query is empty; supports arrow-key navigation and `Enter` to jump directly to `/tools/<slug>`.
-- **Dashboard (`DashboardPage`):**
-  - Hero-free compact header with inline filter/search input.
-  - **Favorites** strip (shown when at least 1 tool is favorited).
-  - **Recently Used** strip (shown when at least 1 tool has been visited, max 8 items).
-  - **Category Filter Pills** (`All`, `Developer`, `Productivity`, `Generators`, `Image`, `PDF`, `Media`) showing counts; hide empty categories or mark them cleanly.
-  - Responsive CSS Grid of tool cards displaying icon, title, short description, category badge, execution mode pill (`Local` / `Server`), and quick star/favorite toggle.
-- **Settings Dialog (`SettingsDialog`):**
-  - Export preferences (`favorites`, `recentTools`, `theme`) as a downloadable `.json` file.
-  - Import preferences from a `.json` file (validated with Zod before applying).
-  - Clear Recently Used history button.
+| Concern | Choice (version) | Notes |
+| --- | --- | --- |
+| Package manager | pnpm **12** workspace | Pinned in root `package.json` → `packageManager` |
+| Language | TypeScript **~6.0.3** (root devDep) | **Do not upgrade to 7.x**: typescript-eslint requires `<6.1` |
+| UI runtime | React **19** + react-dom 19 | StrictMode on |
+| Build | Vite **8** (Rolldown) + `@vitejs/plugin-react` 6 | Code splitting via `build.rolldownOptions.output.codeSplitting` |
+| Styling | Tailwind CSS **v4** via `@tailwindcss/vite` | **No** `tailwind.config.js` / `postcss.config.js` |
+| Components | shadcn/ui (new-york, zinc) on `radix-ui` umbrella package | Generated into `src/components/ui/` |
+| Animations | `tw-animate-css` | Imported in `index.css` |
+| Icons | `lucide-react` | One icon per tool in `meta.ts` |
+| Command palette | `cmdk` (via shadcn `command`) | ⌘K / Ctrl+K / `/` |
+| Toasts | `sonner` (via shadcn `sonner`) | Themed from our store, not `next-themes` |
+| Routing | `@tanstack/react-router` (code-based) | No file-based router plugin |
+| Global state | `zustand` 5 + `persist` | Preferences only |
+| Validation | `zod` **4** | Also used by `@utilix/shared` (single deduped copy) |
+| Tests | Vitest 5, Testing Library (react, dom, user-event, jest-dom 8), jsdom | Config lives in `vite.config.ts` |
+| Lint | ESLint 10 flat config (root), typescript-eslint strict + stylistic, react-hooks 7 | React Compiler rules are on |
 
 ---
 
-## 3. Shared Tool-Kit Components (`src/components/tool-kit/`)
+## 2. Configuration files (what each one does)
 
-Every tool should compose these shared primitives so UX remains uniform across 100+ tools:
+| File | Key facts |
+| --- | --- |
+| `frontend/vite.config.ts` | Plugins `react()`, `tailwindcss()`. Alias `@` → `src` (via `import.meta.dirname`). `build.target: 'es2023'`. Vendor groups `vendor-react` (react, react-dom, scheduler) and `vendor-router` (@tanstack) **only**. `test` block: jsdom, `src/test/setup.ts`, `src/**/*.test.{ts,tsx}`, `restoreMocks`. |
+| `frontend/tsconfig.json` | Solution file: references `tsconfig.app.json` + `tsconfig.node.json`; declares `paths` for editors/shadcn. |
+| `frontend/tsconfig.app.json` | Extends `../tsconfig.base.json`. `lib: ES2023, DOM, DOM.Iterable`, `jsx: react-jsx`, `types: ["vite/client"]`, `paths: { "@/*": ["./src/*"] }`. **No `baseUrl`** (deprecated in TS 6). |
+| `frontend/tsconfig.node.json` | Extends base; `types: ["node"]`; includes only `vite.config.ts`. |
+| `tsconfig.base.json` (root) | `strict`, `noUncheckedIndexedAccess`, `noUnusedLocals/Parameters`, `verbatimModuleSyntax`, `erasableSyntaxOnly` (no enums/namespaces/parameter properties), `noImplicitOverride`, `moduleResolution: bundler`, `noEmit`. |
+| `frontend/components.json` | shadcn config. Aliases: `utils` → `@/lib/utils`, `ui` → `@/components/ui`, `hooks` → `@/lib/hooks`. |
+| `frontend/src/index.css` | `@import "tailwindcss"; @import "tw-animate-css";`, `@custom-variant dark (&:is(.dark *))`, `@theme inline` token mapping, `:root` / `.dark` OKLCH variables, reduced-motion rule. |
+| `frontend/index.html` | Inline script that sets `.dark` on `<html>` before React mounts (reads `localStorage['tools-preferences'].state.theme`). |
 
-1. **`ToolPageShell`**
-   - Props: `meta: ToolDefinition`, `actions?: React.ReactNode`, `children: React.ReactNode`.
-   - Renders breadcrumb (`Dashboard / Category / Tool Name`), tool icon, title, description, execution badge (`Browser-only` with shield/laptop icon vs `Server`), favorite star button wired to Zustand, optional right-aligned tool actions (e.g. "Reset", "Load Sample"), and content container.
-2. **`ToolErrorBoundary`**
-   - React class ErrorBoundary wrapping every lazy-loaded tool inside `ToolHostPage`.
-   - Catches unexpected render/runtime crashes, displays a clean inline alert with the error message and a **"Reset Tool"** button (which resets boundary state), while keeping sidebar and navigation completely unaffected.
-   - Resets automatically when `slug` changes.
-3. **`ToolSkeleton`**
-   - Clean loading skeleton rendered inside `<Suspense>` while a tool's JS chunk is downloading.
-4. **`CopyButton`**
-   - Props: `value: string`, `label?: string`, `disabled?: boolean`, `variant?: ...`.
-   - Uses `navigator.clipboard.writeText(value)`, displays a checkmark icon for 1.5s, and triggers `toast.success('Copied to clipboard')`.
-5. **`SplitPane`**
-   - Responsive 2-column grid (`grid-cols-1 lg:grid-cols-2 gap-4`) for side-by-side input/output tools (JSON formatter, Base64, Diff, Markdown preview).
-6. **`CodeTextarea`**
-   - Monospaced labeled textarea with top toolbar (label, character/line/byte counter, Clear button, optional Download button, optional CopyButton) and optional read-only output mode + error banner styling.
-7. **`FileDropzone`**
-   - Accessible drag-and-drop + file picker component accepting `accept`, `multiple`, `maxSizeBytes`, and `onFilesSelected(files: File[])`—ready for Phase 3–5 image/PDF/media tools.
+### TypeScript strictness implications (write code accordingly)
+- `noUncheckedIndexedAccess`: `arr[i]` is `T | undefined`. Use `?? fallback`, guards, or destructuring with checks.
+- `verbatimModuleSyntax`: type-only imports must use `import type` / inline `type` (ESLint autofixes this).
+- `erasableSyntaxOnly`: no `enum`, `namespace`, or constructor parameter properties. Use union types and `as const`.
+- `noImplicitOverride`: class members that override (e.g. `render` in error boundaries) need `override`.
 
 ---
 
-## 4. ESLint Module Boundary & Bundle Rules
+## 3. App shell behaviour
 
-Configure the root `eslint.config.js` (flat config) so:
-- Any file matching `frontend/src/tools/**` is **forbidden** from importing relative sibling tool folders (`../<other-tool>/*`) or `@/tools/*` (except within its own folder via `./*`).
-- TypeScript strict checks (`noUnusedLocals`, `noUnusedParameters`, `strict: true`) are enabled.
-- Production Vite builds split vendor code cleanly and emit a dedicated async chunk for every `src/tools/<slug>/index.tsx`.
+| Area | Component(s) | Behaviour |
+| --- | --- | --- |
+| Layout | `layout/AppShell.tsx` | Skip link; desktop sidebar + sticky top bar + `<main>` (`max-w-7xl`); mobile `Sheet` drawer; hosts `CommandSearch` and `SettingsDialog` open-state. |
+| Sidebar | `layout/Sidebar.tsx`, `layout/SidebarNav.tsx` | Desktop (`md+`). `w-60` expanded / `w-14` icon rail (persisted `sidebarCollapsed`; tooltips when collapsed). Sections: Dashboard, Favorites (empty hint), Categories with live counts (**empty categories hidden**). Active links styled via `data-[status=active]`. The same `SidebarNav` renders in the mobile drawer (`onNavigate` closes it). |
+| Top bar | `layout/TopBar.tsx` | Mobile hamburger + brand; desktop collapse toggle; search trigger with `⌘K`/`Ctrl K` hint; `ThemeToggle`; Settings button. |
+| Command palette | `layout/CommandSearch.tsx` | `⌘K`/`Ctrl+K` toggles; `/` opens when focus isn't in an input. Empty query shows Favorites + Recently used, then All tools and Categories. Matching uses cmdk fuzzy scoring over name, descriptions, category id/name, and keywords (passed as `keywords`). Item values are prefixed (`favorite:`, `recent:`, `category:`, `nav:`) so duplicates across groups stay unique. Enter navigates to `/tools/$slug`. |
+| Dashboard | `pages/DashboardPage.tsx` | Header + filter input (URL `?q=`), Favorites and Recently used chip rows (hidden while filtering), category pills (URL `?category=`; empty categories hidden; counts reflect the current query), `ToolGrid`, empty state with "Clear filters". |
+| Category page | `pages/CategoryPage.tsx` | `/category/$category`; unknown id → not-found; empty category → empty state. |
+| Tool host | `pages/ToolHostPage.tsx` | See `01-architecture.md` §5. |
+| Settings | `layout/SettingsDialog.tsx` | Theme radio group; Export JSON (`tools-preferences-YYYY-MM-DD.json`); Import JSON (≤256 KB, Zod-validated, toasts errors); Clear recently used. |
+| 404 | `pages/NotFoundPage.tsx` | Router `notFoundComponent`; also reused for unknown tools/categories with custom title/description. |
+| Document titles | `ToolPageShell` → `"<Tool> · Tools"`; Dashboard → `SITE_NAME`; Category → `"<Category> tools · Utilix"` |
+
+### Routes (`src/app/router.tsx`)
+
+| Path | Component | Search params |
+| --- | --- | --- |
+| `/` | `DashboardPage` | `q?: string` (≤200 chars), `category?: ToolCategory` (invalid values dropped) |
+| `/category/$category` | `CategoryPage` | none |
+| `/tools/$slug` | `ToolHostPage` | none defined yet (tools may add their own later; see `08-recipes.md` §8) |
+| anything else | `NotFoundPage` | n/a |
+
+Router options: `defaultPreload: 'intent'`, `scrollRestoration: true`. `createAppRouter({ history })`
+exists so tests can inject `createMemoryHistory`. Route typing is registered globally through
+`declare module '@tanstack/react-router' { interface Register { router: typeof router } }`, so
+`<Link to="/tools/$slug" params={{ slug }}>` is type-checked everywhere.
+
+---
+
+## 4. Tool-kit (`src/components/tool-kit/`): what to use when
+
+Every tool composes these so UX stays uniform. Prop details: `07-codebase-reference.md` §3.
+
+| Component | Use it for |
+| --- | --- |
+| `ToolPageShell` | **Required** wrapper of every tool UI: breadcrumb, icon, title, description, category + execution badges, favorite toggle, optional `actions` (e.g. "Load sample") and `onReset` (renders a Reset button). Sets `document.title`. |
+| `SplitPane` | Input/output side-by-side on `lg+`, stacked on mobile. |
+| `CodeTextarea` | Monospace text input or (without `onChange`) read-only output. Shows char/line/byte counts, Clear, optional Download, Copy (default on for read-only), error banner (`role="alert"`). |
+| `CopyButton` | Copy any string. Checkmark for 1.5 s + toast. Icon-only unless `label` is given. Disabled when the value is empty. |
+| `FileDropzone` | Drag-and-drop + click/keyboard file picking with `accept`/`maxSizeBytes` validation. Use it for future image/PDF/media tools. |
+| `ExecutionModeBadge` | "Local"/"Server" pill (`short`) or descriptive badge (`long`). |
+| `FavoriteButton` | Star toggle wired to the store (`icon` or `labeled`). |
+| `ToolErrorBoundary` / `ToolSkeleton` | Used by `ToolHostPage`. Tools don't render these themselves. |
+
+---
+
+## 5. Preferences, theme & zero-FOUC
+
+- Store: `frontend/src/store/preferences.ts` (`usePreferences`). Persist key **`tools-preferences`**
+  (`PREFERENCES_STORAGE_KEY`), `version: 1`, `partialize` keeps only data fields, and a custom
+  `merge` validates stored data with Zod (corrupt values are ignored, recents re-capped at 8).
+- Theme: `'system' | 'light' | 'dark'`. `providers.tsx` → `ThemeSync` applies `.dark` on change
+  and follows OS changes while in `system` mode. `index.html`'s inline script applies it *before*
+  first paint. **If you change the storage key or the `{ state: { theme } }` shape, update that
+  script too** and bump the persist `version` (add a `migrate`).
+- Select store slices individually (`usePreferences((s) => s.theme)`) to avoid re-renders; outside
+  React, use `usePreferences.getState()`.
+
+---
+
+## 6. Design system & UI conventions
+
+- **Aesthetic:** compact, high-craft developer workspace (Linear / Raycast / Vercel). 1px borders,
+  `rounded-lg` cards, `shadow-xs`, no marketing hero sections.
+- **Tokens:** use semantic Tailwind classes backed by CSS variables: `bg-background`, `bg-card`,
+  `text-muted-foreground`, `border`, `bg-accent`, `text-destructive`, plus custom **`text-success`**
+  and **`text-warning`** (and `/10`, `/30` opacity variants for tinted badges). Never hard-code hex
+  colors. Exception: the favorite star uses `amber-400`.
+- **Typography:** `font-sans` (Inter → system UI), `font-mono` (JetBrains Mono → ui-monospace) for
+  code and data; `tabular-nums` for counters. No web fonts are loaded; fallbacks are intentional.
+- **Spacing/layout:** tool body `flex flex-col gap-4`; option bars use
+  `rounded-lg border bg-card px-4 py-3` with `flex flex-wrap gap-x-6 gap-y-3`.
+- **Icons:** lucide, `aria-hidden` when decorative; icon-only buttons need `aria-label` (and `title`).
+- **Accessibility:** every input has a `<Label htmlFor>` (use `useId()`), errors use `role="alert"`,
+  live status uses `role="status"`/`aria-live="polite"`, toggle buttons use `aria-pressed`.
+- **Dark mode:** check both themes; tinted states use the token + opacity pattern so both work.
+- **Responsive:** design mobile-first; `SplitPane` handles stacking. Avoid fixed widths on content.
+- **Toasts:** `import { toast } from 'sonner'`; `toast.success` / `toast.error`. Keep them short.
+
+---
+
+## 7. Bundle-splitting rules
+
+- Each tool's `index.tsx` (and everything only it imports) becomes `dist/assets/<slug>-<hash>.js`.
+- Shared tool-only dependencies (e.g. Radix Switch used by several tools) end up in lazy shared
+  chunks. Rolldown handles this automatically.
+- `vendor-react` and `vendor-router` are the **only** manual groups. Add a group only for a library
+  that the **shell** always loads. Never add a group matching tool-only libraries or all of
+  `node_modules`, because groups are preloaded eagerly (`09-troubleshooting.md` §3).
+- Verify after adding a heavy dependency: `pnpm build`, then confirm that library's code isn't in
+  `index-*.js` or a `vendor-*` chunk (grep for a distinctive identifier).
+
+---
+
+## 8. Testing setup
+
+> Full testing patterns (browser APIs, timers, files, integration): `11-testing-guide.md`.
+> UX archetypes and the accessibility checklist: `12-ui-ux-and-accessibility.md`.
+
+- Runner: Vitest (`pnpm test`, or `pnpm --filter @utilix/frontend test:watch`).
+- `src/test/setup.ts`: jest-dom matchers, RTL `cleanup`, `localStorage.clear()` after each test,
+  and jsdom polyfills (`matchMedia`, `ResizeObserver`, `scrollTo`, `scrollIntoView`). Add new
+  polyfills here, not in individual tests.
+- Kinds of tests:
+  - `tools/<slug>/logic.test.ts`: pure logic (required).
+  - `components/tool-kit/tool-kit.test.tsx`: shared components.
+  - `store/preferences.test.ts`: store + import/export.
+  - `registry/index.test.ts`: registry integrity (auto-covers every new tool).
+  - `app/app.test.tsx`: integration through the real router (`createAppRouter` + memory history).
+- Conventions: query by role/label (`getByRole('button', { name: /copy/i })`); use
+  `userEvent.setup()` **before** spying on `navigator.clipboard` (user-event installs its own
+  clipboard stub); reset the store with `usePreferences.setState(defaultPreferences)` in `beforeEach`.

@@ -1,22 +1,33 @@
 ---
-description: Core architecture, tool-isolation, and verification rules for the tools.mydomain.dev utility platform
+description: Core architecture, tool-isolation, and verification rules for the Utilix (tools.mydomain.dev) utility platform
 globs:
 alwaysApply: true
 ---
 
-# Project Rules (tools.mydomain.dev)
+# Project Rules (Utilix / tools.mydomain.dev)
 
-Always read and follow `AGENTS.md` and the corresponding specification files in `docs/agent/`:
-- `docs/agent/01-architecture.md` — System architecture & state separation
-- `docs/agent/02-frontend-guide.md` — React 19, Vite, Tailwind v4, shadcn/ui, TanStack Router, tool-kit
-- `docs/agent/03-tool-development.md` — Plug-and-play isolated tool structure & auto-registry
-- `docs/agent/04-backend-and-database.md` — Phase 4–5 Fastify, Prisma 7, aaPanel MySQL 8, Redis/BullMQ
-- `docs/agent/05-deployment-and-infra.md` — Docker Compose, Nginx gateway (`127.0.0.1:8080`), Cloudflare Tunnel
-- `docs/agent/06-roadmap-and-tasks.md` — Phased tasks & verification checklist
+Always read and follow `AGENTS.md` first (current state, golden rules, commands, task router,
+definition of done), then the doc it routes you to in `docs/agent/`:
+- `01-architecture.md`: tiers, state layers, repo tree, dependency direction
+- `02-frontend-guide.md`: stack/config, app shell, UI conventions, bundle and testing rules
+- `03-tool-development.md`: tool contract, registry, lint boundaries, scaffolder
+- `04-backend-and-database.md`: Phase 4–5 spec + monorepo integration checklist
+- `05-deployment-and-infra.md`: Docker, Nginx gateway (`127.0.0.1:8080`), Cloudflare Tunnel
+- `06-roadmap-and-tasks.md`: status, acceptance checklist, backlog
+- `07-codebase-reference.md`: exact APIs and props
+- `08-recipes.md`: step-by-step how-tos
+- `09-troubleshooting.md`: known gotchas and fixes
+- `10-decisions.md`: settled decisions (don't reverse without the user)
+- `11-testing-guide.md`: testing patterns
+- `12-ui-ux-and-accessibility.md`: tool archetypes, UX states, accessibility
+- `13-security-and-privacy.md`: privacy promise, threat model, CSP, supply chain
+- `14-performance-and-dependencies.md`: bundle budgets, dependency policy
+- `15-workflow-and-maintenance.md`: setup, git conventions, CI, agent operating guide
+- `16-glossary.md`: shared vocabulary
 
-## Critical Guardrails
-1. **Do NOT build backend/database/Redis during Phase 1.**
-2. **Every tool lives in `frontend/src/tools/<slug>/`** with `meta.ts` (lightweight metadata + `lazy(() => import('./index'))`), `logic.ts` (pure TS), `logic.test.ts` (Vitest), and `index.tsx` (UI).
-3. **Never import across tools** (`tools/a/*` cannot import `tools/b/*`).
-4. **Never manually register tools** in routes, sidebar, or search — rely strictly on `import.meta.glob` in `frontend/src/registry/index.ts`.
-5. **Always verify** with `pnpm typecheck`, `pnpm lint`, `pnpm test`, and `pnpm build` before concluding.
+## Critical guardrails
+1. **No backend/database/Redis work** until the user starts Phase 4.
+2. **Every tool lives in `frontend/src/tools/<slug>/`** with `meta.ts` (lightweight metadata + `lazy(() => import('./index'))`), `logic.ts` (pure TS), `logic.test.ts` (Vitest), and `index.tsx` (UI wrapped in `ToolPageShell`).
+3. **Never import across tools**, and never import tools from app code.
+4. **Never manually register tools** in routes, sidebar, or search: rely on `import.meta.glob` in `frontend/src/registry/index.ts`.
+5. **Run commands from the repo root**; finish with `pnpm check` passing.

@@ -1,150 +1,131 @@
-# 05 — Self-Hosted Deployment & Network Architecture
+# 05 — Deployment & Network Architecture
 
-## 1. Network Topology (aaPanel Docker + Host `systemd` `cloudflared`)
+**Source of truth:** the files themselves (`frontend/Dockerfile`, `deploy/nginx.conf`,
+`deploy/docker-compose.yml`, `.dockerignore`). This doc explains *why* they look the way they do
+and how to operate them. If you change a file, update the matching section here.
 
-- **Host environment:** Linux home server running **aaPanel** (Docker Compose manager + MySQL 8) and **`cloudflared` on host `systemd`**.
-- **Public domain:** `https://tools.mydomain.dev`
-- **CRITICAL — Same-Origin Routing Only:**
-  - `/` serves the static Vite SPA.
-  - `/api/*` proxies internally over Docker bridge `tools_net` to `http://backend:3000` (Phase 4+).
-  - **NEVER** create `backend.tools.mydomain.dev` — Cloudflare Free Universal SSL only covers apex + 1 subdomain level (`*.mydomain.dev`).
-- **Single Exposed Loopback Port:**
-  - ONLY the Nginx gateway container publishes a host port: `"127.0.0.1:8080:80"` (never `0.0.0.0:8080:80`, which bypasses UFW via Docker iptables).
-  - In Cloudflare Dashboard -> Networking -> Tunnels -> Routes -> Published Application:
-    - Subdomain: `tools` | Domain: `mydomain.dev`
-    - Type: `HTTP` | URL: `127.0.0.1:8080` *(explicit IPv4 `127.0.0.1`, not `localhost`)*.
-  - `backend`, `worker`, and `redis` publish **ZERO host ports**.
+> **Status:** the config has been validated (`docker compose config`), and the Dockerfile's
+> install/build steps have been reproduced outside Docker. The image itself **has not been built or
+> run yet**, so do the §6 checks on the first real deploy and record the result in `AGENTS.md` §1.
 
 ---
 
-## 2. Phase 1 Multi-Stage Frontend Dockerfile (`frontend/Dockerfile`)
+## 1. Network topology
 
-The build context is the **repo root** (the frontend depends on `shared/` through the pnpm
-workspace; `.dockerignore` excludes `backend/`, `docs/`, etc.). The gateway config
-`deploy/nginx.conf` is infrastructure, so it is **not** baked into the image: compose mounts it
-read-only (it also gains the `/api/` proxy in Phase 4).
+```text
+Browser ──HTTPS──► Cloudflare edge ──tunnel──► host systemd `cloudflared`
+                                                   │  http://127.0.0.1:8080
+                                                   ▼
+                                    tools-gateway (nginx, Docker, 127.0.0.1:8080 → :80)
+                                       ├── /            → static SPA (frontend/dist baked into image)
+                                       ├── /healthz     → 200 "ok"
+                                       └── /api/*       → http://backend:3000   (Phase 4, over tools_net)
+```
 
-```dockerfile
-# Stage 1: build the static SPA (context: repo root)
-FROM node:24-alpine AS builder
-ENV PNPM_HOME=/pnpm COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-ENV PATH="$PNPM_HOME:$PATH"
-RUN corepack enable
-WORKDIR /app
+- **Host:** Linux home server with **aaPanel** (manages Docker Compose and MySQL 8) and
+  **`cloudflared` as a systemd service**.
+- **Same origin only:** `/` = SPA, `/api/*` = backend. **Never** create `backend.tools.mydomain.dev`:
+  Cloudflare Free Universal SSL covers only one subdomain level (`*.mydomain.dev`).
+- **One loopback port:** only `tools-gateway` publishes `"127.0.0.1:8080:80"`. Never `8080:80` or
+  `0.0.0.0:8080:80`, because Docker's iptables rules bypass UFW. `backend`, `worker`, `redis` publish **no** ports.
+- **Cloudflare dashboard** → Networking → Tunnels → Routes → Published application:
+  subdomain `tools`, domain `mydomain.dev`, type `HTTP`, URL `127.0.0.1:8080` (explicit IPv4, not `localhost`).
 
-COPY package.json pnpm-workspace.yaml pnpm-lock.yaml tsconfig.base.json ./
-COPY shared/package.json ./shared/
-COPY frontend/package.json ./frontend/
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm install --frozen-lockfile --filter "@utilix/frontend..."
+---
 
-COPY shared ./shared
-COPY frontend ./frontend
-RUN pnpm --filter @utilix/frontend build
+## 2. Image build: `frontend/Dockerfile`
 
-# Stage 2: serve the static bundle via lightweight Nginx
-FROM nginx:stable-alpine AS runner
-COPY --from=builder /app/frontend/dist /usr/share/nginx/html
-EXPOSE 80
-CMD ["nginx", "-g", "daemon off;"]
+- **Build context = repo root** (the frontend depends on `shared/` via the workspace). Build with
+  `docker build -f frontend/Dockerfile -t tools-gateway .` or through compose.
+- **Stage 1 (`node:24-alpine`):** `corepack enable` (pnpm version from root `packageManager`) →
+  copy root manifests (`package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `tsconfig.base.json`)
+  and the `shared/` + `frontend/` `package.json`s → `pnpm install --frozen-lockfile --filter "@utilix/frontend..."`
+  (BuildKit cache mount for the pnpm store) → copy `shared/` and `frontend/` → `pnpm --filter @utilix/frontend build`.
+  Manifests are copied before sources so the dependency layer stays cached.
+- **Stage 2 (`nginx:stable-alpine`):** copies only `frontend/dist`. **No nginx config is baked in**:
+  compose mounts `deploy/nginx.conf`. Running the image without that mount serves nginx's default
+  config: no SPA fallback, no `/healthz`.
+- `.dockerignore` (root) excludes `node_modules`, `dist`, `.git`, `docs`, `backend`, `deploy`, env files.
+  When the backend gets a Dockerfile, stop excluding `backend/` (see `04` §5).
+- Root devDependencies (ESLint, TypeScript) are **not** installed in the image (`--filter` skips
+  the root); `vite build` doesn't need them.
+
+---
+
+## 3. Gateway config: `deploy/nginx.conf`
+
+| Location | Behaviour | Why |
+| --- | --- | --- |
+| `server` level | `server_tokens off`, `client_max_body_size 25m`, gzip for text/JS/CSS/JSON/SVG, security headers (`X-Content-Type-Options`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy`, `Permissions-Policy`) | Baseline hardening; 25 MB matches the planned upload chunk size (Cloudflare Free caps requests at 100 MB) |
+| `= /healthz` | `return 200 "ok"`, no access log | Compose healthcheck |
+| `/assets/` | `try_files $uri =404`, `Cache-Control: public, max-age=31536000, immutable` | Vite assets are content-hashed. A missing chunk must 404, **not** fall back to HTML (a stale tab would otherwise receive `index.html` as JS) |
+| `= /index.html` | `Cache-Control: no-cache` | New deploys are picked up immediately |
+| `/` | `try_files $uri $uri/ /index.html` | SPA fallback for `/tools/*`, `/category/*` deep links |
+| `/api/` (commented) | `proxy_pass http://backend:3000`, `proxy_buffering off`, 300 s read timeout | Phase 4; buffering off is required for SSE job progress |
+
+**Nginx gotcha:** a `location` that declares any `add_header` does **not** inherit the server-level
+`add_header`s. That's why the security headers are repeated inside `/assets/` and `= /index.html`.
+Repeat them in any new location that sets headers.
+
+**Not yet set:** a Content-Security-Policy. The inline theme script in `index.html` would need a
+`'sha256-…'` hash (or nonce), so add the CSP together with that hash.
+
+---
+
+## 4. Compose: `deploy/docker-compose.yml`
+
+`tools-gateway` service:
+
+| Setting | Value | Why |
+| --- | --- | --- |
+| `build` | `context: ..`, `dockerfile: frontend/Dockerfile` | Repo-root context |
+| `ports` | `"127.0.0.1:8080:80"` | Loopback only; the tunnel connects locally |
+| `volumes` | `./nginx.conf:/etc/nginx/conf.d/default.conf:ro` | Gateway config is infra; edit it and restart without a rebuild |
+| `healthcheck` | `wget http://127.0.0.1/healthz` every 30 s | Depends on the mounted config |
+| `read_only: true` + `tmpfs` (`/var/cache/nginx`, `/var/run`, `/tmp`) | Immutable container filesystem | nginx needs only these writable paths |
+| `security_opt` | `no-new-privileges:true` | Hardening |
+| `logging` | json-file, 10 MB × 3 | Bounded disk usage |
+| `restart` | `unless-stopped` | Survives reboots |
+
+Phase 4/5 services (`backend`, `redis`, `worker`) are present **commented out**: compose
+`profiles`, no `ports:`, `extra_hosts: host.docker.internal:host-gateway` for MySQL, resource
+limits, shared `tmp_files:/data/tmp` volume. Enable them only in Phase 4/5 (`04` §5). Protect the
+site (or at least `/api/v1/jobs`) with **Cloudflare Access** before exposing heavy workers.
+
+---
+
+## 5. Operating procedures (on the server)
+
+```bash
+# First deploy / redeploy after pulling new code
+git pull
+docker compose -f deploy/docker-compose.yml up -d --build
+
+# Change only nginx.conf (no rebuild needed)
+docker compose -f deploy/docker-compose.yml restart tools-gateway
+
+# Logs / status
+docker compose -f deploy/docker-compose.yml logs -f tools-gateway
+docker compose -f deploy/docker-compose.yml ps        # STATUS should show (healthy)
+
+# Rollback: check out the previous commit and rebuild
+git checkout <previous-sha> && docker compose -f deploy/docker-compose.yml up -d --build
+```
+
+### Local verification without Docker
+```bash
+pnpm build
+pnpm --filter @utilix/frontend preview    # serves frontend/dist with SPA fallback at http://localhost:4173
 ```
 
 ---
 
-## 3. Nginx Gateway Configuration (`deploy/nginx.conf`)
+## 6. Deployment verification
 
-```nginx
-server {
-    listen 80;
-    server_name _;
-
-    root /usr/share/nginx/html;
-    index index.html;
-
-    # Keep aligned with chunk size (well below Cloudflare Free 100 MB request cap)
-    client_max_body_size 25m;
-
-    # Basic security headers
-    add_header X-Content-Type-Options "nosniff" always;
-    add_header X-Frame-Options "SAMEORIGIN" always;
-    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
-
-    # Immutable long-term cache for Vite hashed chunks
-    location /assets/ {
-        expires 1y;
-        add_header Cache-Control "public, immutable";
-    }
-
-    # Never cache index.html so users immediately receive new builds
-    location = /index.html {
-        add_header Cache-Control "no-cache";
-    }
-
-    # SPA fallback for TanStack Router routes (/tools/*, /category/*)
-    location / {
-        try_files $uri $uri/ /index.html;
-    }
-
-    # Phase 4+: Uncomment when enabling the 'backend' Docker Compose profile
-    # location /api/ {
-    #     proxy_pass http://backend:3000;
-    #     proxy_http_version 1.1;
-    #     proxy_set_header Host $host;
-    #     proxy_set_header X-Real-IP $remote_addr;
-    #     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    #     proxy_set_header X-Forwarded-Proto $scheme;
-    #     proxy_buffering off;       # Mandatory for SSE progress streams
-    #     proxy_read_timeout 300s;
-    # }
-}
-```
-
----
-
-## 4. Phase 1 Docker Compose (`deploy/docker-compose.yml`)
-
-Build ONLY the `tools-gateway` service in Phase 1 (keep Phase 4–5 services documented/commented or behind Compose profiles):
-
-```yaml
-services:
-  tools-gateway:
-    build:
-      context: ..
-      dockerfile: frontend/Dockerfile
-    container_name: tools-gateway
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:8080:80"
-    volumes:
-      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
-    healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/healthz"]
-      interval: 30s
-    networks:
-      - tools_net
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-
-networks:
-  tools_net:
-    driver: bridge
-```
-
-### Phase 4–5 Extension Reference (Do Not Activate in Phase 1)
-When enabling Phase 4 (`--profile backend`) and Phase 5 (`--profile worker`):
-- Add `backend` (`profiles: ["backend"]`, `extra_hosts: ["host.docker.internal:host-gateway"]`, `cpus: "1.0"`, `memory: 512M`, mounts `tmp_files:/data/tmp`, zero `ports:`).
-- Add `redis` (`image: redis:7-alpine`, `profiles: ["worker"]`, zero `ports:`).
-- Add `worker` (`profiles: ["worker"]`, `extra_hosts: ["host.docker.internal:host-gateway"]`, `cpus: "2.0"`, `memory: 2G`, mounts `tmp_files:/data/tmp`, zero `ports:`).
-- Protect `tools.mydomain.dev` or `/api/v1/jobs` with **Cloudflare Access** (Email OTP / GitHub OAuth) before exposing heavy CPU workers to the internet.
-
----
-
-## 5. Deployment Verification Commands
-
-1. Confirm port binding is loopback-only: `ss -tlnp | grep 8080` -> `127.0.0.1:8080`
-2. Confirm root loads: `curl -I http://127.0.0.1:8080` -> `HTTP/1.1 200 OK`
-3. Confirm SPA deep route fallback works: `curl -s http://127.0.0.1:8080/tools/json-formatter | head -n 5` -> returns `index.html`
-4. Confirm public HTTPS via Cloudflare Tunnel: `curl -I https://tools.mydomain.dev` -> `HTTP/2 200`
+1. `docker compose -f deploy/docker-compose.yml ps` → `tools-gateway` is `(healthy)`.
+2. `ss -tlnp | grep 8080` → bound to `127.0.0.1:8080` only.
+3. `curl -I http://127.0.0.1:8080` → `200 OK`, with `X-Content-Type-Options` present.
+4. `curl -s http://127.0.0.1:8080/tools/json-formatter | head -n 5` → returns `index.html` (SPA fallback).
+5. `curl -I http://127.0.0.1:8080/assets/does-not-exist.js` → `404` (not HTML).
+6. `curl -I http://127.0.0.1:8080/assets/<real-file>.js` → `Cache-Control: public, max-age=31536000, immutable`.
+7. `curl -I https://tools.mydomain.dev` → `HTTP/2 200` through the tunnel.
