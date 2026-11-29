@@ -24,7 +24,7 @@ export const DEFAULT_STRING_ESCAPE_OPTIONS: StringEscapeOptions = {
 export const SAMPLE_STRINGS: Record<EscapeFormat, string> = {
   json: 'Hello "Utilix"!\nPath: C:\\Users\\dev\\config.json\tEmoji: ✨',
   javascript: "It's ${user}'s folder: C:\\Projects\\app\nLine 2\t\"quoted\"",
-  regex: 'https://tools.mydomain.dev/api/v1?filter=(a+b)*[0-9]$',
+  regex: 'https://tools.yudistira.dev/api/v1?filter=(a+b)*[0-9]$',
   sql: "SELECT * FROM users WHERE last_name = O'Reilly's AND note = 'line 1'",
 };
 

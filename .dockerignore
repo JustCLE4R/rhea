@@ -1,4 +1,4 @@
-# Build context is the repository root (frontend needs shared/ and the workspace lockfile).
+# Build context is the repository root (frontend and backend need shared/ and the workspace lockfile).
 **/node_modules
 **/dist
 **/coverage
@@ -7,8 +7,9 @@
 **/.env
 **/.env.*
 .git
+.github
+.vscode
 .cursor
 .gemini
 docs
-backend
 deploy

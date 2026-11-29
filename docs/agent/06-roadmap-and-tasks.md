@@ -34,10 +34,10 @@ Keep the checkboxes current. When you finish an item, tick it here and update `A
        passes all checks (deleted afterwards).
 
 ### Open follow-ups from Phase 1
-- [ ] **Build and run the Docker image** on a machine with Docker running and do `05` §6 checks.
-- [ ] Add a Content-Security-Policy to `deploy/nginx.conf` (needs a hash for the inline theme script; draft policy in `13` §4).
-- [ ] Commit the current working tree. Only an initial `feat:` commit exists; later restructures and docs are uncommitted.
-- [ ] Add CI running `pnpm check` + the Docker build (proposal in `15` §4).
+- [ ] **Build and run the Docker stack** on a machine with Docker daemon running and do `05` §6 checks.
+- [x] Add a Content-Security-Policy to `deploy/nginx.conf` (pinned SHA-256 hash for inline theme script).
+- [ ] Commit the current working tree when ready.
+- [x] Add CI running `pnpm check` + Compose validation + `frontend` & `backend` Docker builds (`.github/workflows/ci.yml`).
 - [ ] Add a `RuleTester` suite for `eslint-rules/tool-boundaries.js` (`11` §8).
 - [ ] Optional: consider `zod/mini` in the shell if the entry chunk size matters (currently ~103 KB gzip; budgets in `14` §2).
 
@@ -139,9 +139,11 @@ and follow `03-tool-development.md`. Suggested slugs:
 ## Phase 4: Backend API + aaPanel MySQL 8 (`backend/`)
 
 Spec: `04-backend-and-database.md`. Integration steps: `04` §5. Prompt: `docs/prompts/START-PHASE-4.md`.
-- Enable the `backend` compose profile (Fastify 5 + Prisma 7 + `@prisma/adapter-mariadb` → aaPanel MySQL 8 `tools_db`).
-- Chunked uploads (10–20 MB), magic-byte validation, RFC 9457 errors, rate limiting, `/api/` proxy.
-- Fast sync tools: `sharp` batch images, `qpdf`, HTTP header / DNS / SSL inspector.
+- [x] Starter Fastify 5 `@utilix/backend` workspace package (`GET /api/v1/health`, `GET /api/v1/hello`, `trustProxy`, Zod env & query validation, RFC 9457 `application/problem+json` error/404 handler, ESLint monorepo boundaries, Vite `/api` dev proxy, Vitest suite, `esbuild` bundle).
+- [x] Production Docker & Gateway wiring (`backend/Dockerfile`, `.dockerignore`, active `backend` + opt-in `--profile worker` in `deploy/docker-compose.yml`, same-origin `/api/` reverse proxy + `.mjs` gzip + CSP in `deploy/nginx.conf`, `.github/workflows/ci.yml`).
+- [ ] Add Prisma 7 + `@prisma/adapter-mariadb` → aaPanel MySQL 8 `tools_db`.
+- [ ] Chunked uploads (10–20 MB), magic-byte validation, and rate limiting.
+- [ ] Fast sync tools: `sharp` batch images, `qpdf`, HTTP header / DNS / SSL inspector.
 
 ## Phase 5: Heavy processing & BullMQ workers
 - Enable the `worker` profile (`redis:7-alpine` + BullMQ worker + `/data/tmp` volume + 15-min TTL cleanup).

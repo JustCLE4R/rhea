@@ -17,3 +17,19 @@ export const problemDetailsSchema = z.object({
 });
 
 export type ProblemDetails = z.infer<typeof problemDetailsSchema>;
+
+/** Liveness response returned by `GET /api/v1/health`. */
+export const healthResponseSchema = z.object({
+  status: z.literal('ok'),
+  service: z.string(),
+  timestamp: z.string(),
+});
+export type HealthResponse = z.infer<typeof healthResponseSchema>;
+
+/** Starter greeting response returned by `GET /api/v1/hello`. */
+export const helloResponseSchema = z.object({
+  message: z.string(),
+  service: z.string(),
+  timestamp: z.string(),
+});
+export type HelloResponse = z.infer<typeof helloResponseSchema>;

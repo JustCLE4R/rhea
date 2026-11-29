@@ -50,18 +50,20 @@ exposure rules are in `05-deployment-and-infra.md`.
 
 Implemented in `deploy/nginx.conf`: `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`,
 `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (camera/microphone/geolocation off),
-`server_tokens off`, 25 MB body cap. TLS terminates at Cloudflare; the origin listens only on
-`127.0.0.1:8080` through the tunnel.
+`Content-Security-Policy`, `server_tokens off`, 25 MB body cap. TLS terminates at Cloudflare; the origin
+listens only on `127.0.0.1:8080` through the tunnel.
 
-**Planned: Content-Security-Policy** (follow-up in `06`). Suggested starting policy once the
-inline theme script is hashed:
+**Active `Content-Security-Policy`** (enforced on `/`, `= /index.html`, `/assets/`, and `/api/`):
 ```
-default-src 'self'; script-src 'self' 'sha256-<hash-of-inline-theme-script>'; style-src 'self' 'unsafe-inline';
-img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self'; object-src 'none';
-base-uri 'self'; frame-ancestors 'self'; form-action 'self'
+default-src 'self'; script-src 'self' 'sha256-7YgFRz8iddKjPXyS74wL1M3+wHbSWaCb0iXrg965xhU=';
+style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:;
+media-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' data: blob:;
+object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'
 ```
-(`style-src 'unsafe-inline'` is needed for Radix/sonner inline styles.) The hash changes whenever the
-inline script in `frontend/index.html` changes: regenerate it and update nginx in the same change.
+(`style-src 'unsafe-inline'` is needed for Radix/sonner/CodeMirror inline styles; `data:` and `blob:`
+are local in-memory browser schemes used by Canvas/SVG/PDF previews and workers.) The SHA-256 hash
+changes whenever the inline theme script in `frontend/index.html` changes: regenerate it and update
+`deploy/nginx.conf` in the same change.
 
 ---
 

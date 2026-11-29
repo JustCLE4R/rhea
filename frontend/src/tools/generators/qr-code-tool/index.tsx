@@ -30,7 +30,7 @@ import {
 } from './logic';
 import { toolMeta } from './meta';
 
-const SAMPLE_URL = 'https://tools.mydomain.dev';
+const SAMPLE_URL = 'https://tools.yudistira.dev';
 
 const ERROR_LEVEL_OPTIONS: readonly { value: QrErrorLevel; label: string }[] = [
   { value: 'L', label: 'Low (7%)' },

@@ -55,8 +55,8 @@ RuleTester suite yet; adding one would be welcome).
 **Implies:** key `tools-preferences`, `version: 1`, custom `merge` ignores corrupt data,
 export format `{ format: 'tools-preferences', version: 1, … }`, import ≤256 KB.
 
-### D11 — Product name "Utilix" (2026-11-28, assumption)
-**Why:** taken from the repository folder name; the docs only say `tools.mydomain.dev`. **Implies:**
+### D11 — Product name "Utilix" & domain `tools.yudistira.dev` (2026-11-28, updated 2026-11-29)
+**Why:** taken from the repository folder name; production hostname reserved at `tools.yudistira.dev`. **Implies:**
 centralised in `SITE_NAME` + `index.html` `<title>`; easy to change (`08` §11).
 
 ### D12 — Starter-tool behaviours (2026-11-28)

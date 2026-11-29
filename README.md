@@ -1,8 +1,8 @@
 # Utilix — personal web utility platform
 
-A self-hosted collection of fast, private mini-tools (`tools.mydomain.dev`), built to grow to
-100+ tools without turning into a tightly coupled monolith. **Phase 1** is a static React SPA:
-every starter tool runs entirely in the browser.
+A self-hosted collection of fast, private mini-tools (`tools.yudistira.dev`), built to grow to
+100+ tools without turning into a tightly coupled monolith. Includes 72 browser-only tools plus a
+same-origin Fastify 5 API (`@utilix/backend`).
 
 > Working on this repo with an AI agent? Start with [`AGENTS.md`](AGENTS.md) and [`docs/agent/`](docs/agent/).
 
@@ -13,14 +13,14 @@ own build, dev, and test setup.
 
 ```text
 package.json         root scripts (run across all packages) + TypeScript/ESLint devDependencies
-pnpm-workspace.yaml  frontend, shared (backend in Phase 4)
+pnpm-workspace.yaml  frontend, shared, backend
 tsconfig.base.json   strict TypeScript base extended by every package
 eslint.config.js     one flat config for the whole repo (+ eslint-rules/ for tool isolation)
 scripts/             repo scripts (create-tool.mjs)
-shared/              @utilix/shared: Zod API contracts used by frontend and the future backend
-frontend/            @utilix/frontend: Vite + React 19 SPA                → see frontend/README.md
-backend/             Phase 4+ Fastify API + workers (placeholder)         → see backend/README.md
-deploy/              docker-compose.yml + nginx.conf (gateway: serves frontend, later proxies /api)
+shared/              @utilix/shared: Zod API contracts used by frontend and backend
+frontend/            @utilix/frontend: Vite + React 19 SPA + Dockerfile   → see frontend/README.md
+backend/             @utilix/backend: Fastify 5 API + Dockerfile          → see backend/README.md
+deploy/              docker-compose.yml + nginx.conf (gateway: SPA + /api/ reverse proxy + CSP)
 docs/                architecture and agent specifications
 ```
 
@@ -41,24 +41,27 @@ Requires Node ≥ 22 and pnpm (`corepack enable` or `npm i -g pnpm`). Run everyt
 
 To target one package, use pnpm's filter, e.g. `pnpm --filter @utilix/frontend preview`.
 
-## Deployment (Phase 1)
+## Deployment
 
-A single Nginx container serves the static frontend build, bound to loopback only. A host
-`cloudflared` tunnel routes `https://tools.mydomain.dev` to `http://127.0.0.1:8080`.
+`tools-gateway` (Nginx) serves the static frontend build and reverse-proxies `/api/*` over the
+private `tools_net` Docker network to `backend` (`@utilix/backend`). Only `tools-gateway` binds a
+host port (`127.0.0.1:8080`), where host `cloudflared` routes `https://tools.yudistira.dev`.
 
 ```bash
 docker compose -f deploy/docker-compose.yml up -d --build
 
-ss -tlnp | grep 8080                                     # must show 127.0.0.1:8080
-curl -I http://127.0.0.1:8080                            # 200 OK
+ss -tlnp | grep 8080                                     # must show 127.0.0.1:8080 only
+curl -I http://127.0.0.1:8080                            # 200 OK + CSP & security headers
+curl -s http://127.0.0.1:8080/api/v1/health              # {"status":"ok","service":"@utilix/backend",...}
+curl -s http://127.0.0.1:8080/api/v1/hello               # {"message":"Hello, World! ..."}
 curl -s http://127.0.0.1:8080/tools/json-formatter | head -n 5   # SPA fallback returns index.html
 ```
 
-The image is built from the repo root with `frontend/Dockerfile` (the frontend needs `shared/`). The gateway config (`deploy/nginx.conf`) is mounted
-read-only by compose. It gives hashed `/assets/` an immutable cache, keeps `index.html` uncached, and
-has a commented same-origin `/api/` proxy block for Phase 4. Backend, worker, and Redis services are
-documented (commented) in the compose file and must never publish host ports. See
-[`docs/agent/05-deployment-and-infra.md`](docs/agent/05-deployment-and-infra.md).
+Both `frontend/Dockerfile` and `backend/Dockerfile` build from the repo root (both consume `shared/`).
+`deploy/nginx.conf` is mounted read-only by compose, giving hashed `/assets/` an immutable cache,
+keeping `index.html` uncached, enforcing `Content-Security-Policy`, and proxying `/api/` to
+`http://backend:3000`. Phase 5 `redis` and `worker` services stay opt-in behind `--profile worker`
+and publish zero host ports. See [`docs/agent/05-deployment-and-infra.md`](docs/agent/05-deployment-and-infra.md).
 
 ## Documentation
 

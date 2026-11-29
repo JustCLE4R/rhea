@@ -2,7 +2,7 @@
 
 ## 1. Architectural vision
 
-`tools.mydomain.dev` is a personal, self-hosted utility platform. It starts as a **client-first
+`tools.yudistira.dev` is a personal, self-hosted utility platform. It starts as a **client-first
 static SPA** and grows into a **modular-monolith backend + isolated heavy-worker tier** without a
 rewrite. Each tool declares where it runs through `executionMode`.
 

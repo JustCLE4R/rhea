@@ -1,4 +1,4 @@
-# AGENTS.md — Utilix, a personal utility platform (`tools.mydomain.dev`)
+# AGENTS.md — Utilix, a personal utility platform (`tools.yudistira.dev`)
 
 A self-hosted web platform of small, independent utility tools ("mini-tools"), designed to grow
 to **100+ tools** without becoming a tightly coupled monolith. This file is the entry point for
@@ -11,14 +11,14 @@ the specific doc in `docs/agent/` that the [task router](#5-task-router) points 
 
 | Area | Status |
 | --- | --- |
-| **Active phase** | **Phases 1–3 Browser Tools: implemented (72 tools).** Next up: Phase 4 backend API & database when requested. |
-| Frontend (`frontend/`) | Done: app shell, auto-registry, tool-kit (including lazy CodeMirror 6 `CodeEditor`), 72 tools (3 starter + 16 developer + 15 productivity + 12 generators & security + 11 image + 7 network & sysadmin + 8 browser PDF). |
-| Shared (`shared/`) | Zod API contracts (RFC 9457 problem details, job schema), not yet consumed by a backend. |
-| Backend (`backend/`) | **Not started** (README placeholder only). Do NOT build until Phase 4 is requested. |
-| Deployment (`deploy/`) | Dockerfile, nginx.conf, compose written; config validated. **The Docker image has not yet been built or run**, so verify on first deploy (see `docs/agent/05`). |
+| **Active phase** | **Phase 4 Backend Foundation started** (Phases 1–3 Browser Tools complete: 72 tools; `@utilix/backend` Fastify 5 starter live). |
+| Frontend (`frontend/`) | Done: app shell, auto-registry, tool-kit (including lazy CodeMirror 6 `CodeEditor`), 72 tools (3 starter + 16 developer + 15 productivity + 12 generators & security + 11 image + 7 network & sysadmin + 8 browser PDF), `/api` dev proxy → `127.0.0.1:3000`. |
+| Shared (`shared/`) | Zod API contracts (RFC 9457 problem details, health/hello schemas, job schema), consumed by `frontend/` & `backend/`. |
+| Backend (`backend/`) | **Started (Fastify 5 foundation + Docker ready):** `GET /api/v1/hello`, `GET /api/v1/health`, `trustProxy`, Zod env validation, RFC 9457 error/404 handler, Vitest suite, `esbuild` bundle & multi-stage non-root `backend/Dockerfile`. Next up when requested: Prisma/MySQL `tools_db`, uploads & sync tools. |
+| Deployment (`deploy/`) | Ready to ship: `frontend/Dockerfile` (`tools-gateway`), `backend/Dockerfile` (`tools-backend`), `deploy/nginx.conf` (`/api/` reverse proxy, `.mjs`/`.js` gzip, hashed-script `Content-Security-Policy`), and `deploy/docker-compose.yml` (default `tools-gateway` + `backend`, plus `--profile worker` for `redis` + `worker`); Compose configs validated. **Docker daemon not running locally**, so run `05` §6 runtime checks on first server deploy. |
 | Starter tools | `json-formatter`, `base64-codec`, `password-generator` (+ 16 developer + 15 productivity + 12 generators/security + 11 image + 7 network + 8 PDF tools) |
 | Quality gate | `pnpm check` green; eager JS ≤ 220 KB gzip budget (`14`); CodeMirror, `pdf-lib` & `pdfjs-dist` split into on-demand async chunks |
-| CI | **None yet** (proposal in `15` §4) |
+| CI | `.github/workflows/ci.yml` (`pnpm check` + Compose validation + `frontend` & `backend` Docker image builds) |
 
 **Out of scope until explicitly requested:** backend server, Prisma/MySQL, Redis/BullMQ,
 authentication/accounts, GraphQL/tRPC, `@tanstack/react-query`, SSR/Next.js.
@@ -72,13 +72,14 @@ authentication/accounts, GraphQL/tRPC, `@tanstack/react-query`, SSR/Next.js.
 │   └── prompts/                      # Copy-paste prompts (add tool, start phases)
 │
 ├── package.json                      # Root scripts (pnpm -r) + repo-wide devDeps: TypeScript, ESLint
-├── pnpm-workspace.yaml               # Packages: frontend, shared (backend in Phase 4)
+├── pnpm-workspace.yaml               # Packages: frontend, shared, backend
 ├── pnpm-lock.yaml                    # Single lockfile for the whole workspace
 ├── tsconfig.base.json                # Strict TS options, extended by every package
 ├── eslint.config.js                  # ONE flat config for the repo, with per-package sections
 ├── eslint-rules/tool-boundaries.js   # Custom rule: tool isolation / meta.ts / logic.ts purity
 ├── scripts/create-tool.mjs           # `pnpm create-tool <slug> --category <cat>` scaffolder
 ├── .vscode/                          # Editor: workspace TypeScript SDK, ESLint flat config
+├── .github/workflows/ci.yml          # GitHub Actions CI (`pnpm check` + Compose & Docker image builds)
 ├── .dockerignore                     # Docker build context = repo root
 │
 ├── shared/                           # @utilix/shared: Zod API contracts (TS source, no build)
@@ -94,8 +95,8 @@ authentication/accounts, GraphQL/tRPC, `@tanstack/react-query`, SSR/Next.js.
 │   ├── src/lib/                      #   cn, format, download, theme, platform, site, api-client
 │   ├── src/tools/<category>/<slug>/  #   Grouped by category; one folder per tool (meta, logic, logic.test, index)
 │   └── Dockerfile                    #   Static build → nginx image (context: repo root)
-├── backend/                          # Phase 4+ (placeholder README)
-└── deploy/                           # docker-compose.yml + nginx.conf (gateway, mounted read-only)
+├── backend/                          # @utilix/backend: Fastify 5 API + multi-stage non-root Dockerfile
+└── deploy/                           # docker-compose.yml + nginx.conf (SPA + /api/ gateway, CSP, worker profile)
 ```
 
 ---

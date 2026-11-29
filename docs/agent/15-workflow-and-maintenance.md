@@ -62,26 +62,15 @@ phantom TS errors, see `09` §2.
 
 ---
 
-## 4. CI (not set up yet: proposed)
+## 4. CI (`.github/workflows/ci.yml`)
 
-There is no CI yet. When adding it, use one job that mirrors the local gate:
-```yaml
-# .github/workflows/ci.yml (proposal)
-name: ci
-on: [push, pull_request]
-jobs:
-  check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 24 }
-      - run: corepack enable
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm check
-      - run: docker build -f frontend/Dockerfile -t tools-gateway .   # validates the image build
-```
-Record the addition in `10-decisions.md` and tick it in `06`.
+GitHub Actions runs `.github/workflows/ci.yml` on pushes to `main` and all pull requests, mirroring
+the local quality gate and validating all deployment artifacts:
+1. `pnpm install --frozen-lockfile`
+2. `pnpm check` (`typecheck` + `lint` + `test` + `build` across `shared`, `backend`, `frontend`)
+3. `docker compose -f deploy/docker-compose.yml config --quiet` (default + `--profile worker`)
+4. `docker build -f frontend/Dockerfile -t tools-gateway .`
+5. `docker build -f backend/Dockerfile -t tools-backend .`
 
 ---
 

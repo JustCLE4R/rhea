@@ -226,6 +226,8 @@ expect(await screen.findByRole('heading', { level: 1, name: 'JSON Formatter & Va
 | --- | --- |
 | `API_BASE_PATH` | `'/api/v1'` |
 | `problemDetailsSchema` / `ProblemDetails` | `{ type (default 'about:blank'), title, status (100–599), detail?, instance?, requestId? }` (RFC 9457) |
+| `healthResponseSchema` / `HealthResponse` | `{ status: 'ok', service, timestamp }` (`GET /api/v1/health`) |
+| `helloResponseSchema` / `HelloResponse` | `{ message, service, timestamp }` (`GET /api/v1/hello`) |
 | `jobStatusSchema` / `JobStatus` | `'queued' \| 'active' \| 'completed' \| 'failed' \| 'expired'` |
 | `jobSchema` / `Job` | `{ id, toolId, status, progress (0–100), errorMessage?, createdAt (ISO), expiresAt? }` |
 | `enqueueJobResponseSchema` / `EnqueueJobResponse` | `{ jobId }` (response of `POST /api/v1/jobs`, 202) |

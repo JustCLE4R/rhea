@@ -58,6 +58,37 @@ export default defineConfig([
   },
 
   // ---------------------------------------------------------------------------
+  // backend/: Fastify API & worker (Node-only; never imports React or frontend/)
+  // ---------------------------------------------------------------------------
+  {
+    files: ['backend/**/*.ts'],
+    languageOptions: { globals: globals.node },
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                'react',
+                'react-dom',
+                'react/*',
+                '@/*',
+                '@utilix/frontend',
+                '../frontend/*',
+                '../../frontend/*',
+                '../../../frontend/*',
+              ],
+              message:
+                '@utilix/backend must never import React or frontend code. Share contracts through @utilix/shared.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+
+  // ---------------------------------------------------------------------------
   // frontend/
   // ---------------------------------------------------------------------------
   {
@@ -86,6 +117,11 @@ export default defineConfig([
               group: ['@/tools', '@/tools/*', '@/tools/**'],
               message:
                 'Never import tool modules via @/tools. Tools are auto-registered by src/registry/index.ts and must stay isolated.',
+            },
+            {
+              group: ['@utilix/backend', '../backend/*', '../../backend/*', '../../../backend/*'],
+              message:
+                '@utilix/frontend must never import backend code. Share contracts through @utilix/shared.',
             },
           ],
         },

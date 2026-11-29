@@ -1,4 +1,6 @@
 packages:
   - "frontend"
   - "shared"
-  # Phase 4: add "backend"
+  - "backend"
+allowBuilds:
+  esbuild: false

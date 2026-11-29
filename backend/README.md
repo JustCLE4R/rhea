@@ -1,15 +1,19 @@
-# backend/ (Phase 4+, not started)
+# `@utilix/backend` — Fastify 5 API
 
-Reserved for the Fastify 5 modular-monolith API and BullMQ worker. Don't add code, a Prisma schema,
-or Redis config during Phases 1–3.
+Modular-monolith backend for Utilix (`tools.yudistira.dev`), sharing Zod API contracts via `@utilix/shared`.
 
-When Phase 4 starts:
+## Current Endpoints
 
-1. Follow the binding spec in [`docs/agent/04-backend-and-database.md`](../docs/agent/04-backend-and-database.md).
-2. Create the package here as `@utilix/backend` (its own dev/build/test/typecheck scripts, extending
-   `../tsconfig.base.json`) and add `"backend"` to the root `pnpm-workspace.yaml`.
-3. Depend on `@utilix/shared` (`"workspace:*"`) for API contracts (RFC 9457 problem details, job
-   schema). Never import code from `frontend/`.
-4. Add `backend/Dockerfile` (build context: repo root, like `frontend/Dockerfile`), then enable the
-   `backend` / `worker` services in `deploy/docker-compose.yml` (zero host ports) and the `/api/`
-   proxy block in `deploy/nginx.conf`.
+- `GET /api/v1/hello` — Starter greeting endpoint (`?name=Utilix` optional)
+- `GET /api/v1/health` — Liveness health check
+- Unknown routes & errors return RFC 9457 `application/problem+json` payloads
+
+## Commands (run from repo root)
+
+```bash
+pnpm dev                                   # Starts frontend (:5173, proxying /api) + backend (127.0.0.1:3000)
+pnpm --filter @utilix/backend dev          # Run backend watch server alone
+pnpm --filter @utilix/backend test         # Run backend Vitest suite
+pnpm --filter @utilix/backend build        # Bundle dist/server.js
+pnpm check                                 # Full monorepo typecheck + lint + test + build
+```

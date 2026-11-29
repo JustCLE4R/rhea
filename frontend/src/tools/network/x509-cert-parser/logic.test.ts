@@ -18,7 +18,7 @@ describe('x509-cert-parser logic', () => {
     expect(res.cert.subjectFields).toEqual({
       C: 'US',
       O: 'Utilix Lab',
-      CN: 'tools.mydomain.dev',
+      CN: 'tools.yudistira.dev',
     });
     expect(res.cert.selfIssued).toBe(true);
     expect(res.cert.isCa).toBe(true);
@@ -29,16 +29,16 @@ describe('x509-cert-parser logic', () => {
     expect(res.cert.daysRemaining).toBeGreaterThan(3000);
 
     expect(res.cert.subjectAltNames).toEqual([
-      { type: 'DNS', value: 'tools.mydomain.dev' },
-      { type: 'DNS', value: '*.tools.mydomain.dev' },
+      { type: 'DNS', value: 'tools.yudistira.dev' },
+      { type: 'DNS', value: '*.tools.yudistira.dev' },
       { type: 'IP', value: '127.0.0.1' },
-      { type: 'URI', value: 'https://tools.mydomain.dev' },
-      { type: 'Email', value: 'admin@mydomain.dev' },
+      { type: 'URI', value: 'https://tools.yudistira.dev' },
+      { type: 'Email', value: 'admin@yudistira.dev' },
     ]);
 
     const fp = await computeCertificateFingerprintSha256(res.cert.derBytes);
     expect(fp).toBe(
-      '30:9F:77:DD:16:4A:1D:E4:B7:E6:2F:00:B1:8A:80:63:1E:11:A1:C6:7D:16:B5:E7:4F:34:63:8B:A5:85:AA:48',
+      'B1:CD:63:86:A7:D8:EB:8D:EF:E8:A6:83:26:74:34:61:EE:A4:11:74:CD:4C:35:10:08:E8:38:CB:0F:45:18:BD',
     );
 
     const json = JSON.parse(formatCertificateAsJson(res.cert, fp)) as { fingerprintSha256: string };

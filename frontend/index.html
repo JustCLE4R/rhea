@@ -12,6 +12,8 @@
       Zero-FOUC theme: apply the `dark` class before React mounts.
       Storage key and shape must match `PREFERENCES_STORAGE_KEY` in src/store/preferences.ts
       (zustand persist stores `{ state: { theme }, version }`).
+      IMPORTANT: `deploy/nginx.conf` pins the SHA-256 hash of this inline theme script in its
+      Content-Security-Policy header; update that hash whenever any character inside the script tag changes.
     -->
     <script>
       (function () {

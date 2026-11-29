@@ -1,10 +1,10 @@
 ---
-description: Core architecture, tool-isolation, and verification rules for the Utilix (tools.mydomain.dev) utility platform
+description: Core architecture, tool-isolation, and verification rules for the Utilix (tools.yudistira.dev) utility platform
 globs:
 alwaysApply: true
 ---
 
-# Project Rules (Utilix / tools.mydomain.dev)
+# Project Rules (Utilix / tools.yudistira.dev)
 
 Always read and follow `AGENTS.md` first (current state, golden rules, commands, task router,
 definition of done), then the doc it routes you to in `docs/agent/`:

@@ -39,7 +39,7 @@ describe('QR Code payloads, SVG generation & jsQR round-trip decoding', () => {
   });
 
   it('generates crisp SVG markup and validates hex colors', () => {
-    const good = generateQrSvg('https://tools.mydomain.dev', DEFAULT_QR_RENDER_OPTIONS);
+    const good = generateQrSvg('https://tools.yudistira.dev', DEFAULT_QR_RENDER_OPTIONS);
     expect(good.error).toBeNull();
     expect(good.svg).toContain('<svg xmlns="http://www.w3.org/2000/svg"');
     expect(good.moduleCount).toBeGreaterThanOrEqual(21);
