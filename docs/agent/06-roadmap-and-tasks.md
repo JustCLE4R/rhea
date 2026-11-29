@@ -105,7 +105,23 @@ Percentage/Discount/Loan Calculators (`percentage-calculator`, `loan-calculator`
   - [x] `image-watermark` — Image Watermark Tool (text / logo, corners, center & diagonal tiled grid)
   - [x] `svg-optimizer` — SVG Optimizer & Safe Isolated Blob Viewer
   - [x] `aspect-ratio-calculator` — Aspect Ratio Calculator (GCD reduction, proportional solver & presets)
-- [ ] **Light PDF (`pdf-lib`, <25 MB):** merge & split in the browser; move heavy loops to a Web Worker.
+- [x] **Network & Sysadmin (`--category network`, 7 browser tools implemented):**
+  - [x] `cidr-subnet-calculator` — IPv4 / CIDR Subnet Calculator + Capped Subnet Splitter
+  - [x] `ipv6-converter` — IPv6 Address Compressor & Expander (strict RFC 5952 + BigInt ranges)
+  - [x] `chmod-calculator` — Linux `chmod` Permissions Calculator (3×3 rwx + setuid/setgid/sticky)
+  - [x] `http-mime-reference` — HTTP Status Code (1xx–5xx) & Bidirectional MIME Type Reference
+  - [x] `x509-cert-parser` — X.509 PEM Certificate Parser (pure ASN.1 DER + SHA-256 fingerprint)
+  - [x] `user-agent-parser` — User-Agent Inspector (Browser, Engine, OS, Device & CPU)
+  - [x] `bandwidth-calculator` — Bandwidth & File Transfer Time Calculator (SI/IEC + overhead)
+- [x] **Light PDF (`--category pdf`, 8 browser tools implemented via on-demand `pdf-lib` & `pdfjs-dist`):**
+  - [x] `pdf-merger` — PDF Merger (`%PDF-` validation, drag-and-drop & keyboard reorder)
+  - [x] `pdf-splitter` — PDF Splitter & Page Extractor (custom ranges & N-page `.zip` chunks)
+  - [x] `pdf-page-organizer` — PDF Page Rotator & Deleter (90°/180°/270°, reorder & last-page guard)
+  - [x] `image-to-pdf` — Image to PDF Converter (PNG/JPEG, A4/Letter/Fit, orientation & margins)
+  - [x] `pdf-to-image` — PDF to Image Converter (local Vite `pdf.worker.min.mjs`, PNG/JPEG, 1x–2x, `.zip`)
+  - [x] `pdf-watermark-numbers` — PDF Watermark & Page Numbers (diagonal/centered WinAnsi stamp & numbering)
+  - [x] `pdf-metadata-editor` — PDF Metadata Viewer, Editor & One-Click Stripper (+ `CodeEditor` JSON view)
+  - [x] `invoice-pdf-generator` — Simple Invoice / Receipt PDF Generator (multi-currency, discount, tax)
 
 ---
 

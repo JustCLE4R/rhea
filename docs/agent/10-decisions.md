@@ -107,3 +107,11 @@ Utilix scales past 100 tools. **Implies:** `registry/index.ts` globs `../tools/*
 tools; `scripts/create-tool.mjs` writes to `frontend/src/tools/<category>/<slug>/` while still
 enforcing globally unique slugs; public URLs remain `/tools/<slug>` so bookmarks, favorites, and
 recent history never break.
+
+### D21 — Heavy PDF engines (`pdf-lib`, `pdfjs-dist`) loaded strictly on demand (2026-11-29)
+**Why:** `pdf-lib` (~178 KB gzip) and `pdfjs-dist` (~134 KB gzip + local worker) both exceed the
+100 KB gzip heavy-library threshold (`14` §2). **Implies:** PDF tools import `pdf-lib` (and `jszip`)
+only via dynamic `await import(...)` inside async processing functions rather than top-level static
+imports, keeping each PDF tool's initial UI chunk at ~3–6 KB gzip; `pdfjs-dist` is confined strictly
+to `frontend/src/tools/pdf/pdf-to-image/render.ts` using a locally bundled Vite worker
+(`new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url)`) with zero external CDN requests.

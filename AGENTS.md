@@ -11,13 +11,13 @@ the specific doc in `docs/agent/` that the [task router](#5-task-router) points 
 
 | Area | Status |
 | --- | --- |
-| **Active phase** | **Phase 2 Developer Utilities & Phase 3 Generators + Image Tools: implemented.** Next up: Phase 2 productivity tools & Phase 3 light PDF tools. |
-| Frontend (`frontend/`) | Done: app shell, auto-registry, tool-kit (including lazy CodeMirror 6 `CodeEditor`), 42 tools (3 starter + 16 developer utilities + 12 generators & security + 11 image tools). |
+| **Active phase** | **Phase 2 Developer + Phase 3 Generators, Image, Network & Light PDF Tools: implemented.** Next up: Phase 2 productivity tools. |
+| Frontend (`frontend/`) | Done: app shell, auto-registry, tool-kit (including lazy CodeMirror 6 `CodeEditor`), 57 tools (3 starter + 16 developer + 12 generators & security + 11 image + 7 network & sysadmin + 8 browser PDF). |
 | Shared (`shared/`) | Zod API contracts (RFC 9457 problem details, job schema), not yet consumed by a backend. |
 | Backend (`backend/`) | **Not started** (README placeholder only). Do NOT build until Phase 4 is requested. |
 | Deployment (`deploy/`) | Dockerfile, nginx.conf, compose written; config validated. **The Docker image has not yet been built or run**, so verify on first deploy (see `docs/agent/05`). |
-| Starter tools | `json-formatter`, `base64-codec`, `password-generator` (+ 16 developer + 12 generators/security + 11 image tools) |
-| Quality gate | `pnpm check` green; eager JS ≤ 220 KB gzip budget (`14`); CodeMirror & grammars split into async chunks |
+| Starter tools | `json-formatter`, `base64-codec`, `password-generator` (+ 16 developer + 12 generators/security + 11 image + 7 network + 8 PDF tools) |
+| Quality gate | `pnpm check` green; eager JS ≤ 220 KB gzip budget (`14`); CodeMirror, `pdf-lib` & `pdfjs-dist` split into on-demand async chunks |
 | CI | **None yet** (proposal in `15` §4) |
 
 **Out of scope until explicitly requested:** backend server, Prisma/MySQL, Redis/BullMQ,
