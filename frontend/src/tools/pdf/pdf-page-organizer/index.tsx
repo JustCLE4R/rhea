@@ -2,13 +2,14 @@ import {
   ArrowDown,
   ArrowUp,
   Download,
+  GripVertical,
   Loader2,
   RotateCw,
   ShieldCheck,
   Trash2,
   Undo2,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FileDropzone } from '@/components/tool-kit/FileDropzone';
 import { OptionsBar } from '@/components/tool-kit/OptionsBar';
 import { ToolPageShell } from '@/components/tool-kit/ToolPageShell';
@@ -16,6 +17,11 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { downloadBlob } from '@/lib/download';
 import { formatBytes, formatNumber } from '@/lib/format';
+import {
+  DEFAULT_THUMBNAIL_MAX_PAGES,
+  renderPdfThumbnails,
+  revokePreviewUrls,
+} from '@/lib/pdf-thumbnails';
 import { cn } from '@/lib/utils';
 import {
   MAX_PDF_FILE_BYTES,
@@ -38,23 +44,71 @@ interface SourceDoc {
 }
 
 export default function PdfPageOrganizerTool() {
+  const activeUrlsRef = useRef<Set<string>>(new Set());
+  const thumbAbortRef = useRef<AbortController | null>(null);
+
   const [source, setSource] = useState<SourceDoc | null>(null);
   const [pages, setPages] = useState<OrganizedPageItem[]>([]);
+  const [thumbnails, setThumbnails] = useState<Record<number, string>>({});
+  const [isRenderingThumbs, setIsRenderingThumbs] = useState(false);
+  const [thumbLimit, setThumbLimit] = useState(DEFAULT_THUMBNAIL_MAX_PAGES);
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+
   const [isLoadingFile, setIsLoadingFile] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
+  useEffect(() => {
+    const urls = activeUrlsRef.current;
+    return () => {
+      thumbAbortRef.current?.abort();
+      revokePreviewUrls(urls);
+      urls.clear();
+    };
+  }, []);
+
+  function clearThumbnails() {
+    thumbAbortRef.current?.abort();
+    revokePreviewUrls(activeUrlsRef.current);
+    activeUrlsRef.current.clear();
+    setThumbnails({});
+    setIsRenderingThumbs(false);
+  }
+
+  function startThumbnailStream(bytes: Uint8Array, pageNums: readonly number[]) {
+    thumbAbortRef.current?.abort();
+    const controller = new AbortController();
+    thumbAbortRef.current = controller;
+    setIsRenderingThumbs(true);
+
+    void renderPdfThumbnails({
+      pdfBytes: bytes,
+      pageNumbers: pageNums,
+      maxDimensionPx: 300,
+      signal: controller.signal,
+      onPageRendered: (item) => {
+        activeUrlsRef.current.add(item.objectUrl);
+        setThumbnails((prev) => ({ ...prev, [item.pageNumber]: item.objectUrl }));
+      },
+    }).finally(() => {
+      if (!controller.signal.aborted) {
+        setIsRenderingThumbs(false);
+      }
+    });
+  }
+
   const counts = useMemo(() => {
     const kept = pages.filter((p) => !p.deleted).length;
     const deleted = pages.length - kept;
-    const rotated = pages.filter((p) => !p.deleted && p.addedRotation !== 0).length;
-    return { kept, deleted, rotated };
+    return { kept, deleted };
   }, [pages]);
 
   async function handleFileSelected(files: File[]) {
     const file = files[0];
     if (!file) return;
+    clearThumbnails();
     setError(null);
     setStatusMsg(null);
     setIsLoadingFile(true);
@@ -74,11 +128,29 @@ export default function PdfPageOrganizerTool() {
           initialPages: inspected.pages,
         });
         setPages(inspected.pages);
+        setThumbLimit(DEFAULT_THUMBNAIL_MAX_PAGES);
+        const initialNums = inspected.pages
+          .slice(0, DEFAULT_THUMBNAIL_MAX_PAGES)
+          .map((p) => p.originalPageNumber);
+        startThumbnailStream(bytes, initialNums);
       }
     } catch {
       setError(`${file.name}: Failed to read PDF file.`);
     } finally {
       setIsLoadingFile(false);
+    }
+  }
+
+  function handleLoadMoreThumbnails() {
+    if (!source) return;
+    const nextLimit = thumbLimit + DEFAULT_THUMBNAIL_MAX_PAGES;
+    const missing = source.initialPages
+      .slice(thumbLimit, nextLimit)
+      .map((p) => p.originalPageNumber)
+      .filter((n) => !thumbnails[n]);
+    setThumbLimit(nextLimit);
+    if (missing.length > 0) {
+      startThumbnailStream(source.bytes, missing);
     }
   }
 
@@ -138,13 +210,16 @@ export default function PdfPageOrganizerTool() {
   }
 
   function handleReset() {
+    clearThumbnails();
     setSource(null);
     setPages([]);
+    setThumbLimit(DEFAULT_THUMBNAIL_MAX_PAGES);
+    setDragIndex(null);
+    setDragOverIndex(null);
     setError(null);
     setStatusMsg(null);
   }
 
-  // Precompute 1-based output position for kept pages
   const outputNumbers = useMemo(() => {
     const map = new Map<string, number>();
     let n = 1;
@@ -162,8 +237,8 @@ export default function PdfPageOrganizerTool() {
         <div className="flex items-center gap-2 rounded-lg border bg-muted/30 px-3.5 py-2.5 text-xs text-muted-foreground">
           <ShieldCheck className="size-4 shrink-0 text-success" aria-hidden />
           <span>
-            Processed locally in your browser — files never leave your device. Recommended under
-            ~25–50 MB for smooth browser performance.
+            Processed locally in your browser — live page previews are rendered in memory and files
+            never leave your device. Recommended under ~25–50 MB.
           </span>
         </div>
 
@@ -187,6 +262,12 @@ export default function PdfPageOrganizerTool() {
                 {formatNumber(counts.kept)} kept · {formatNumber(counts.deleted)} deleted ·{' '}
                 {formatBytes(source.size)}
               </Badge>
+              {isRenderingThumbs && (
+                <span className="flex items-center gap-1.5 text-xs text-muted-foreground" role="status">
+                  <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                  Rendering previews…
+                </span>
+              )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button
@@ -292,18 +373,45 @@ export default function PdfPageOrganizerTool() {
                   item.originalRotation + item.addedRotation,
                 );
                 const outPos = outputNumbers.get(item.id);
+                const thumbUrl = thumbnails[item.originalPageNumber];
 
                 return (
                   <div
                     key={item.id}
+                    draggable={!isExporting}
+                    onDragStart={() => setDragIndex(idx)}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setDragOverIndex(idx);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      if (dragIndex !== null && dragIndex !== idx) {
+                        handleMove(dragIndex, idx);
+                      }
+                      setDragIndex(null);
+                      setDragOverIndex(null);
+                    }}
+                    onDragEnd={() => {
+                      setDragIndex(null);
+                      setDragOverIndex(null);
+                    }}
                     className={cn(
-                      'flex flex-col gap-3 rounded-lg border bg-card p-4 transition-opacity',
+                      'flex flex-col gap-3 rounded-lg border bg-card p-4 transition-all',
                       item.deleted && 'border-dashed opacity-60',
+                      dragOverIndex === idx && dragIndex !== idx && 'border-ring bg-accent/40',
                     )}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge variant={item.deleted ? 'outline' : 'secondary'} className="font-mono">
+                        <GripVertical
+                          className="size-4 shrink-0 cursor-grab text-muted-foreground"
+                          aria-hidden
+                        />
+                        <Badge
+                          variant={item.deleted ? 'destructive' : 'secondary'}
+                          className="font-mono"
+                        >
                           {item.deleted ? 'Deleted' : `#${outPos}`}
                         </Badge>
                         <span className="text-xs text-muted-foreground">
@@ -337,16 +445,35 @@ export default function PdfPageOrganizerTool() {
                       </div>
                     </div>
 
-                    {/* Visual page orientation indicator */}
-                    <div className="flex h-28 items-center justify-center rounded-md border bg-muted/30">
-                      <div
-                        style={{ transform: `rotate(${effectiveAngle}deg)` }}
-                        className="flex h-20 w-14 flex-col items-center justify-between rounded border bg-background p-1.5 text-[10px] font-mono shadow-xs transition-transform"
-                      >
-                        <span className="font-semibold text-primary">TOP</span>
-                        <span className="text-muted-foreground">p.{item.originalPageNumber}</span>
-                        <span>{effectiveAngle}°</span>
-                      </div>
+                    {/* Live rendered PDF page thumbnail rotated by user-added delta */}
+                    <div className="relative flex h-48 items-center justify-center overflow-hidden rounded-md border bg-muted/30 p-3">
+                      {thumbUrl ? (
+                        <img
+                          src={thumbUrl}
+                          alt={`Preview of original page ${item.originalPageNumber}`}
+                          style={{ transform: `rotate(${item.addedRotation}deg)` }}
+                          className="max-h-36 max-w-36 rounded border bg-white object-contain shadow-xs transition-transform"
+                        />
+                      ) : (
+                        <div
+                          style={{ transform: `rotate(${effectiveAngle}deg)` }}
+                          className="flex h-28 w-20 flex-col items-center justify-between rounded border bg-background p-2 text-[10px] font-mono shadow-xs transition-transform"
+                        >
+                          <span className="font-semibold text-primary">TOP</span>
+                          <span className="text-muted-foreground">
+                            p.{item.originalPageNumber}
+                          </span>
+                          <span>{effectiveAngle}°</span>
+                        </div>
+                      )}
+
+                      {item.deleted && (
+                        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-background/50">
+                          <Badge variant="destructive" className="text-xs">
+                            Marked for deletion
+                          </Badge>
+                        </div>
+                      )}
                     </div>
 
                     <p className="text-center text-xs text-muted-foreground">
@@ -364,7 +491,7 @@ export default function PdfPageOrganizerTool() {
                           onClick={() => handleRotate(item.id, 90)}
                           aria-label={`Rotate page ${item.originalPageNumber} by 90 degrees`}
                         >
-                          90°
+                          +90°
                         </Button>
                         <Button
                           type="button"
@@ -374,7 +501,7 @@ export default function PdfPageOrganizerTool() {
                           onClick={() => handleRotate(item.id, 180)}
                           aria-label={`Rotate page ${item.originalPageNumber} by 180 degrees`}
                         >
-                          180°
+                          +180°
                         </Button>
                         <Button
                           type="button"
@@ -384,7 +511,7 @@ export default function PdfPageOrganizerTool() {
                           onClick={() => handleRotate(item.id, 270)}
                           aria-label={`Rotate page ${item.originalPageNumber} by 270 degrees`}
                         >
-                          270°
+                          +270°
                         </Button>
                       </div>
 
@@ -413,6 +540,21 @@ export default function PdfPageOrganizerTool() {
                 );
               })}
             </div>
+
+            {source.initialPages.length > thumbLimit && (
+              <div className="flex justify-center">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isRenderingThumbs}
+                  onClick={handleLoadMoreThumbnails}
+                >
+                  Render more page thumbnails (
+                  {formatNumber(source.initialPages.length - thumbLimit)} remaining)
+                </Button>
+              </div>
+            )}
           </>
         )}
 

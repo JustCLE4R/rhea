@@ -197,6 +197,7 @@ variants: `default, destructive, outline, secondary, ghost, link`. `SelectTrigge
 | `@/lib/theme` | `ThemePreference`, `ResolvedTheme`, `systemPrefersDark()`, `resolveTheme(theme, prefersDark?)`, `applyTheme(resolved)`, `onSystemThemeChange(cb) → unsubscribe` |
 | `@/lib/platform` | `isApplePlatform()`: ⌘ vs Ctrl labels |
 | `@/lib/site` | `SITE_NAME` (`'Utilix'`), the single place to rebrand (plus `<title>` in `index.html`) |
+| `@/lib/pdf-thumbnails` | `renderPdfThumbnails(opts) → Promise<RenderPdfThumbnailsOutcome>`, `renderSinglePdfPage(bytes, pageNumber, opts?)`, `computePreviewScale(wPt, hPt, maxPx?)`, `revokePreviewUrls(urls)`, `DEFAULT_THUMBNAIL_MAX_PAGES` (dynamically imports `pdfjs-dist` + local Vite worker on demand; never imported by app shell) |
 | `@/lib/api-client` | `apiFetch<T>(path, schema: ZodType<T>, init?) → Promise<T>`: same-origin `/api/v1` + path, parses JSON with `schema`; non-2xx throws `ApiError` (`.problem: ProblemDetails`). Phase 4+ |
 
 ---

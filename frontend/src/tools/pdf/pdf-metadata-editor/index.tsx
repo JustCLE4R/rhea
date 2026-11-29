@@ -1,5 +1,13 @@
-import { Download, Eraser, Loader2, ShieldCheck, Trash2, Undo2 } from 'lucide-react';
-import { useId, useMemo, useState } from 'react';
+import {
+  Download,
+  Eraser,
+  FileText,
+  Loader2,
+  ShieldCheck,
+  Trash2,
+  Undo2,
+} from 'lucide-react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CodeEditor } from '@/components/tool-kit/CodeEditor';
 import { FileDropzone } from '@/components/tool-kit/FileDropzone';
 import { OptionsBar } from '@/components/tool-kit/OptionsBar';
@@ -12,6 +20,7 @@ import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { downloadBlob } from '@/lib/download';
 import { formatBytes, formatNumber } from '@/lib/format';
+import { renderSinglePdfPage, revokePreviewUrls } from '@/lib/pdf-thumbnails';
 import {
   EMPTY_EDITABLE_METADATA,
   MAX_PDF_FILE_BYTES,
@@ -38,7 +47,11 @@ export default function PdfMetadataEditorTool() {
   const creatorId = useId();
   const producerId = useId();
 
+  const activeUrlsRef = useRef<Set<string>>(new Set());
+  const previewAbortRef = useRef<AbortController | null>(null);
+
   const [source, setSource] = useState<SourcePdfState | null>(null);
+  const [coverUrl, setCoverUrl] = useState<string | null>(null);
   const [fields, setFields] = useState<EditablePdfMetadata>(EMPTY_EDITABLE_METADATA);
   const [stripDatesAndXmp, setStripDatesAndXmp] = useState(false);
   const [tab, setTab] = useState<'form' | 'json'>('form');
@@ -46,6 +59,22 @@ export default function PdfMetadataEditorTool() {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    const urls = activeUrlsRef.current;
+    return () => {
+      previewAbortRef.current?.abort();
+      revokePreviewUrls(urls);
+      urls.clear();
+    };
+  }, []);
+
+  function clearCoverPreview() {
+    previewAbortRef.current?.abort();
+    revokePreviewUrls(activeUrlsRef.current);
+    activeUrlsRef.current.clear();
+    setCoverUrl(null);
+  }
 
   const rawJson = useMemo(() => {
     if (!source) return '';
@@ -61,6 +90,7 @@ export default function PdfMetadataEditorTool() {
   async function handleFileSelected(files: File[]) {
     const file = files[0];
     if (!file) return;
+    clearCoverPreview();
     setError(null);
     setStatusMsg(null);
     setIsLoadingFile(true);
@@ -80,6 +110,17 @@ export default function PdfMetadataEditorTool() {
         });
         setFields(res.metadata.fields);
         setStripDatesAndXmp(false);
+
+        const controller = new AbortController();
+        previewAbortRef.current = controller;
+        void renderSinglePdfPage(bytes, 1, {
+          maxDimensionPx: 220,
+          signal: controller.signal,
+        }).then((thumb) => {
+          if (controller.signal.aborted || !thumb.preview) return;
+          activeUrlsRef.current.add(thumb.preview.objectUrl);
+          setCoverUrl(thumb.preview.objectUrl);
+        });
       }
     } catch {
       setError(`${file.name}: Unable to read PDF file.`);
@@ -126,6 +167,7 @@ export default function PdfMetadataEditorTool() {
   }
 
   function handleReset() {
+    clearCoverPreview();
     setSource(null);
     setFields(EMPTY_EDITABLE_METADATA);
     setStripDatesAndXmp(false);
@@ -163,16 +205,33 @@ export default function PdfMetadataEditorTool() {
             hint="Single PDF document"
           />
         ) : (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3">
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <p className="truncate text-sm font-semibold">{source.name}</p>
-              <Badge variant="secondary">
-                {formatNumber(source.inspected.pageCount)}{' '}
-                {source.inspected.pageCount === 1 ? 'page' : 'pages'} · {formatBytes(source.size)}
-              </Badge>
-              {source.inspected.hasXmpMetadataStream && (
-                <Badge variant="outline">Contains XMP packet</Badge>
-              )}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-16 w-12 shrink-0 items-center justify-center overflow-hidden rounded border bg-muted/30">
+                {coverUrl ? (
+                  <img
+                    src={coverUrl}
+                    alt={`Cover page of ${source.name}`}
+                    className="max-h-full max-w-full object-contain"
+                  />
+                ) : (
+                  <FileText className="size-4 text-muted-foreground" aria-hidden />
+                )}
+              </div>
+
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold">{source.name}</p>
+                <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                  <Badge variant="secondary">
+                    {formatNumber(source.inspected.pageCount)}{' '}
+                    {source.inspected.pageCount === 1 ? 'page' : 'pages'} ·{' '}
+                    {formatBytes(source.size)}
+                  </Badge>
+                  {source.inspected.hasXmpMetadataStream && (
+                    <Badge variant="outline">Contains XMP packet</Badge>
+                  )}
+                </div>
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">

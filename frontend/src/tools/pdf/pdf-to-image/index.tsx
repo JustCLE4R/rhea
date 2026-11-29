@@ -1,4 +1,5 @@
 import {
+  Check,
   Download,
   FileArchive,
   Images,
@@ -19,6 +20,11 @@ import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { downloadBlob } from '@/lib/download';
 import { formatBytes, formatNumber } from '@/lib/format';
+import {
+  DEFAULT_THUMBNAIL_MAX_PAGES,
+  renderPdfThumbnails,
+  revokePreviewUrls,
+} from '@/lib/pdf-thumbnails';
 import { cn } from '@/lib/utils';
 import {
   MAX_PDF_FILE_BYTES,
@@ -26,6 +32,7 @@ import {
   packImagesToZip,
   parsePageRangeExpression,
   stripPdfExtension,
+  togglePageInSelection,
   type ImageOutputFormat,
   type RenderScaleOption,
 } from './logic';
@@ -57,10 +64,16 @@ interface PreviewCardItem extends RenderedPageImage {
 export default function PdfToImageTool() {
   const rangeId = useId();
   const qualityId = useId();
-  const activeUrlsRef = useRef<Set<string>>(new Set());
+  const renderedUrlsRef = useRef<Set<string>>(new Set());
+  const sourceThumbUrlsRef = useRef<Set<string>>(new Set());
   const abortControllerRef = useRef<AbortController | null>(null);
+  const thumbAbortRef = useRef<AbortController | null>(null);
 
   const [source, setSource] = useState<SourcePdf | null>(null);
+  const [sourceThumbs, setSourceThumbs] = useState<Record<number, string>>({});
+  const [thumbLimit, setThumbLimit] = useState(DEFAULT_THUMBNAIL_MAX_PAGES);
+  const [isRenderingSourceThumbs, setIsRenderingSourceThumbs] = useState(false);
+
   const [rangeExpr, setRangeExpr] = useState('');
   const [format, setFormat] = useState<ImageOutputFormat>('png');
   const [jpegQualityPct, setJpegQualityPct] = useState(90);
@@ -75,22 +88,52 @@ export default function PdfToImageTool() {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    const urls = activeUrlsRef.current;
+    const renderedUrls = renderedUrlsRef.current;
+    const thumbUrls = sourceThumbUrlsRef.current;
     return () => {
       abortControllerRef.current?.abort();
-      for (const url of urls) {
-        URL.revokeObjectURL(url);
-      }
-      urls.clear();
+      thumbAbortRef.current?.abort();
+      revokePreviewUrls(renderedUrls);
+      revokePreviewUrls(thumbUrls);
+      renderedUrls.clear();
+      thumbUrls.clear();
     };
   }, []);
 
   function clearRenderedPreviews() {
-    for (const url of activeUrlsRef.current) {
-      URL.revokeObjectURL(url);
-    }
-    activeUrlsRef.current.clear();
+    revokePreviewUrls(renderedUrlsRef.current);
+    renderedUrlsRef.current.clear();
     setResults([]);
+  }
+
+  function clearSourceThumbnails() {
+    thumbAbortRef.current?.abort();
+    revokePreviewUrls(sourceThumbUrlsRef.current);
+    sourceThumbUrlsRef.current.clear();
+    setSourceThumbs({});
+    setIsRenderingSourceThumbs(false);
+  }
+
+  function startSourceThumbStream(bytes: Uint8Array, pageNums: readonly number[]) {
+    thumbAbortRef.current?.abort();
+    const controller = new AbortController();
+    thumbAbortRef.current = controller;
+    setIsRenderingSourceThumbs(true);
+
+    void renderPdfThumbnails({
+      pdfBytes: bytes,
+      pageNumbers: pageNums,
+      maxDimensionPx: 240,
+      signal: controller.signal,
+      onPageRendered: (item) => {
+        sourceThumbUrlsRef.current.add(item.objectUrl);
+        setSourceThumbs((prev) => ({ ...prev, [item.pageNumber]: item.objectUrl }));
+      },
+    }).finally(() => {
+      if (!controller.signal.aborted) {
+        setIsRenderingSourceThumbs(false);
+      }
+    });
   }
 
   const parsedRange = useMemo(() => {
@@ -98,11 +141,14 @@ export default function PdfToImageTool() {
     return parsePageRangeExpression(rangeExpr, source.pageCount);
   }, [source, rangeExpr]);
 
+  const selectedPageSet = useMemo(() => new Set(parsedRange.pages), [parsedRange.pages]);
+
   async function handleFileSelected(files: File[]) {
     const file = files[0];
     if (!file) return;
     abortControllerRef.current?.abort();
     clearRenderedPreviews();
+    clearSourceThumbnails();
     setError(null);
     setStatusMsg(null);
     setIsInspecting(true);
@@ -121,12 +167,36 @@ export default function PdfToImageTool() {
           bytes,
         });
         setRangeExpr(inspected.pageCount > 1 ? `1-${inspected.pageCount}` : '1');
+        setThumbLimit(DEFAULT_THUMBNAIL_MAX_PAGES);
+        const count = Math.min(inspected.pageCount, DEFAULT_THUMBNAIL_MAX_PAGES);
+        startSourceThumbStream(
+          bytes,
+          Array.from({ length: count }, (_, i) => i + 1),
+        );
       }
     } catch {
       setError(`${file.name}: Failed to read PDF file.`);
     } finally {
       setIsInspecting(false);
     }
+  }
+
+  function handleLoadMoreSourceThumbs() {
+    if (!source) return;
+    const nextLimit = Math.min(source.pageCount, thumbLimit + DEFAULT_THUMBNAIL_MAX_PAGES);
+    const missing: number[] = [];
+    for (let p = thumbLimit + 1; p <= nextLimit; p++) {
+      if (!sourceThumbs[p]) missing.push(p);
+    }
+    setThumbLimit(nextLimit);
+    if (missing.length > 0) {
+      startSourceThumbStream(source.bytes, missing);
+    }
+  }
+
+  function handleToggleSourcePage(pageNum: number) {
+    if (!source || isRendering) return;
+    setRangeExpr(togglePageInSelection(parsedRange.pages, pageNum, source.pageCount));
   }
 
   async function handleRender() {
@@ -140,7 +210,7 @@ export default function PdfToImageTool() {
     setError(null);
     setStatusMsg(null);
     setIsRendering(true);
-    setProgressText(`Preparing PDF engine…`);
+    setProgressText('Preparing PDF engine…');
 
     const outcome = await renderPdfPagesToImages({
       pdfBytes: source.bytes,
@@ -172,7 +242,7 @@ export default function PdfToImageTool() {
 
     const withUrls: PreviewCardItem[] = outcome.images.map((img) => {
       const previewUrl = URL.createObjectURL(img.blob);
-      activeUrlsRef.current.add(previewUrl);
+      renderedUrlsRef.current.add(previewUrl);
       return { ...img, previewUrl };
     });
 
@@ -208,7 +278,9 @@ export default function PdfToImageTool() {
   function handleReset() {
     abortControllerRef.current?.abort();
     clearRenderedPreviews();
+    clearSourceThumbnails();
     setSource(null);
+    setThumbLimit(DEFAULT_THUMBNAIL_MAX_PAGES);
     setRangeExpr('');
     setFormat('png');
     setJpegQualityPct(90);
@@ -217,6 +289,12 @@ export default function PdfToImageTool() {
     setError(null);
     setStatusMsg(null);
   }
+
+  const visibleSourcePageNumbers = useMemo(() => {
+    if (!source) return [];
+    const count = Math.min(source.pageCount, thumbLimit);
+    return Array.from({ length: count }, (_, i) => i + 1);
+  }, [source, thumbLimit]);
 
   return (
     <ToolPageShell meta={toolMeta} onReset={handleReset}>
@@ -249,6 +327,12 @@ export default function PdfToImageTool() {
                 {formatNumber(source.pageCount)}{' '}
                 {source.pageCount === 1 ? 'page' : 'pages'} · {formatBytes(source.size)}
               </Badge>
+              {isRenderingSourceThumbs && (
+                <span className="flex items-center gap-1.5 text-xs text-muted-foreground" role="status">
+                  <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                  Loading page thumbnails…
+                </span>
+              )}
             </div>
             <Button
               type="button"
@@ -280,110 +364,214 @@ export default function PdfToImageTool() {
         )}
 
         {source && (
-          <div className="flex flex-col gap-4 rounded-lg border bg-card p-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor={rangeId}>
-                  Page range (1–{formatNumber(source.pageCount)})
-                </Label>
-                <Input
-                  id={rangeId}
-                  value={rangeExpr}
-                  disabled={isRendering}
-                  aria-invalid={Boolean(parsedRange.error)}
-                  onChange={(e) => setRangeExpr(e.target.value)}
-                  placeholder="e.g. 1-5, 8"
-                />
-                {parsedRange.error ? (
-                  <p role="alert" className="text-xs text-destructive">
-                    {parsedRange.error}
-                  </p>
-                ) : (
-                  <p className="text-xs text-muted-foreground">
-                    {formatNumber(parsedRange.pages.length)}{' '}
-                    {parsedRange.pages.length === 1 ? 'page' : 'pages'} selected
-                  </p>
-                )}
-              </div>
-
-              <div className="flex flex-col gap-2">
-                <div className="flex items-center justify-between">
-                  <Label
-                    htmlFor={qualityId}
-                    className={cn(format === 'png' && 'opacity-50')}
-                  >
-                    JPEG quality ({jpegQualityPct}%)
+          <>
+            <div className="flex flex-col gap-4 rounded-lg border bg-card p-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor={rangeId}>
+                    Page range (1–{formatNumber(source.pageCount)})
                   </Label>
-                  {format === 'png' && (
-                    <span className="text-xs text-muted-foreground">
-                      Lossless PNG ignores quality
-                    </span>
+                  <Input
+                    id={rangeId}
+                    value={rangeExpr}
+                    disabled={isRendering}
+                    aria-invalid={Boolean(parsedRange.error)}
+                    onChange={(e) => setRangeExpr(e.target.value)}
+                    placeholder="e.g. 1-5, 8 (or click pages below)"
+                  />
+                  {parsedRange.error ? (
+                    <p role="alert" className="text-xs text-destructive">
+                      {parsedRange.error}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      {formatNumber(parsedRange.pages.length)}{' '}
+                      {parsedRange.pages.length === 1 ? 'page' : 'pages'} selected
+                    </p>
                   )}
                 </div>
-                <Slider
-                  id={qualityId}
-                  min={10}
-                  max={100}
-                  step={5}
-                  disabled={format === 'png' || isRendering}
-                  value={[jpegQualityPct]}
-                  onValueChange={([val]) => {
-                    if (val !== undefined) setJpegQualityPct(val);
-                  }}
-                />
+
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between">
+                    <Label
+                      htmlFor={qualityId}
+                      className={cn(format === 'png' && 'opacity-50')}
+                    >
+                      JPEG quality ({jpegQualityPct}%)
+                    </Label>
+                    {format === 'png' && (
+                      <span className="text-xs text-muted-foreground">
+                        Lossless PNG ignores quality
+                      </span>
+                    )}
+                  </div>
+                  <Slider
+                    id={qualityId}
+                    min={10}
+                    max={100}
+                    step={5}
+                    disabled={format === 'png' || isRendering}
+                    value={[jpegQualityPct]}
+                    onValueChange={([val]) => {
+                      if (val !== undefined) setJpegQualityPct(val);
+                    }}
+                  />
+                </div>
               </div>
+
+              <OptionsBar className="justify-between">
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                  <SelectOption
+                    label="Format"
+                    value={format}
+                    options={FORMAT_OPTIONS}
+                    disabled={isRendering}
+                    onValueChange={setFormat}
+                    triggerClassName="w-40"
+                  />
+                  <SelectOption
+                    label="Render scale"
+                    value={scale}
+                    options={SCALE_OPTIONS}
+                    disabled={isRendering}
+                    onValueChange={setScale}
+                    triggerClassName="w-36"
+                  />
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {isRendering ? (
+                    <Button type="button" variant="outline" onClick={handleCancelRender}>
+                      <X aria-hidden />
+                      Cancel
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      disabled={Boolean(parsedRange.error) || parsedRange.pages.length === 0}
+                      onClick={() => void handleRender()}
+                    >
+                      <Images aria-hidden />
+                      Render {formatNumber(parsedRange.pages.length)}{' '}
+                      {parsedRange.pages.length === 1 ? 'page' : 'pages'}
+                    </Button>
+                  )}
+                </div>
+              </OptionsBar>
+
+              {isRendering && progressText && (
+                <div
+                  role="status"
+                  className="flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2.5 text-sm text-foreground"
+                >
+                  <Loader2 className="size-4 shrink-0 animate-spin text-primary" aria-hidden />
+                  <span>{progressText}</span>
+                </div>
+              )}
             </div>
 
-            <OptionsBar className="justify-between">
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-                <SelectOption
-                  label="Format"
-                  value={format}
-                  options={FORMAT_OPTIONS}
-                  disabled={isRendering}
-                  onValueChange={setFormat}
-                  triggerClassName="w-40"
-                />
-                <SelectOption
-                  label="Render scale"
-                  value={scale}
-                  options={SCALE_OPTIONS}
-                  disabled={isRendering}
-                  onValueChange={setScale}
-                  triggerClassName="w-36"
-                />
-              </div>
+            {/* LIVE SOURCE PAGE SELECTOR PREVIEW */}
+            <section className="flex flex-col gap-3 rounded-lg border bg-card p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold">Source PDF Pages Preview</h2>
+                  <p className="text-xs text-muted-foreground">
+                    Click any page to toggle whether it will be exported as an image.
+                  </p>
+                </div>
 
-              <div className="flex items-center gap-2">
-                {isRendering ? (
-                  <Button type="button" variant="outline" onClick={handleCancelRender}>
-                    <X aria-hidden />
-                    Cancel
-                  </Button>
-                ) : (
+                <div className="flex items-center gap-2">
                   <Button
                     type="button"
-                    disabled={Boolean(parsedRange.error) || parsedRange.pages.length === 0}
-                    onClick={() => void handleRender()}
+                    variant="outline"
+                    size="xs"
+                    disabled={isRendering}
+                    onClick={() =>
+                      setRangeExpr(source.pageCount > 1 ? `1-${source.pageCount}` : '1')
+                    }
                   >
-                    <Images aria-hidden />
-                    Render {formatNumber(parsedRange.pages.length)}{' '}
-                    {parsedRange.pages.length === 1 ? 'page' : 'pages'}
+                    Select all
                   </Button>
-                )}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    disabled={isRendering}
+                    onClick={() => setRangeExpr('')}
+                  >
+                    Clear
+                  </Button>
+                </div>
               </div>
-            </OptionsBar>
 
-            {isRendering && progressText && (
-              <div
-                role="status"
-                className="flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2.5 text-sm text-foreground"
-              >
-                <Loader2 className="size-4 shrink-0 animate-spin text-primary" aria-hidden />
-                <span>{progressText}</span>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                {visibleSourcePageNumbers.map((pageNum) => {
+                  const thumb = sourceThumbs[pageNum];
+                  const isSelected = selectedPageSet.has(pageNum);
+
+                  return (
+                    <button
+                      key={pageNum}
+                      type="button"
+                      disabled={isRendering}
+                      aria-pressed={isSelected}
+                      onClick={() => handleToggleSourcePage(pageNum)}
+                      className={cn(
+                        'flex cursor-pointer flex-col gap-2 rounded-md border bg-background p-2.5 text-left transition-all outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none',
+                        isSelected
+                          ? 'border-primary ring-2 ring-primary/30'
+                          : 'opacity-45 hover:opacity-85',
+                      )}
+                    >
+                      <div className="flex w-full items-center justify-between gap-1">
+                        <span className="font-mono text-xs font-medium">p.{pageNum}</span>
+                        {isSelected ? (
+                          <Badge variant="default" className="gap-1 text-[10px]">
+                            <Check className="size-3" aria-hidden />
+                            Export
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-[10px]">
+                            Skip
+                          </Badge>
+                        )}
+                      </div>
+
+                      <div className="flex h-32 w-full items-center justify-center overflow-hidden rounded border bg-muted/30">
+                        {thumb ? (
+                          <img
+                            src={thumb}
+                            alt={`Source page ${pageNum}`}
+                            className="max-h-full max-w-full object-contain"
+                          />
+                        ) : (
+                          <Loader2
+                            className="size-4 animate-spin text-muted-foreground"
+                            aria-hidden
+                          />
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
-            )}
-          </div>
+
+              {source.pageCount > thumbLimit && (
+                <div className="flex justify-center pt-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isRenderingSourceThumbs}
+                    onClick={handleLoadMoreSourceThumbs}
+                  >
+                    Load more page previews (
+                    {formatNumber(source.pageCount - thumbLimit)} remaining)
+                  </Button>
+                </div>
+              )}
+            </section>
+          </>
         )}
 
         {statusMsg && !isRendering && (
@@ -399,7 +587,7 @@ export default function PdfToImageTool() {
           <div className="flex flex-col gap-4 rounded-lg border bg-card p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold">
-                Rendered Images ({formatNumber(results.length)})
+                Exported High-Resolution Images ({formatNumber(results.length)})
               </h2>
               <Button
                 type="button"

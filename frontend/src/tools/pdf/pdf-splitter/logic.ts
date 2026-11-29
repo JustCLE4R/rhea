@@ -196,6 +196,51 @@ export function stripPdfExtension(fileName: string): string {
   return base || 'document';
 }
 
+/**
+ * Collapses sorted unique 1-based page numbers into compact range notation (`[1,2,3,5,8,9]` -> `"1-3, 5, 8-9"`).
+ */
+export function formatPagesAsRangeExpression(pages: readonly number[]): string {
+  const sorted = [...new Set(pages.filter((p) => Number.isInteger(p) && p >= 1))].sort(
+    (a, b) => a - b,
+  );
+  if (sorted.length === 0) return '';
+
+  const parts: string[] = [];
+  let runStart = sorted[0] ?? 1;
+  let prev = runStart;
+
+  for (let i = 1; i < sorted.length; i++) {
+    const curr = sorted[i];
+    if (curr === undefined) continue;
+    if (curr === prev + 1) {
+      prev = curr;
+    } else {
+      parts.push(runStart === prev ? `${runStart}` : `${runStart}-${prev}`);
+      runStart = curr;
+      prev = curr;
+    }
+  }
+  parts.push(runStart === prev ? `${runStart}` : `${runStart}-${prev}`);
+  return parts.join(', ');
+}
+
+export function togglePageInSelection(
+  currentPages: readonly number[],
+  pageNumber: number,
+  maxPages: number,
+): string {
+  if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > maxPages) {
+    return formatPagesAsRangeExpression(currentPages);
+  }
+  const set = new Set(currentPages);
+  if (set.has(pageNumber)) {
+    set.delete(pageNumber);
+  } else {
+    set.add(pageNumber);
+  }
+  return formatPagesAsRangeExpression([...set]);
+}
+
 export async function extractPdfPages(
   sourceBytes: Uint8Array,
   oneBasedPages: readonly number[],

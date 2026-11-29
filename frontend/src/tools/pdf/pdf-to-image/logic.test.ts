@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatPagesAsRangeExpression,
   formatRenderedImageFilename,
   hasPdfMagicBytes,
   inspectPdfPageCount,
   packImagesToZip,
   parsePageRangeExpression,
+  togglePageInSelection,
 } from './logic';
 
 async function createSamplePdf(pages: number): Promise<Uint8Array> {
@@ -38,6 +40,9 @@ describe('pdf-to-image logic', () => {
     expect(parsePageRangeExpression('1-9', 6).error).toMatch(/exceeds/i);
     expect(parsePageRangeExpression('0', 6).error).toMatch(/start at 1/i);
     expect(parsePageRangeExpression('foo', 6).error).toMatch(/Invalid page token/i);
+
+    expect(formatPagesAsRangeExpression([4, 1, 2, 3])).toBe('1-4');
+    expect(togglePageInSelection([1, 2, 3], 2, 6)).toBe('1, 3');
   });
 
   it('formats zero-padded output image filenames and packages rendered images into a ZIP', async () => {

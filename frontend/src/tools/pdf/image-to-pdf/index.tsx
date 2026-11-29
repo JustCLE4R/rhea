@@ -23,6 +23,7 @@ import {
   DEFAULT_IMAGE_TO_PDF_OPTIONS,
   MAX_IMAGE_FILE_BYTES,
   buildPdfFromImages,
+  computeImagePlacement,
   detectImageFormat,
   reorderImages,
   type ImageToPdfOptions,
@@ -56,6 +57,8 @@ interface QueuedImage {
   size: number;
   bytes: Uint8Array;
   previewUrl: string;
+  naturalWidth: number;
+  naturalHeight: number;
 }
 
 export default function ImageToPdfTool() {
@@ -108,6 +111,8 @@ export default function ImageToPdfTool() {
           size: file.size,
           bytes,
           previewUrl,
+          naturalWidth: 800,
+          naturalHeight: 600,
         });
       } catch {
         errors.push(`${file.name}: Unable to read image bytes.`);
@@ -120,6 +125,18 @@ export default function ImageToPdfTool() {
     if (errors.length > 0) {
       setError(errors.join(' '));
     }
+  }
+
+  function handleImageLoaded(id: string, naturalWidth: number, naturalHeight: number) {
+    if (naturalWidth <= 0 || naturalHeight <= 0) return;
+    setImages((prev) =>
+      prev.map((item) =>
+        item.id === id &&
+        (item.naturalWidth !== naturalWidth || item.naturalHeight !== naturalHeight)
+          ? { ...item, naturalWidth, naturalHeight }
+          : item,
+      ),
+    );
   }
 
   function handleMove(from: number, to: number) {
@@ -182,8 +199,8 @@ export default function ImageToPdfTool() {
         <div className="flex items-center gap-2 rounded-lg border bg-muted/30 px-3.5 py-2.5 text-xs text-muted-foreground">
           <ShieldCheck className="size-4 shrink-0 text-success" aria-hidden />
           <span>
-            Processed locally in your browser — images never leave your device. Recommended under
-            ~25–50 MB total for smooth performance.
+            Processed locally in your browser — live page sheets show exact paper orientation and
+            margins before export. Recommended under ~25–50 MB total.
           </span>
         </div>
 
@@ -255,99 +272,147 @@ export default function ImageToPdfTool() {
           <div className="flex flex-col gap-4 rounded-lg border bg-card p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <h2 className="text-sm font-semibold">Pages ({formatNumber(images.length)})</h2>
+                <h2 className="text-sm font-semibold">
+                  Live PDF Page Sheets ({formatNumber(images.length)})
+                </h2>
                 <Badge variant="secondary">{formatBytes(totalBytes)}</Badge>
               </div>
               <p className="text-xs text-muted-foreground">
-                Drag thumbnails or use arrow buttons to reorder pages
+                Each white sheet previews the exact paper aspect ratio, orientation, and margins
               </p>
             </div>
 
-            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Image pages">
-              {images.map((item, idx) => (
-                <li
-                  key={item.id}
-                  draggable={!isBuilding}
-                  onDragStart={() => setDragIndex(idx)}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setDragOverIndex(idx);
-                  }}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    if (dragIndex !== null && dragIndex !== idx) {
-                      handleMove(dragIndex, idx);
-                    }
-                    setDragIndex(null);
-                    setDragOverIndex(null);
-                  }}
-                  onDragEnd={() => {
-                    setDragIndex(null);
-                    setDragOverIndex(null);
-                  }}
-                  className={cn(
-                    'flex flex-col gap-2.5 rounded-md border bg-background p-3 transition-colors',
-                    dragOverIndex === idx && dragIndex !== idx && 'border-ring bg-accent/40',
-                  )}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
-                      <GripVertical
-                        className="size-4 shrink-0 cursor-grab text-muted-foreground"
-                        aria-hidden
-                      />
-                      <Badge variant="outline" className="font-mono text-xs">
-                        Page {idx + 1}
-                      </Badge>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-xs"
-                        disabled={idx === 0 || isBuilding}
-                        onClick={() => handleMove(idx, idx - 1)}
-                        aria-label={`Move ${item.name} earlier`}
-                      >
-                        <ArrowUp aria-hidden />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-xs"
-                        disabled={idx === images.length - 1 || isBuilding}
-                        onClick={() => handleMove(idx, idx + 1)}
-                        aria-label={`Move ${item.name} later`}
-                      >
-                        <ArrowDown aria-hidden />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-xs"
-                        disabled={isBuilding}
-                        onClick={() => handleRemove(item.id)}
-                        aria-label={`Remove ${item.name}`}
-                      >
-                        <Trash2 aria-hidden />
-                      </Button>
-                    </div>
-                  </div>
+            <ul
+              className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+              aria-label="Image pages"
+            >
+              {images.map((item, idx) => {
+                const placement = computeImagePlacement(
+                  item.naturalWidth,
+                  item.naturalHeight,
+                  options,
+                );
+                const leftPct = (placement.drawX / placement.pageWidth) * 100;
+                const bottomPct = (placement.drawY / placement.pageHeight) * 100;
+                const widthPct = (placement.drawWidth / placement.pageWidth) * 100;
+                const heightPct = (placement.drawHeight / placement.pageHeight) * 100;
 
-                  <div className="flex h-32 items-center justify-center overflow-hidden rounded border bg-muted/30">
-                    <img
-                      src={item.previewUrl}
-                      alt={item.name}
-                      className="max-h-full max-w-full object-contain"
-                    />
-                  </div>
+                return (
+                  <li
+                    key={item.id}
+                    draggable={!isBuilding}
+                    onDragStart={() => setDragIndex(idx)}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setDragOverIndex(idx);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      if (dragIndex !== null && dragIndex !== idx) {
+                        handleMove(dragIndex, idx);
+                      }
+                      setDragIndex(null);
+                      setDragOverIndex(null);
+                    }}
+                    onDragEnd={() => {
+                      setDragIndex(null);
+                      setDragOverIndex(null);
+                    }}
+                    className={cn(
+                      'flex flex-col gap-2.5 rounded-md border bg-background p-3 transition-colors',
+                      dragOverIndex === idx && dragIndex !== idx && 'border-ring bg-accent/40',
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <GripVertical
+                          className="size-4 shrink-0 cursor-grab text-muted-foreground"
+                          aria-hidden
+                        />
+                        <Badge variant="outline" className="font-mono text-xs">
+                          Page {idx + 1}
+                        </Badge>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          disabled={idx === 0 || isBuilding}
+                          onClick={() => handleMove(idx, idx - 1)}
+                          aria-label={`Move ${item.name} earlier`}
+                        >
+                          <ArrowUp aria-hidden />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          disabled={idx === images.length - 1 || isBuilding}
+                          onClick={() => handleMove(idx, idx + 1)}
+                          aria-label={`Move ${item.name} later`}
+                        >
+                          <ArrowDown aria-hidden />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          disabled={isBuilding}
+                          onClick={() => handleRemove(item.id)}
+                          aria-label={`Remove ${item.name}`}
+                        >
+                          <Trash2 aria-hidden />
+                        </Button>
+                      </div>
+                    </div>
 
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-medium">{item.name}</p>
-                    <p className="text-[11px] text-muted-foreground">{formatBytes(item.size)}</p>
-                  </div>
-                </li>
-              ))}
+                    {/* Proportional white PDF page sheet preview */}
+                    <div className="flex h-48 items-center justify-center rounded border bg-muted/40 p-3">
+                      <div className="flex size-40 items-center justify-center">
+                        <div
+                          style={{
+                            aspectRatio: `${placement.pageWidth} / ${placement.pageHeight}`,
+                            height:
+                              placement.pageHeight >= placement.pageWidth ? '100%' : 'auto',
+                            width:
+                              placement.pageWidth > placement.pageHeight ? '100%' : 'auto',
+                          }}
+                          className="relative overflow-hidden rounded-[2px] border bg-white shadow-xs transition-all"
+                        >
+                          <img
+                            src={item.previewUrl}
+                            alt={item.name}
+                            onLoad={(e) =>
+                              handleImageLoaded(
+                                item.id,
+                                e.currentTarget.naturalWidth,
+                                e.currentTarget.naturalHeight,
+                              )
+                            }
+                            style={{
+                              left: `${leftPct}%`,
+                              bottom: `${bottomPct}%`,
+                              width: `${widthPct}%`,
+                              height: `${heightPct}%`,
+                            }}
+                            className="absolute block object-fill"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-medium">{item.name}</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {item.naturalWidth} × {item.naturalHeight} px →{' '}
+                        {Math.round(placement.pageWidth)} × {Math.round(placement.pageHeight)} pt ·{' '}
+                        {formatBytes(item.size)}
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
 
             <div className="flex flex-wrap items-end justify-between gap-4 border-t pt-4">

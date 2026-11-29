@@ -2,12 +2,13 @@ import {
   ArrowDown,
   ArrowUp,
   Download,
+  FileText,
   GripVertical,
   Loader2,
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { FileDropzone } from '@/components/tool-kit/FileDropzone';
 import { ToolPageShell } from '@/components/tool-kit/ToolPageShell';
 import { Badge } from '@/components/ui/badge';
@@ -16,6 +17,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { downloadBlob } from '@/lib/download';
 import { formatBytes, formatNumber } from '@/lib/format';
+import { renderSinglePdfPage, revokePreviewUrls } from '@/lib/pdf-thumbnails';
 import { cn } from '@/lib/utils';
 import {
   DEFAULT_MERGED_FILENAME,
@@ -33,10 +35,12 @@ interface QueuedPdfFile {
   size: number;
   pageCount: number;
   bytes: Uint8Array;
+  coverUrl: string | null;
 }
 
 export default function PdfMergerTool() {
   const filenameId = useId();
+  const activeUrlsRef = useRef<Set<string>>(new Set());
 
   const [files, setFiles] = useState<QueuedPdfFile[]>([]);
   const [outputName, setOutputName] = useState(DEFAULT_MERGED_FILENAME);
@@ -47,6 +51,14 @@ export default function PdfMergerTool() {
   const [error, setError] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
+  useEffect(() => {
+    const urls = activeUrlsRef.current;
+    return () => {
+      revokePreviewUrls(urls);
+      urls.clear();
+    };
+  }, []);
+
   const summary = useMemo(() => {
     let totalBytes = 0;
     let totalPages = 0;
@@ -55,6 +67,18 @@ export default function PdfMergerTool() {
       totalPages += f.pageCount;
     }
     return { totalBytes, totalPages };
+  }, [files]);
+
+  // Compute live merged output page-span per queued document (e.g. pp. 1–3, pp. 4–8)
+  const mergedSpans = useMemo(() => {
+    const spans = new Map<string, string>();
+    let cursor = 1;
+    for (const f of files) {
+      const end = cursor + f.pageCount - 1;
+      spans.set(f.id, cursor === end ? `Output p.${cursor}` : `Output pp.${cursor}–${end}`);
+      cursor = end + 1;
+    }
+    return spans;
   }, [files]);
 
   async function handleFilesSelected(selected: File[]) {
@@ -72,12 +96,29 @@ export default function PdfMergerTool() {
         if (inspected.error) {
           errors.push(inspected.error);
         } else {
+          const id = crypto.randomUUID();
           added.push({
-            id: crypto.randomUUID(),
+            id,
             name: file.name,
             size: file.size,
             pageCount: inspected.pageCount,
             bytes,
+            coverUrl: null,
+          });
+
+          // Render cover-page thumbnail asynchronously so queue stays snappy
+          void renderSinglePdfPage(bytes, 1, { maxDimensionPx: 220 }).then((res) => {
+            if (!res.preview) return;
+            const url = res.preview.objectUrl;
+            activeUrlsRef.current.add(url);
+            setFiles((prev) => {
+              if (!prev.some((item) => item.id === id)) {
+                URL.revokeObjectURL(url);
+                activeUrlsRef.current.delete(url);
+                return prev;
+              }
+              return prev.map((item) => (item.id === id ? { ...item, coverUrl: url } : item));
+            });
           });
         }
       } catch {
@@ -100,7 +141,14 @@ export default function PdfMergerTool() {
   }
 
   function handleRemove(id: string) {
-    setFiles((prev) => prev.filter((item) => item.id !== id));
+    setFiles((prev) => {
+      const target = prev.find((item) => item.id === id);
+      if (target?.coverUrl) {
+        URL.revokeObjectURL(target.coverUrl);
+        activeUrlsRef.current.delete(target.coverUrl);
+      }
+      return prev.filter((item) => item.id !== id);
+    });
     setStatusMsg(null);
   }
 
@@ -128,6 +176,8 @@ export default function PdfMergerTool() {
   }
 
   function handleReset() {
+    revokePreviewUrls(activeUrlsRef.current);
+    activeUrlsRef.current.clear();
     setFiles([]);
     setOutputName(DEFAULT_MERGED_FILENAME);
     setDragIndex(null);
@@ -142,8 +192,8 @@ export default function PdfMergerTool() {
         <div className="flex items-center gap-2 rounded-lg border bg-muted/30 px-3.5 py-2.5 text-xs text-muted-foreground">
           <ShieldCheck className="size-4 shrink-0 text-success" aria-hidden />
           <span>
-            Processed locally in your browser — files never leave your device. Recommended under
-            ~25–50 MB total for smooth performance.
+            Processed locally in your browser — cover previews are rendered in memory and files
+            never leave your device. Recommended under ~25–50 MB total.
           </span>
         </div>
 
@@ -180,7 +230,7 @@ export default function PdfMergerTool() {
           <div className="flex flex-col gap-4 rounded-lg border bg-card p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-sm font-semibold">Merge Queue</h2>
+                <h2 className="text-sm font-semibold">Merge Queue & Live Cover Previews</h2>
                 <Badge variant="secondary">
                   {formatNumber(files.length)} {files.length === 1 ? 'file' : 'files'} ·{' '}
                   {formatNumber(summary.totalPages)}{' '}
@@ -189,11 +239,11 @@ export default function PdfMergerTool() {
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground">
-                Drag rows or use arrow buttons to set merge order
+                Drag cards or use arrow buttons to reorder merged output sequence
               </p>
             </div>
 
-            <ul className="flex flex-col gap-2" aria-label="PDF files to merge">
+            <ul className="flex flex-col gap-2.5" aria-label="PDF files to merge">
               {files.map((item, idx) => (
                 <li
                   key={item.id}
@@ -216,23 +266,42 @@ export default function PdfMergerTool() {
                     setDragOverIndex(null);
                   }}
                   className={cn(
-                    'flex flex-wrap items-center justify-between gap-3 rounded-md border bg-background px-3 py-2.5 transition-colors',
+                    'flex flex-wrap items-center justify-between gap-3 rounded-md border bg-background p-3 transition-colors',
                     dragOverIndex === idx && dragIndex !== idx && 'border-ring bg-accent/40',
                   )}
                 >
-                  <div className="flex min-w-0 items-center gap-2.5">
+                  <div className="flex min-w-0 items-center gap-3">
                     <GripVertical
                       className="size-4 shrink-0 cursor-grab text-muted-foreground"
                       aria-hidden
                     />
-                    <Badge variant="outline" className="font-mono text-xs">
-                      #{idx + 1}
-                    </Badge>
+
+                    {/* First-page cover preview */}
+                    <div className="flex h-16 w-12 shrink-0 items-center justify-center overflow-hidden rounded border bg-muted/30">
+                      {item.coverUrl ? (
+                        <img
+                          src={item.coverUrl}
+                          alt={`First page of ${item.name}`}
+                          className="max-h-full max-w-full object-contain"
+                        />
+                      ) : (
+                        <FileText className="size-4 text-muted-foreground" aria-hidden />
+                      )}
+                    </div>
+
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">{item.name}</p>
-                      <p className="text-xs text-muted-foreground">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="outline" className="font-mono text-xs">
+                          #{idx + 1}
+                        </Badge>
+                        <p className="truncate text-sm font-medium">{item.name}</p>
+                      </div>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
                         {formatNumber(item.pageCount)}{' '}
-                        {item.pageCount === 1 ? 'page' : 'pages'} · {formatBytes(item.size)}
+                        {item.pageCount === 1 ? 'page' : 'pages'} · {formatBytes(item.size)} ·{' '}
+                        <span className="font-mono text-foreground">
+                          {mergedSpans.get(item.id)}
+                        </span>
                       </p>
                     </div>
                   </div>

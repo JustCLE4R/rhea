@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   buildPageChunks,
   extractPdfPages,
+  formatPagesAsRangeExpression,
   inspectPdfPageCount,
   parsePageRangeExpression,
   splitPdfToZip,
+  togglePageInSelection,
 } from './logic';
 
 async function createNumberedSizedPdf(count: number): Promise<Uint8Array> {
@@ -64,6 +66,13 @@ describe('pdf-splitter logic', () => {
       { startPage: 5, endPage: 5, pages: [5] },
     ]);
     expect(buildPageChunks(5, 0).error).toMatch(/at least 1 page/i);
+  });
+
+  it('formats page selections into compact range strings and toggles pages interactively', () => {
+    expect(formatPagesAsRangeExpression([])).toBe('');
+    expect(formatPagesAsRangeExpression([5, 1, 2, 3, 9, 8])).toBe('1-3, 5, 8-9');
+    expect(togglePageInSelection([1, 2, 3], 2, 6)).toBe('1, 3');
+    expect(togglePageInSelection([1, 3], 2, 6)).toBe('1-3');
   });
 
   it('extracts requested pages into a single PDF and splits chunks into a valid ZIP archive', async () => {
