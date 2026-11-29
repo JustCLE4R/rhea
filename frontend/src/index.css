@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@source "./**/*.{ts,tsx}";
 
 /* Class-based dark mode: `.dark` on <html> is set before React mounts (see index.html). */
 @custom-variant dark (&:is(.dark *));

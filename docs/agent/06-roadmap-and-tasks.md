@@ -43,7 +43,7 @@ Keep the checkboxes current. When you finish an item, tick it here and update `A
 
 ---
 
-## Phase 2: Core browser developer & productivity tools (NEXT)
+## Phase 2: Core browser developer & productivity tools ✅ (implemented)
 
 All `executionMode: 'browser'`. Build each with `pnpm create-tool <slug> --name "…" --category <cat>`
 and follow `03-tool-development.md`. Suggested slugs:
@@ -66,11 +66,22 @@ and follow `03-tool-development.md`. Suggested slugs:
 - [x] `number-base-converter` — BigInt Number Base Converter (bin/oct/dec/hex)
 - [x] `docker-run-to-compose` — `docker run` to `docker-compose.yml` (`CodeEditor`)
 
-### Productivity (`--category productivity`)
-Word/Character Counter (`text-counter`), Text Cleaner (`text-cleaner`), Case Converter (`case-converter`),
-Duplicate Line Remover (`dedupe-lines`), List Sorter (`list-sorter`), Date Calculator (`date-calculator`),
-Timestamp Converter (`timestamp-converter`), Unit Converter (`unit-converter`),
-Percentage/Discount/Loan Calculators (`percentage-calculator`, `loan-calculator`), Pomodoro Timer (`pomodoro-timer`).
+### Productivity (`--category productivity`) ✅ (15 implemented)
+- [x] `word-counter` — Word, Character & Reading Time Counter (+ keyword density)
+- [x] `text-cleaner` — Text Cleaner (trim, collapse spaces, blank lines, pure HTML/diacritic/non-ASCII strip)
+- [x] `case-converter` — Case Converter (9 cases incl. camelCase, PascalCase, snake_case, kebab-case, CONSTANT_CASE)
+- [x] `duplicate-line-remover` — Duplicate Line Remover & Frequency Counter
+- [x] `list-sorter` — List Sorter & Manipulator (A–Z, natural, length, reverse, CSPRNG shuffle, prefix/suffix/quotes)
+- [x] `find-and-replace` — Bulk Find & Replace (plain text + Web Worker ReDoS-guarded regex & capture groups)
+- [x] `markdown-table-generator` — Markdown Table Generator (interactive grid + CSV/TSV import → Markdown/HTML/CSV `CodeEditor`)
+- [x] `timestamp-converter` — Timestamp & Timezone Converter (live Unix clock + IANA timezones)
+- [x] `date-calculator` — Date & Duration Calculator (UTC date diff, business days, add/subtract & exact age)
+- [x] `unit-converter` — Unit Converter (Length, Mass, Temperature, SI/IEC Data Storage, Speed, Area, Time)
+- [x] `percentage-calculator` — Percentage Calculator (4 live cards incl. % change & reverse percentage)
+- [x] `discount-tax-calculator` — Discount & Tax Calculator (stacked discounts + tax-exclusive/inclusive)
+- [x] `loan-calculator` — Loan / Mortgage (CSV amortization) & Compound Interest Calculator
+- [x] `pomodoro-timer` — Pomodoro Timer (`document.title` countdown + Web Audio chime) & Focus Stopwatch
+- [x] `local-scratchpad` — Local Scratchpad (multi-tab Markdown `CodeEditor` / plain text, Zod `tools:scratchpad:v1`, 500 KB cap)
 
 **Platform work in Phase 2**:
 - [x] Reusable options bar components (`OptionsBar`, `SelectOption`, `ToggleOption`) + lazy CodeMirror 6 `CodeEditor`.
