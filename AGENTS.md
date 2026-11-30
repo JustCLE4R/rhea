@@ -11,17 +11,16 @@ the specific doc in `docs/agent/` that the [task router](#5-task-router) points 
 
 | Area | Status |
 | --- | --- |
-| **Active phase** | **Phase 4 Backend Foundation started** (Phases 1–3 Browser Tools complete: 72 tools; `@utilix/backend` Fastify 5 starter live). |
+| **Active phase** | **Phase 4/5 backend in progress** (Phases 1–3 Browser Tools complete: 72 tools; Fastify 5 API + Media Downloader backend with BullMQ worker, Prisma/MySQL). |
 | Frontend (`frontend/`) | Done: app shell, auto-registry, tool-kit (including lazy CodeMirror 6 `CodeEditor`), 72 tools (3 starter + 16 developer + 15 productivity + 12 generators & security + 11 image + 7 network & sysadmin + 8 browser PDF), `/api` dev proxy → `127.0.0.1:3000`. |
-| Shared (`shared/`) | Zod API contracts (RFC 9457 problem details, health/hello schemas, job schema), consumed by `frontend/` & `backend/`. |
-| Backend (`backend/`) | **Started (Fastify 5 foundation + Docker ready):** `GET /api/v1/hello`, `GET /api/v1/health`, `trustProxy`, Zod env validation, RFC 9457 error/404 handler, Vitest suite, `esbuild` bundle & multi-stage non-root `backend/Dockerfile`. Next up when requested: Prisma/MySQL `tools_db`, uploads & sync tools. |
-| Deployment (`deploy/`) | Ready to ship: `frontend/Dockerfile` (`tools-gateway`), `backend/Dockerfile` (`tools-backend`), `deploy/nginx.conf` (`/api/` reverse proxy, `.mjs`/`.js` gzip, hashed-script `Content-Security-Policy`), and `deploy/docker-compose.yml` (default `tools-gateway` + `backend`, plus `--profile worker` for `redis` + `worker`); Compose configs validated. **Docker daemon not running locally**, so run `05` §6 runtime checks on first server deploy. |
+| Shared (`shared/`) | Zod API contracts (RFC 9457 problem details + `code`, health/hello, job schema, Media Downloader contracts), consumed by `frontend/` & `backend/`. |
+| Backend (`backend/`) | Fastify 5 API (`/api/v1/health`, `/hello`, **`/media-downloader/*`**), RFC 9457 errors with `code`, Zod env, `@fastify/rate-limit`, Prisma 7 (`media_download_jobs` in `tools_db`), BullMQ producer; `dist/worker.js` runs yt-dlp/ffmpeg/Deno behind an SSRF egress proxy. Media Downloader is **off by default** (`MEDIA_DOWNLOADER_ENABLED`); no frontend page yet (`17`). |
+| Deployment (`deploy/`) | `frontend/Dockerfile` (`tools-gateway`), `backend/Dockerfile` targets `runner` (API) / `worker` (Debian slim + yt-dlp + ffmpeg + Deno) / `migrate`, `deploy/nginx.conf` (`/api/` proxy, real client IP from `CF-Connecting-IP`, CSP), `deploy/docker-compose.yml` (`migrate` → `backend` + gateway; `--profile worker` adds `redis` + `worker`). Compose validated; **Docker images not built locally** (daemon off) — CI builds them; run `05` §6/§8 checks on the server. |
 | Starter tools | `json-formatter`, `base64-codec`, `password-generator` (+ 16 developer + 15 productivity + 12 generators/security + 11 image + 7 network + 8 PDF tools) |
 | Quality gate | `pnpm check` green; eager JS ≤ 220 KB gzip budget (`14`); CodeMirror, `pdf-lib` & `pdfjs-dist` split into on-demand async chunks |
 | CI | `.github/workflows/ci.yml` (`pnpm check` + Compose validation + `frontend` & `backend` Docker image builds) |
 
-**Out of scope until explicitly requested:** backend server, Prisma/MySQL, Redis/BullMQ,
-authentication/accounts, GraphQL/tRPC, `@tanstack/react-query`, SSR/Next.js.
+**Out of scope until explicitly requested:** authentication/accounts, GraphQL/tRPC, `@tanstack/react-query`, SSR/Next.js.
 
 ---
 
@@ -65,8 +64,13 @@ authentication/accounts, GraphQL/tRPC, `@tanstack/react-query`, SSR/Next.js.
 .
 ├── AGENTS.md                         # ← you are here (universal agent entry point)
 ├── CLAUDE.md                         # Claude Code shim → AGENTS.md
-├── .cursor/rules/project.mdc         # Cursor always-apply rule → AGENTS.md
+├── .cursor/rules/project.mdc         # Cursor always-apply rule → AGENTS.md & .agents/
 ├── .gemini/settings.json             # Gemini CLI context → AGENTS.md
+├── .claude/skills/                   # Claude Code mirror of .agents/skills/ (keep both in sync)
+├── .agents/                          # Portable AI memory & skills (Antigravity / Codex / Cursor / CLI)
+│   ├── HANDOFF.md                    #   Ready-to-paste session handoff prompt + timeline digest
+│   ├── rules/utilix-memory.md        #   Persistent workspace memory (preferences, state, gotchas)
+│   └── skills/                       #   utilix-tool-builder, utilix-backend-dev, utilix-deploy-ops
 ├── docs/
 │   ├── agent/                        # Binding specs + reference (see task router)
 │   └── prompts/                      # Copy-paste prompts (add tool, start phases)
@@ -95,7 +99,7 @@ authentication/accounts, GraphQL/tRPC, `@tanstack/react-query`, SSR/Next.js.
 │   ├── src/lib/                      #   cn, format, download, theme, platform, site, api-client
 │   ├── src/tools/<category>/<slug>/  #   Grouped by category; one folder per tool (meta, logic, logic.test, index)
 │   └── Dockerfile                    #   Static build → nginx image (context: repo root)
-├── backend/                          # @utilix/backend: Fastify 5 API + multi-stage non-root Dockerfile
+├── backend/                          # @utilix/backend: Fastify 5 API + BullMQ worker, Prisma schema, Dockerfile targets runner/worker/migrate
 └── deploy/                           # docker-compose.yml + nginx.conf (SPA + /api/ gateway, CSP, worker profile)
 ```
 
@@ -139,6 +143,7 @@ Find your task, read the doc, then touch only the listed places.
 | Adding a dependency | `08-recipes.md` §6 | The right package's `package.json` via `pnpm --filter … add` |
 | Lint/TS/test/build problem | `09-troubleshooting.md` | Depends |
 | Docker / Nginx / Cloudflare | `05-deployment-and-infra.md` | `deploy/`, `frontend/Dockerfile`, `.dockerignore` |
+| Media Downloader backend (yt-dlp, jobs, SSRF proxy) | `17-media-downloader.md`, `05` §8 | `backend/src/modules/media-downloader/`, `backend/src/infra/`, `shared/src/media-downloader.ts` |
 | Starting Phase 4/5 (backend, DB, workers) | `04-backend-and-database.md`, `docs/prompts/START-PHASE-4.md` | `backend/`, `shared/`, `deploy/`, workspace + ESLint config |
 | Unsure why something is the way it is | `10-decisions.md` | Nothing. Don't re-decide settled questions without the user |
 | Looking up an API (store, registry, tool-kit props) | `07-codebase-reference.md` | n/a |
@@ -169,6 +174,7 @@ Find your task, read the doc, then touch only the listed places.
 | `14-performance-and-dependencies` | Bundle baseline and budgets, measuring, runtime patterns, dependency and upgrade policy |
 | `15-workflow-and-maintenance` | Setup, everyday loop, git conventions, CI proposal, releases, agent operating guide |
 | `16-glossary` | Shared vocabulary |
+| `17-media-downloader` | Media Downloader backend: architecture, REST API, errors, security model, config, yt-dlp updates, limitations |
 
 ---
 

@@ -1,0 +1,36 @@
+-- CreateTable
+CREATE TABLE `media_download_jobs` (
+    `id` CHAR(36) NOT NULL,
+    `accessTokenHash` CHAR(64) NOT NULL,
+    `clientKey` CHAR(64) NOT NULL,
+    `kind` ENUM('video', 'audio', 'subtitle') NOT NULL,
+    `mediaUrl` VARCHAR(2048) NOT NULL,
+    `platform` VARCHAR(64) NOT NULL,
+    `extractorKey` VARCHAR(64) NOT NULL,
+    `title` VARCHAR(512) NULL,
+    `formatId` VARCHAR(128) NOT NULL,
+    `options` JSON NULL,
+    `status` ENUM('queued', 'inspecting', 'downloading', 'processing', 'completed', 'failed', 'cancelled', 'expired') NOT NULL DEFAULT 'queued',
+    `progress` DOUBLE NOT NULL DEFAULT 0,
+    `downloadedBytes` BIGINT NULL,
+    `totalBytes` BIGINT NULL,
+    `speedBps` DOUBLE NULL,
+    `etaSeconds` INTEGER NULL,
+    `outputKey` VARCHAR(255) NULL,
+    `outputFilename` VARCHAR(255) NULL,
+    `mimeType` VARCHAR(127) NULL,
+    `fileSize` BIGINT NULL,
+    `errorCode` VARCHAR(64) NULL,
+    `errorMessage` VARCHAR(512) NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updatedAt` DATETIME(3) NOT NULL,
+    `startedAt` DATETIME(3) NULL,
+    `completedAt` DATETIME(3) NULL,
+    `expiresAt` DATETIME(3) NULL,
+
+    INDEX `media_download_jobs_status_expiresAt_idx`(`status`, `expiresAt`),
+    INDEX `media_download_jobs_clientKey_status_idx`(`clientKey`, `status`),
+    INDEX `media_download_jobs_createdAt_idx`(`createdAt`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+

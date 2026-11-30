@@ -1,0 +1,31 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pnpm check)",
+      "Bash(pnpm typecheck)",
+      "Bash(pnpm lint)",
+      "Bash(pnpm test)",
+      "Bash(pnpm build)",
+      "Bash(pnpm --filter @utilix/frontend exec vitest run:*)",
+      "Bash(pnpm --filter @utilix/frontend test)",
+      "Bash(pnpm --filter @utilix/backend test)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "PowerShell(pnpm.cmd check)",
+      "PowerShell(pnpm.cmd typecheck)",
+      "PowerShell(pnpm.cmd lint)",
+      "PowerShell(pnpm.cmd test)",
+      "PowerShell(pnpm.cmd build)",
+      "PowerShell(pnpm.cmd --filter @utilix/frontend exec vitest run:*)",
+      "PowerShell(pnpm.cmd --filter @utilix/frontend test)",
+      "PowerShell(pnpm.cmd --filter @utilix/backend test)",
+      "PowerShell(git status:*)",
+      "PowerShell(git diff:*)",
+      "PowerShell(git log:*)"
+    ]
+  },
+  "enabledPlugins": {
+    "superpowers@anthropic-plugin-directory": true
+  }
+}

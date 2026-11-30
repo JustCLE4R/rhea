@@ -1,9 +1,18 @@
 # syntax=docker/dockerfile:1
 # Build context: repository root (the backend depends on shared/ via the pnpm workspace).
-#   docker build -f backend/Dockerfile -t tools-backend .
+#
+# Targets (one codebase, three images):
+#   docker build -f backend/Dockerfile --target runner  -t tools-backend .   # HTTP API   (dist/server.js, Alpine)
+#   docker build -f backend/Dockerfile --target worker  -t tools-worker  .   # yt-dlp/ffmpeg worker (dist/worker.js, Debian slim)
+#   docker build -f backend/Dockerfile --target migrate -t tools-migrate .   # one-shot `prisma migrate deploy`
+# Building without --target produces the API image (`runner` is the last stage).
+
+# Pinned media toolchain. Update strategy: bump, rebuild, run the smoke checks in docs/agent/05 §8.
+ARG YTDLP_VERSION=2026.10.26
+ARG DENO_VERSION=2.9.6
 
 # ---------------------------------------------------------------------------
-# Stage 1: compile TypeScript + @utilix/shared into backend/dist/server.js
+# Stage 1: compile TypeScript + @utilix/shared + generated Prisma client into dist/
 # ---------------------------------------------------------------------------
 FROM node:24-alpine AS builder
 ENV PNPM_HOME=/pnpm \
@@ -20,10 +29,13 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
 
 COPY shared ./shared
 COPY backend ./backend
+# `build` runs `prisma generate` first (the generated client is git-ignored).
 RUN pnpm --filter @utilix/backend build
 
 # ---------------------------------------------------------------------------
-# Stage 2: install production-only runtime dependencies (no devDependencies)
+# Stage 2: install production-only runtime dependencies (no devDependencies).
+# All runtime deps are pure JS (Prisma 7 has no native query engine), so this
+# node_modules works on both the Alpine API and the Debian worker images.
 # ---------------------------------------------------------------------------
 FROM node:24-alpine AS prod-deps
 ENV PNPM_HOME=/pnpm \
@@ -39,7 +51,62 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --prod --frozen-lockfile --filter "@utilix/backend..."
 
 # ---------------------------------------------------------------------------
-# Stage 3: minimal non-root Node.js runtime
+# Stage 3: one-shot migration runner (has the Prisma CLI from the builder stage)
+# ---------------------------------------------------------------------------
+FROM builder AS migrate
+WORKDIR /app/backend
+# Fetch the schema engine at build time so the container needs no download at runtime.
+RUN pnpm exec prisma --version
+RUN chown -R node:node /app
+USER node
+# Skips cleanly when DATABASE_URL is not configured yet, so the default deploy still starts.
+CMD ["sh", "-c", "if [ -z \"$DATABASE_URL\" ]; then echo 'DATABASE_URL not set; skipping migrations.'; exit 0; fi; exec ./node_modules/.bin/prisma migrate deploy"]
+
+# ---------------------------------------------------------------------------
+# Stage 4: media worker runtime — Debian slim (glibc) so the official Deno binary,
+# distro ffmpeg and a pinned pip yt-dlp work without compatibility layers.
+# ---------------------------------------------------------------------------
+FROM denoland/deno:bin-${DENO_VERSION} AS deno-bin
+
+FROM node:24-trixie-slim AS worker
+ARG YTDLP_VERSION
+ENV NODE_ENV=production \
+    LOG_LEVEL=info \
+    HOME=/tmp \
+    DENO_DIR=/tmp/deno \
+    XDG_CACHE_HOME=/tmp/cache \
+    MEDIA_DOWNLOADER_YTDLP_PATH=/opt/yt-dlp/bin/yt-dlp \
+    MEDIA_DOWNLOADER_FFMPEG_PATH=/usr/bin/ffmpeg \
+    MEDIA_DOWNLOADER_DENO_PATH=/usr/local/bin/deno \
+    MEDIA_DOWNLOADER_STORAGE_PATH=/data/tmp/media-downloader
+
+# yt-dlp[default] includes yt-dlp-ejs (YouTube JS challenge solver run by Deno).
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates ffmpeg python3 python3-venv \
+ && python3 -m venv /opt/yt-dlp \
+ && /opt/yt-dlp/bin/pip install --no-cache-dir "yt-dlp[default]==${YTDLP_VERSION}" \
+ && /opt/yt-dlp/bin/yt-dlp --version \
+ && apt-get purge -y python3-venv \
+ && apt-get autoremove -y \
+ && rm -rf /var/lib/apt/lists/* /root/.cache
+
+COPY --from=deno-bin /deno /usr/local/bin/deno
+WORKDIR /app
+RUN mkdir -p /data/tmp/media-downloader && chown -R node:node /data /app
+
+COPY --from=prod-deps --chown=node:node /app/package.json /app/pnpm-workspace.yaml ./
+COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules
+COPY --from=prod-deps --chown=node:node /app/shared ./shared
+COPY --from=prod-deps --chown=node:node /app/backend/package.json ./backend/package.json
+COPY --from=prod-deps --chown=node:node /app/backend/node_modules ./backend/node_modules
+COPY --from=builder --chown=node:node /app/backend/dist ./backend/dist
+
+WORKDIR /app/backend
+USER node
+CMD ["node", "dist/worker.js"]
+
+# ---------------------------------------------------------------------------
+# Stage 5 (default): minimal non-root Node.js API runtime (no media binaries)
 # ---------------------------------------------------------------------------
 FROM node:24-alpine AS runner
 ENV NODE_ENV=production \
@@ -48,8 +115,8 @@ ENV NODE_ENV=production \
     LOG_LEVEL=info
 WORKDIR /app
 
-# Ephemeral upload/scratch mount point owned by non-root `node` user.
-RUN mkdir -p /data/tmp && chown -R node:node /data /app
+# Shared scratch/storage mount point owned by the non-root `node` user (uid 1000 in both images).
+RUN mkdir -p /data/tmp/media-downloader && chown -R node:node /data /app
 
 COPY --from=prod-deps --chown=node:node /app/package.json /app/pnpm-workspace.yaml ./
 COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules

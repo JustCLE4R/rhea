@@ -3,8 +3,10 @@
 # Default deploy (gateway + Fastify API):
 #   docker compose -f deploy/docker-compose.yml up -d --build
 #
-# Phase 5 heavy background workers (adds Redis + BullMQ worker when enabled):
+# Media Downloader / heavy background workers (adds Redis + BullMQ worker):
 #   docker compose -f deploy/docker-compose.yml --profile worker up -d --build
+# and set MEDIA_DOWNLOADER_ENABLED=true + DATABASE_URL in backend/.env (docs/agent/05 §8).
+# `migrate` runs `prisma migrate deploy` once before `backend` starts (no-op without DATABASE_URL).
 #
 # Cloudflare Tunnel (host systemd `cloudflared`) routes https://tools.yudistira.dev
 # to http://127.0.0.1:8080. ONLY `tools-gateway` publishes a host port, and ONLY on
@@ -49,10 +51,30 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # One-shot schema migration for aaPanel MySQL `tools_db` (never the `minecraft` DB).
+  migrate:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+      target: migrate
+    image: tools-migrate:latest
+    container_name: tools-migrate
+    restart: "no"
+    env_file:
+      - path: ../backend/.env
+        required: false
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - tools_net
+    security_opt:
+      - no-new-privileges:true
+
   backend:
     build:
       context: ..
       dockerfile: backend/Dockerfile
+      target: runner
     image: tools-backend:latest
     container_name: tools-backend
     command: ["node", "dist/server.js"]
@@ -67,6 +89,11 @@ services:
       NODE_ENV: production
       HOST: 0.0.0.0
       PORT: "3000"
+      REDIS_URL: redis://redis:6379
+      MEDIA_DOWNLOADER_STORAGE_PATH: /data/tmp/media-downloader
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     extra_hosts:
       - "host.docker.internal:host-gateway"
     cpus: "1.0"
@@ -94,7 +121,7 @@ services:
 
   # ---------------------------------------------------------------------------
   # Phase 5 opt-in (`--profile worker`). Publishes ZERO host ports.
-  # Protect `/api/v1/jobs` with Cloudflare Access before exposing heavy workers.
+  # Protect `/api/v1/media-downloader/*` (and the tool page) with Cloudflare Access before exposing it.
   # ---------------------------------------------------------------------------
   redis:
     profiles: ["worker"]
@@ -116,34 +143,45 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # Media worker: yt-dlp + ffmpeg + Deno. Needs outbound internet; every connection yt-dlp
+  # makes goes through the worker's in-process SSRF egress proxy (public IPs only).
   worker:
     profiles: ["worker"]
     build:
       context: ..
       dockerfile: backend/Dockerfile
-    image: tools-backend:latest
+      target: worker
+    image: tools-worker:latest
     container_name: tools-worker
     command: ["node", "dist/worker.js"]
     restart: unless-stopped
+    # tini as PID 1: reaps yt-dlp/ffmpeg zombies and forwards SIGTERM.
+    init: true
+    stop_grace_period: 30s
     depends_on:
       redis:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     env_file:
       - path: ../backend/.env
         required: false
     environment:
       NODE_ENV: production
+      REDIS_URL: redis://redis:6379
+      MEDIA_DOWNLOADER_STORAGE_PATH: /data/tmp/media-downloader
     extra_hosts:
       - "host.docker.internal:host-gateway"
     cpus: "2.0"
     mem_limit: 2g
+    pids_limit: 256
     volumes:
       - tmp_files:/data/tmp
     networks:
       - tools_net
     read_only: true
     tmpfs:
-      - /tmp
+      - /tmp:size=512m
     security_opt:
       - no-new-privileges:true
     logging:

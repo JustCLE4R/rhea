@@ -14,6 +14,8 @@ export const problemDetailsSchema = z.object({
   detail: z.string().optional(),
   instance: z.string().optional(),
   requestId: z.string().optional(),
+  /** Machine-readable error code (RFC 9457 extension member), e.g. `MEDIA_PRIVATE`. */
+  code: z.string().optional(),
 });
 
 export type ProblemDetails = z.infer<typeof problemDetailsSchema>;

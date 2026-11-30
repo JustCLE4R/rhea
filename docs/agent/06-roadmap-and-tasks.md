@@ -141,15 +141,18 @@ and follow `03-tool-development.md`. Suggested slugs:
 Spec: `04-backend-and-database.md`. Integration steps: `04` §5. Prompt: `docs/prompts/START-PHASE-4.md`.
 - [x] Starter Fastify 5 `@utilix/backend` workspace package (`GET /api/v1/health`, `GET /api/v1/hello`, `trustProxy`, Zod env & query validation, RFC 9457 `application/problem+json` error/404 handler, ESLint monorepo boundaries, Vite `/api` dev proxy, Vitest suite, `esbuild` bundle).
 - [x] Production Docker & Gateway wiring (`backend/Dockerfile`, `.dockerignore`, active `backend` + opt-in `--profile worker` in `deploy/docker-compose.yml`, same-origin `/api/` reverse proxy + `.mjs` gzip + CSP in `deploy/nginx.conf`, `.github/workflows/ci.yml`).
-- [ ] Add Prisma 7 + `@prisma/adapter-mariadb` → aaPanel MySQL 8 `tools_db`.
-- [ ] Chunked uploads (10–20 MB), magic-byte validation, and rate limiting.
+- [x] Add Prisma 7 + `@prisma/adapter-mariadb` → aaPanel MySQL 8 `tools_db` (first table: `media_download_jobs`; `migrate` compose service).
+- [x] Rate limiting (`@fastify/rate-limit`, Redis-backed; real client IP via nginx `CF-Connecting-IP`).
+- [x] **Media Downloader backend** (`17-media-downloader.md`): inspect/jobs/file/cancel API, yt-dlp worker, SSRF egress proxy, BullMQ + Redis, expiry/crash recovery, Docker `worker`/`migrate` targets.
+- [ ] Media Downloader: verify on the server (`05` §8), protect with Cloudflare Access, then build the frontend tool page (`server-async`).
+- [ ] Chunked uploads (10–20 MB) and magic-byte validation.
 - [ ] Fast sync tools: `sharp` batch images, `qpdf`, HTTP header / DNS / SSL inspector.
 
 ## Phase 5: Heavy processing & BullMQ workers
 - Enable the `worker` profile (`redis:7-alpine` + BullMQ worker + `/data/tmp` volume + 15-min TTL cleanup).
 - SSE job progress (`GET /api/v1/jobs/:id/events`), Cloudflare Access protection.
 - Tools: PDF compressor (Ghostscript), PDF → image (Poppler), image → PDF, OCR (Tesseract),
-  video/audio converter (FFmpeg), media downloader (`yt-dlp`).
+  video/audio converter (FFmpeg). (Media downloader backend: done, see Phase 4.)
 
 ## Phase 6: AI & advanced
 - Proxied LLM utilities, optional passkey/OAuth sync, optional hardware transcode passthrough (`/dev/dri`).

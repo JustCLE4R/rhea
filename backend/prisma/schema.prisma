@@ -1,0 +1,71 @@
+// Utilix backend database schema (aaPanel MySQL 8 `tools_db`, user `tools_user`).
+// NEVER point DATABASE_URL at the host's `minecraft` database.
+// Connection URL lives in prisma.config.ts (Prisma 7); the client uses @prisma/adapter-mariadb.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum DownloadJobStatus {
+  queued
+  inspecting
+  downloading
+  processing
+  completed
+  failed
+  cancelled
+  expired
+}
+
+enum DownloadJobKind {
+  video
+  audio
+  subtitle
+}
+
+/// One Media Downloader job. Media bytes live on disk (storage key), never in the database.
+/// No userId yet: Utilix has no accounts. Access is a per-job bearer token (stored as SHA-256).
+model MediaDownloadJob {
+  id              String            @id @db.Char(36)
+  accessTokenHash String            @db.Char(64)
+  /// SHA-256 of the client IP, used only for per-client concurrency limits.
+  clientKey       String            @db.Char(64)
+  kind            DownloadJobKind
+  /// Canonical page URL reported by the extractor (not the raw user input).
+  mediaUrl        String            @db.VarChar(2048)
+  platform        String            @db.VarChar(64)
+  extractorKey    String            @db.VarChar(64)
+  title           String?           @db.VarChar(512)
+  formatId        String            @db.VarChar(128)
+  /// Validated job options (audio conversion target, subtitle language/format).
+  options         Json?
+  status          DownloadJobStatus @default(queued)
+  progress        Float             @default(0)
+  downloadedBytes BigInt?
+  totalBytes      BigInt?
+  speedBps        Float?
+  etaSeconds      Int?
+  /// Opaque storage key (`<jobId>/<file>`); never returned to clients.
+  outputKey       String?           @db.VarChar(255)
+  outputFilename  String?           @db.VarChar(255)
+  mimeType        String?           @db.VarChar(127)
+  fileSize        BigInt?
+  errorCode       String?           @db.VarChar(64)
+  errorMessage    String?           @db.VarChar(512)
+  createdAt       DateTime          @default(now()) @db.DateTime(3)
+  updatedAt       DateTime          @updatedAt @db.DateTime(3)
+  startedAt       DateTime?         @db.DateTime(3)
+  completedAt     DateTime?         @db.DateTime(3)
+  expiresAt       DateTime?         @db.DateTime(3)
+
+  @@index([status, expiresAt])
+  @@index([clientKey, status])
+  @@index([createdAt])
+  @@map("media_download_jobs")
+}

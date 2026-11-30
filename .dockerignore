@@ -11,5 +11,8 @@
 .vscode
 .cursor
 .gemini
+.agents
+.claude
 docs
 deploy
+backend/src/generated

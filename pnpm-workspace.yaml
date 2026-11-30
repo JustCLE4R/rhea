@@ -4,3 +4,8 @@ packages:
   - "backend"
 allowBuilds:
   esbuild: false
+  # Optional native msgpack accelerator pulled in by bullmq; the pure-JS fallback is used instead.
+  msgpackr-extract: false
+  # Prisma 7 engines are fetched on demand by the CLI (`prisma generate` / `migrate`), not at install.
+  "@prisma/engines": false
+  prisma: false

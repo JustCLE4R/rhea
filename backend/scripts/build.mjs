@@ -10,8 +10,9 @@ const externalDeps = Object.keys(pkg.dependencies ?? {}).filter((dep) => dep !==
 
 await build({
   absWorkingDir: backendRoot,
-  entryPoints: ['src/server.ts'],
-  outfile: 'dist/server.js',
+  // Two entrypoints from one codebase: the HTTP API and the background worker.
+  entryPoints: { server: 'src/server.ts', worker: 'src/worker.ts' },
+  outdir: 'dist',
   bundle: true,
   platform: 'node',
   target: 'node22',

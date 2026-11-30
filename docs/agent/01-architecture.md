@@ -111,7 +111,14 @@ own build/dev/test setup.
 │           └── image/
 │               └── image-resizer/
 │
-├── backend/                          # Phase 4: @utilix/backend (placeholder README now)
+├── backend/                          # @utilix/backend (Fastify 5 API + BullMQ worker)
+│   ├── prisma/                       #   schema.prisma + migrations (MySQL tools_db); prisma.config.ts at package root
+│   ├── src/server.ts · src/worker.ts #   Two entrypoints → dist/server.js (API) and dist/worker.js (yt-dlp worker)
+│   ├── src/infra/                    #   net-guard (SSRF), egress-proxy, runner (safe spawn), prisma, redis, logger
+│   ├── src/modules/health/           #   GET /api/v1/health, /hello
+│   ├── src/modules/media-downloader/ #   routes, service, extractor/ (yt-dlp), worker/ processors, repository, storage, queue
+│   ├── src/generated/prisma/         #   Generated Prisma client (git-ignored; `pnpm --filter @utilix/backend db:generate`)
+│   └── Dockerfile                    #   Targets: runner (API), worker (Debian + yt-dlp/ffmpeg/Deno), migrate
 └── deploy/
     ├── docker-compose.yml            # tools-gateway (127.0.0.1:8080:80) + commented Phase 4/5 services
     └── nginx.conf                    # SPA fallback, caching, security headers, /healthz, future /api/

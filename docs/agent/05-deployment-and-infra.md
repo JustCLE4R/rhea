@@ -130,3 +130,57 @@ pnpm --filter @utilix/frontend preview    # serves frontend/dist with SPA fallba
 7. `curl -I http://127.0.0.1:8080/assets/does-not-exist.js` → `404` (not HTML).
 8. `curl -I http://127.0.0.1:8080/assets/<real-file>.js` → `Cache-Control: public, max-age=31536000, immutable`.
 9. `curl -I https://tools.yudistira.dev` → `HTTP/2 200` through the tunnel.
+
+---
+
+## 8. Media Downloader (`--profile worker`)
+
+Reference: `17-media-downloader.md`. Images: `backend/Dockerfile` targets `runner` (API), `worker`
+(yt-dlp + ffmpeg + Deno, Debian slim), `migrate` (one-shot `prisma migrate deploy`).
+
+### First-time setup on the server
+1. **aaPanel → Databases → Add DB:** `tools_db`, user `tools_user`, strong password, permission
+   **Specified IP `172.%`**. Firewall: TCP 3306 only from `172.16.0.0/12` (`04` §2). Never touch `minecraft`.
+2. **`backend/.env`** (git-ignored, see `backend/.env.example`):
+   ```env
+   DATABASE_URL="mysql://tools_user:<password>@host.docker.internal:3306/tools_db"
+   MEDIA_DOWNLOADER_ENABLED=true
+   ```
+   `REDIS_URL`, storage and binary paths are set by Compose / the worker image.
+3. **Cloudflare Access:** protect `tools.yudistira.dev/api/v1/media-downloader/*` (and the future tool
+   page) with an Access application before enabling (`13` §9).
+4. Deploy (the `migrate` container applies the schema, then exits 0):
+   ```bash
+   git pull && docker compose -f deploy/docker-compose.yml --profile worker up -d --build
+   docker compose -f deploy/docker-compose.yml logs migrate          # "All migrations have been successfully applied"
+   docker compose -f deploy/docker-compose.yml logs worker | head    # "media worker engine status" with versions
+   ```
+
+### Smoke check (end-to-end through the gateway)
+```bash
+B=http://127.0.0.1:8080/api/v1/media-downloader
+curl -s $B/health | jq                                    # status "ok", ytDlpVersion, ffmpegAvailable, jsRuntime
+curl -s -X POST $B/inspect -H 'content-type: application/json' \
+  -d '{"url":"https://www.youtube.com/watch?v=jNQXAC9IVRw"}' | jq '{mediaId, title, options: [.options[] | {formatId,label}]}'
+curl -s -X POST $B/jobs -H 'content-type: application/json' -d '{"kind":"audio","mediaId":"<id>","formatId":"<audio formatId>"}'
+curl -s $B/jobs/<jobId> -H 'x-job-token: <token>' | jq '.status,.progress'
+curl -s -o /tmp/out -D - "$B/jobs/<jobId>/file?token=<token>" | head -n 8
+# SSRF must be refused:
+curl -s -X POST $B/inspect -H 'content-type: application/json' -d '{"url":"http://169.254.169.254/"}' | jq .code   # PRIVATE_URL_NOT_ALLOWED
+```
+
+### Operations
+- **Update yt-dlp:** bump `ARG YTDLP_VERSION` in `backend/Dockerfile` → `docker compose … --profile worker up -d --build worker` → smoke check.
+- **Disable quickly:** `MEDIA_DOWNLOADER_ENABLED=false` in `backend/.env` → `docker compose … up -d backend worker`.
+- **Storage:** files live in the `tmp_files` volume under `media-downloader/jobs/`; maintenance expires
+  them after `MEDIA_DOWNLOADER_FILE_TTL_MINUTES` and logs `media maintenance finished` with usage/free bytes.
+- **Logs worth alerting on:** `yt-dlp run failed` bursts (platform change → update yt-dlp), `egress blocked`
+  (SSRF attempts), `recovered stale download job` (worker crashes), `refusing download: storage limit`.
+- **Optional egress firewall (defence in depth)** on the host, keeping MySQL reachable:
+  ```bash
+  # Drop traffic from Docker networks to private ranges, except the host's MySQL.
+  iptables -I DOCKER-USER -s 172.16.0.0/12 -d 10.0.0.0/8 -j DROP
+  iptables -I DOCKER-USER -s 172.16.0.0/12 -d 192.168.0.0/16 -j DROP
+  iptables -I DOCKER-USER -s 172.16.0.0/12 -d 169.254.0.0/16 -j DROP
+  ```
+  Test carefully: host-specific, and it does not cover `172.16.0.0/12` itself (Docker's own range).

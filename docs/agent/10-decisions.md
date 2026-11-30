@@ -117,3 +117,34 @@ demand inside `@/lib/pdf-thumbnails` (for live PDF page/cover previews) and
 `frontend/src/tools/pdf/pdf-to-image/render.ts` using a locally bundled Vite worker
 (`new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url)`) with zero external CDN requests
 and zero eager bundle cost.
+
+### D22 — Media Downloader: yt-dlp subprocess + BullMQ/Redis worker + Prisma/MySQL (2026-12-01, user decision)
+**Why:** the user chose the spec's distributed design (`04` §1/§3) over an in-process queue, and to
+bootstrap Prisma 7 + `tools_db` now. yt-dlp has unmatched site coverage and structured JSON output;
+Node wrappers lag releases, so yt-dlp is spawned directly. **Implies:** API (`dist/server.js`) stays
+binary-free; the `worker` container (`dist/worker.js`) owns yt-dlp/ffmpeg/Deno; inspection is a short
+BullMQ job the API awaits; downloads are BullMQ jobs keyed by the DB id with no automatic retries;
+inspections live in Redis (no metadata table); `migrate` runs `prisma migrate deploy` before the API.
+Full reference: `17-media-downloader.md`.
+
+### D23 — SSRF enforcement via an in-process egress proxy (2026-12-01)
+**Why:** pre-validating the submitted URL cannot cover yt-dlp's own redirects, CDN hosts or DNS
+rebinding. **Implies:** yt-dlp always runs with `--proxy` to a loopback proxy in the worker that
+resolves, vets (public IPs, allowlisted ports) and connects to the exact vetted IP;
+`--downloader native` keeps ffmpeg off the network; the generic extractor is disabled.
+
+### D24 — Worker image on Debian slim with pinned pip yt-dlp + official Deno binary (2026-12-01, user chose Deno)
+**Why:** YouTube needs an external JS runtime since yt-dlp 2025.11; Deno is yt-dlp's sandboxed default
+and ships glibc binaries. **Implies:** `backend/Dockerfile` targets `runner` (Alpine API), `worker`
+(`node:24-trixie-slim`), `migrate`; versions pinned by `YTDLP_VERSION`/`DENO_VERSION` build args.
+
+### D25 — Per-job bearer tokens instead of accounts (2026-12-01)
+**Why:** Utilix has no authentication. **Implies:** job ids are UUIDs plus a 256-bit token returned once
+(SHA-256 stored); unknown id and wrong token are both 404; Cloudflare Access is the outer gate; no
+"list my jobs" endpoint until accounts exist.
+
+### D26 — nginx trusts `CF-Connecting-IP` and overwrites `X-Forwarded-For` (2026-12-01)
+**Why:** behind cloudflared + the Docker bridge every request had the same `$remote_addr`, which would
+turn per-IP limits into one global limit, and appending to client-supplied `X-Forwarded-For` let
+clients spoof their IP to Fastify (`trustProxy: true`). **Implies:** `set_real_ip_from` loopback +
+`172.16.0.0/12`, `real_ip_header CF-Connecting-IP`, `proxy_set_header X-Forwarded-For $remote_addr`.

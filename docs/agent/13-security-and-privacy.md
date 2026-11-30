@@ -1,7 +1,8 @@
 # 13 — Security & Privacy
 
 Threat model and rules for a public, self-hosted tool site. Backend-specific hardening (shell
-execution, uploads, SSRF, RFC 9457 errors) is binding in `04-backend-and-database.md` §4. Network
+execution, uploads, SSRF, RFC 9457 errors) is binding in `04-backend-and-database.md` §4; the Media
+Downloader's layered SSRF model (URL check + egress proxy) is in `17-media-downloader.md` §5. Network
 exposure rules are in `05-deployment-and-infra.md`.
 
 ---

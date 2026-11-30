@@ -1,5 +1,9 @@
 # 04 — Backend, Database & Worker Architecture (Phases 4–5 Reference)
 
+> **Status (2026-12-01):** Prisma 7 + `tools_db`, Redis + BullMQ and the `worker` container are now
+> implemented for the Media Downloader (`17-media-downloader.md`, decisions D22–D26). Module layout
+> below is the target; actual code lives in `backend/src/infra/` and `backend/src/modules/media-downloader/`.
+
 > **IMPORTANT:** Do NOT scaffold or deploy this layer during Phase 1–3 unless the user explicitly
 > starts Phase 4. This document is the binding specification for when it does. The integration
 > steps for *this* monorepo are in §5. Kickoff prompt: `docs/prompts/START-PHASE-4.md`.

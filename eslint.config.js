@@ -14,7 +14,7 @@ import toolBoundaries from './eslint-rules/tool-boundaries.js';
 const FRONTEND_SRC = path.resolve(import.meta.dirname, 'frontend/src');
 
 export default defineConfig([
-  globalIgnores(['**/dist', '**/node_modules', '**/coverage', '**/.vite']),
+  globalIgnores(['**/dist', '**/node_modules', '**/coverage', '**/.vite', 'backend/src/generated']),
 
   // ---------------------------------------------------------------------------
   // Repo-wide

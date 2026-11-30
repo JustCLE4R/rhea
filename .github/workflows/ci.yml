@@ -32,4 +32,9 @@ jobs:
       - name: Build production Docker images
         run: |
           docker build -f frontend/Dockerfile -t tools-gateway .
-          docker build -f backend/Dockerfile -t tools-backend .
+          docker build -f backend/Dockerfile --target runner -t tools-backend .
+          docker build -f backend/Dockerfile --target worker -t tools-worker .
+          docker build -f backend/Dockerfile --target migrate -t tools-migrate .
+          docker run --rm --entrypoint /opt/yt-dlp/bin/yt-dlp tools-worker --version
+          docker run --rm --entrypoint /usr/local/bin/deno tools-worker --version
+          docker run --rm --entrypoint /usr/bin/ffmpeg tools-worker -hide_banner -version

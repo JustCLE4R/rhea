@@ -225,12 +225,21 @@ expect(await screen.findByRole('heading', { level: 1, name: 'JSON Formatter & Va
 | Export | Definition |
 | --- | --- |
 | `API_BASE_PATH` | `'/api/v1'` |
-| `problemDetailsSchema` / `ProblemDetails` | `{ type (default 'about:blank'), title, status (100–599), detail?, instance?, requestId? }` (RFC 9457) |
+| `problemDetailsSchema` / `ProblemDetails` | `{ type (default 'about:blank'), title, status (100–599), detail?, instance?, requestId?, code? }` (RFC 9457; `code` = machine-readable extension, e.g. `MEDIA_PRIVATE`) |
 | `healthResponseSchema` / `HealthResponse` | `{ status: 'ok', service, timestamp }` (`GET /api/v1/health`) |
 | `helloResponseSchema` / `HelloResponse` | `{ message, service, timestamp }` (`GET /api/v1/hello`) |
 | `jobStatusSchema` / `JobStatus` | `'queued' \| 'active' \| 'completed' \| 'failed' \| 'expired'` |
 | `jobSchema` / `Job` | `{ id, toolId, status, progress (0–100), errorMessage?, createdAt (ISO), expiresAt? }` |
 | `enqueueJobResponseSchema` / `EnqueueJobResponse` | `{ jobId }` (response of `POST /api/v1/jobs`, 202) |
+| `MEDIA_DOWNLOADER_BASE`, `MEDIA_JOB_TOKEN_HEADER` | `'/media-downloader'` (under `API_BASE_PATH`), `'x-job-token'` |
+| `mediaErrorCodeSchema` / `MediaErrorCode` | All Media Downloader error codes (`17` §4) |
+| `inspectMediaRequestSchema` | `{ url }` (≤ 2048 chars) → `POST /media-downloader/inspect` |
+| `mediaInfoSchema` / `MediaInfo` | `{ mediaId, expiresAt, platform, platformName, extractorKey, id, title, description, originalUrl, canonicalUrl, uploader, uploaderUrl, thumbnail, duration, uploadDate, viewCount, likeCount, ageLimit, availability, requiresAuthentication, downloadable, unavailableReason, formats, options, subtitles }` (unknown values are `null`) |
+| `mediaFormatSchema` / `mediaDownloadOptionSchema` / `subtitleTrackSchema` | Raw source format (`type: video \| audio \| video-only`, codecs, size, `downloadable`); curated selection (`formatId` may be `video+audio`, `requiresMerge`); subtitle language + formats |
+| `createMediaJobRequestSchema` / `CreateMediaJobRequest` | Discriminated on `kind`: `video` {mediaId, formatId}, `audio` {…, audioFormat}, `subtitle` {mediaId, language, automatic, subtitleFormat} |
+| `createMediaJobResponseSchema` | `{ jobId, accessToken, status }` (202) |
+| `mediaJobStatusSchema` / `mediaJobSchema` / `MediaJob` | `queued \| inspecting \| downloading \| processing \| completed \| failed \| cancelled \| expired`; job DTO with progress, bytes, speed, eta, fileName/fileSize/mimeType, error {code, message}, timestamps |
+| `mediaPlatformsResponseSchema`, `mediaDownloaderHealthSchema` | `GET /media-downloader/platforms`, `GET /media-downloader/health` |
 
 Rules: Zod + TypeScript only; no React, no Node-only APIs (ESLint-enforced). Shipped as TS source
 (`exports: "./src/index.ts"`); consumers compile it.
