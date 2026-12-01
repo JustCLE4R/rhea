@@ -22,7 +22,7 @@ Distilled facts, user preferences, architectural decisions, and environment gotc
   - BullMQ 6 accepts a raw ioredis instance; Worker/QueueEvents connections need `maxRetriesPerRequest: null`, API producers use fail-fast connections (`infra/redis.ts`).
 - **Deployment & CI (`deploy/`, `.github/workflows/ci.yml`):**
   - `frontend/Dockerfile` (`tools-gateway` nginx) + `backend/Dockerfile` (3-stage non-root `node:24-alpine` running `node dist/server.js`).
-  - `deploy/docker-compose.yml`: default starts `tools-gateway` (`127.0.0.1:2222:80` only) + `backend` (zero host ports); Phase 5 `redis` + `worker` sit behind `--profile worker`.
+  - `deploy/docker-compose.yml`: default starts `tools-gateway` (`0.0.0.0:2222:80` only) + `backend` (zero host ports); Phase 5 `redis` + `worker` sit behind `--profile worker`.
   - `deploy/nginx.conf`: enables `/api/` reverse proxy with Docker DNS `resolver 127.0.0.11`, gzip for `text/javascript` (`.mjs` workers) + `application/wasm`, and `Content-Security-Policy` pinning the `frontend/index.html` theme script SHA-256 hash.
 
 ---

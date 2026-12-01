@@ -87,12 +87,12 @@ For quick UI work without Docker, `pnpm dev` (http://localhost:5173) is faster.
 
 The command below is for the **server** (production). `tools-gateway` (Nginx) serves the static frontend build and reverse-proxies `/api/*` over the
 private `tools_net` Docker network to `backend` (`@utilix/backend`). Only `tools-gateway` binds a
-host port (`127.0.0.1:2222`), where host `cloudflared` routes `https://tools.yudistira.dev`.
+host port (`0.0.0.0:2222`), where host `cloudflared` routes `https://tools.yudistira.dev`.
 
 ```bash
 docker compose -f deploy/docker-compose.yml up -d --build
 
-ss -tlnp | grep 2222                                     # must show 127.0.0.1:2222 only
+ss -tlnp | grep 2222                                     # shows 0.0.0.0:2222
 curl -I http://127.0.0.1:2222                            # 200 OK + CSP & security headers
 curl -s http://127.0.0.1:2222/api/v1/health              # {"status":"ok","service":"@utilix/backend",...}
 curl -s http://127.0.0.1:2222/api/v1/hello               # {"message":"Hello, World! ..."}

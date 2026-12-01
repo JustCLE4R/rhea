@@ -17,7 +17,7 @@ update the matching section here.
 Browser ──HTTPS──► Cloudflare edge ──tunnel──► host systemd `cloudflared`
                                                    │  http://127.0.0.1:2222
                                                    ▼
-                                    tools-gateway (nginx, Docker, 127.0.0.1:2222 → :80)
+                                    tools-gateway (nginx, Docker, 0.0.0.0:2222 → :80)
                                        ├── /            → static SPA (frontend/dist baked into image)
                                        ├── /healthz     → 200 "ok"
                                        └── /api/*       → http://backend:3000   (Phase 4, over tools_net)
@@ -27,8 +27,8 @@ Browser ──HTTPS──► Cloudflare edge ──tunnel──► host systemd 
   **`cloudflared` as a systemd service**.
 - **Same origin only:** `/` = SPA, `/api/*` = backend. **Never** create `backend.tools.yudistira.dev`:
   Cloudflare Free Universal SSL covers only one subdomain level (`*.yudistira.dev`).
-- **One loopback port:** only `tools-gateway` publishes `"127.0.0.1:2222:80"`. Never `2222:80` or
-  `0.0.0.0:2222:80`, because Docker's iptables rules bypass UFW. `backend`, `worker`, `redis` publish **no** ports.
+- **Single published port:** only `tools-gateway` publishes `"0.0.0.0:2222:80"`. `backend`, `worker`, `redis` publish **no** ports.
+  Note: Docker's iptables rules bypass UFW for `0.0.0.0` bindings, so firewall/network-level controls should restrict port `2222` if it should not be directly reachable outside the LAN/tunnel.
 - **Cloudflare dashboard** → Networking → Tunnels → Routes → Published application:
   subdomain `tools`, domain `yudistira.dev`, type `HTTP`, URL `127.0.0.1:2222` (explicit IPv4, not `localhost`).
 
@@ -79,7 +79,7 @@ header comment) whenever any character inside that `<script>` tag changes.
 ## 4. Compose: `deploy/docker-compose.yml`
 
 Default services (`docker compose -f deploy/docker-compose.yml up -d --build`):
-- **`tools-gateway`:** `127.0.0.1:2222:80` (loopback only), `depends_on: backend (service_healthy)`,
+- **`tools-gateway`:** `0.0.0.0:2222:80`, `depends_on: backend (service_healthy)`,
   `read_only: true` + `tmpfs`, `no-new-privileges:true`, bounded logs (`10m` × `3`).
 - **`backend`:** zero host `ports:`, optional `../backend/.env` (`required: false`) + explicit
   `HOST=0.0.0.0` / `PORT=3000` on `tools_net`, `extra_hosts: ["host.docker.internal:host-gateway"]`
@@ -122,7 +122,7 @@ pnpm --filter @utilix/frontend preview    # serves frontend/dist with SPA fallba
 ## 6. Deployment verification
 
 1. `docker compose -f deploy/docker-compose.yml ps` → `tools-gateway` and `tools-backend` are `(healthy)`.
-2. `ss -tlnp | grep -E '2222|3000'` → `127.0.0.1:2222` only (port `3000` is **not** bound on host).
+2. `ss -tlnp | grep -E '2222|3000'` → `0.0.0.0:2222` only (port `3000` is **not** bound on host).
 3. `curl -I http://127.0.0.1:2222` → `200 OK`, with `X-Content-Type-Options` and `Content-Security-Policy` present.
 4. `curl -s http://127.0.0.1:2222/api/v1/health` → `200 OK` JSON `{"status":"ok","service":"@utilix/backend",...}`.
 5. `curl -s http://127.0.0.1:2222/api/v1/hello?name=Utilix` → `200 OK` JSON greeting.

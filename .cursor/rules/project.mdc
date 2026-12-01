@@ -11,7 +11,7 @@ Always read and follow `AGENTS.md` and `.agents/rules/utilix-memory.md` (distill
 - `02-frontend-guide.md`: stack/config, app shell, UI conventions, bundle and testing rules
 - `03-tool-development.md`: tool contract, registry, lint boundaries, scaffolder
 - `04-backend-and-database.md`: Phase 4–5 spec + monorepo integration checklist
-- `05-deployment-and-infra.md`: Docker, Nginx gateway (`127.0.0.1:2222`), Cloudflare Tunnel
+- `05-deployment-and-infra.md`: Docker, Nginx gateway (`0.0.0.0:2222`), Cloudflare Tunnel
 - `06-roadmap-and-tasks.md`: status, acceptance checklist, backlog
 - `07-codebase-reference.md`: exact APIs and props
 - `08-recipes.md`: step-by-step how-tos

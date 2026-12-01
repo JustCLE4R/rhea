@@ -45,7 +45,7 @@ the specific doc in `docs/agent/` that the [task router](#5-task-router) points 
 7. **Monorepo boundaries.** `frontend/` and `backend/` never import each other. Cross-project code
    goes through `@utilix/shared`, which must stay framework-agnostic (no React, no Node-only APIs).
 8. **Infra safety.** Frontend and API share one origin (`/` and `/api/*`), never a sub-subdomain.
-   Only the Nginx gateway publishes a host port, and only on `127.0.0.1:2222`. Never touch the
+   Only the Nginx gateway publishes a host port (`0.0.0.0:2222`). Never touch the
    host's `minecraft` MySQL database.
 9. **Syntax-highlighted code editors.** Structured-data and code tools MUST use the lazy-loaded
    `@/components/tool-kit/CodeEditor` with the matching `language` prop (`json`, `sql`, `xml`,
@@ -208,4 +208,4 @@ Find your task, read the doc, then touch only the listed places.
   Derive with `useMemo` or update in the event handler (see the password generator).
 - ❌ Changing `PREFERENCES_STORAGE_KEY` or the persisted shape without updating the inline theme
   script in `frontend/index.html` and bumping the persist `version`.
-- ❌ Publishing backend/worker/redis ports, or binding the gateway to `0.0.0.0`.
+- ❌ Publishing backend/worker/redis ports.
