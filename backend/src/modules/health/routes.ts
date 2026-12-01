@@ -30,7 +30,7 @@ export const healthRoutes: FastifyPluginAsync = async (app) => {
 
     const target = parsed.data.name ?? 'World';
     return {
-      message: `Hello, ${target}! Utilix backend is running (watch-test).`,
+      message: `Hello, ${target}! Utilix backend is running.`,
       service: '@utilix/backend',
       timestamp: new Date().toISOString(),
     };
