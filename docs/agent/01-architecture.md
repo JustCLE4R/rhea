@@ -120,7 +120,7 @@ own build/dev/test setup.
 │   ├── src/generated/prisma/         #   Generated Prisma client (git-ignored; `pnpm --filter @utilix/backend db:generate`)
 │   └── Dockerfile                    #   Targets: runner (API), worker (Debian + yt-dlp/ffmpeg/Deno), migrate
 └── deploy/
-    ├── docker-compose.yml            # tools-gateway (127.0.0.1:8080:80) + commented Phase 4/5 services
+    ├── docker-compose.yml            # tools-gateway (127.0.0.1:2222:80) + commented Phase 4/5 services
     └── nginx.conf                    # SPA fallback, caching, security headers, /healthz, future /api/
 ```
 

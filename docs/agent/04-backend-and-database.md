@@ -131,4 +131,4 @@ Follow in order. Each step names the exact files.
 9. **Docs:** update `AGENTS.md` §1 (current state), `01-architecture.md` §3 tree,
    `07-codebase-reference.md` (new shared schemas), `10-decisions.md`, and tick `06-roadmap-and-tasks.md`.
 10. **Verify:** `pnpm check` passes; `docker compose -f deploy/docker-compose.yml --profile backend up -d --build`;
-    `curl -s http://127.0.0.1:8080/api/v1/health`.
+    `curl -s http://127.0.0.1:2222/api/v1/health`.

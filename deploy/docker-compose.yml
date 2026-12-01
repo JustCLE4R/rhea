@@ -9,8 +9,8 @@
 # `migrate` runs `prisma migrate deploy` once before `backend` starts (no-op without DATABASE_URL).
 #
 # Cloudflare Tunnel (host systemd `cloudflared`) routes https://tools.yudistira.dev
-# to http://127.0.0.1:8080. ONLY `tools-gateway` publishes a host port, and ONLY on
-# loopback: never use "8080:80" / "0.0.0.0:8080:80", which bypasses UFW.
+# to http://127.0.0.1:2222. ONLY `tools-gateway` publishes a host port, and ONLY on
+# loopback: never use "2222:80" / "0.0.0.0:2222:80", which bypasses UFW.
 
 name: tools
 
@@ -23,7 +23,7 @@ services:
     container_name: tools-gateway
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8080:80"
+      - "127.0.0.1:2222:80"
     depends_on:
       backend:
         condition: service_healthy

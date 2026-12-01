@@ -70,7 +70,7 @@ dcl logs -f tools-gateway backend worker
 dcl down                                # stop (add -v to wipe local MySQL data + downloaded files)
 ```
 
-Open http://127.0.0.1:8080 and hard-refresh (Ctrl+Shift+R) after a rebuild. To rebuild only part of the stack:
+Open http://127.0.0.1:2222 and hard-refresh (Ctrl+Shift+R) after a rebuild. To rebuild only part of the stack:
 
 | You changed | Run |
 | --- | --- |
@@ -87,16 +87,16 @@ For quick UI work without Docker, `pnpm dev` (http://localhost:5173) is faster.
 
 The command below is for the **server** (production). `tools-gateway` (Nginx) serves the static frontend build and reverse-proxies `/api/*` over the
 private `tools_net` Docker network to `backend` (`@utilix/backend`). Only `tools-gateway` binds a
-host port (`127.0.0.1:8080`), where host `cloudflared` routes `https://tools.yudistira.dev`.
+host port (`127.0.0.1:2222`), where host `cloudflared` routes `https://tools.yudistira.dev`.
 
 ```bash
 docker compose -f deploy/docker-compose.yml up -d --build
 
-ss -tlnp | grep 8080                                     # must show 127.0.0.1:8080 only
-curl -I http://127.0.0.1:8080                            # 200 OK + CSP & security headers
-curl -s http://127.0.0.1:8080/api/v1/health              # {"status":"ok","service":"@utilix/backend",...}
-curl -s http://127.0.0.1:8080/api/v1/hello               # {"message":"Hello, World! ..."}
-curl -s http://127.0.0.1:8080/tools/json-formatter | head -n 5   # SPA fallback returns index.html
+ss -tlnp | grep 2222                                     # must show 127.0.0.1:2222 only
+curl -I http://127.0.0.1:2222                            # 200 OK + CSP & security headers
+curl -s http://127.0.0.1:2222/api/v1/health              # {"status":"ok","service":"@utilix/backend",...}
+curl -s http://127.0.0.1:2222/api/v1/hello               # {"message":"Hello, World! ..."}
+curl -s http://127.0.0.1:2222/tools/json-formatter | head -n 5   # SPA fallback returns index.html
 ```
 
 Both `frontend/Dockerfile` and `backend/Dockerfile` build from the repo root (both consume `shared/`).

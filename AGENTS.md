@@ -45,7 +45,7 @@ the specific doc in `docs/agent/` that the [task router](#5-task-router) points 
 7. **Monorepo boundaries.** `frontend/` and `backend/` never import each other. Cross-project code
    goes through `@utilix/shared`, which must stay framework-agnostic (no React, no Node-only APIs).
 8. **Infra safety.** Frontend and API share one origin (`/` and `/api/*`), never a sub-subdomain.
-   Only the Nginx gateway publishes a host port, and only on `127.0.0.1:8080`. Never touch the
+   Only the Nginx gateway publishes a host port, and only on `127.0.0.1:2222`. Never touch the
    host's `minecraft` MySQL database.
 9. **Syntax-highlighted code editors.** Structured-data and code tools MUST use the lazy-loaded
    `@/components/tool-kit/CodeEditor` with the matching `language` prop (`json`, `sql`, `xml`,

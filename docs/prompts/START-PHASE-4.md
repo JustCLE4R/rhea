@@ -21,5 +21,5 @@ Implement Phase 4 in `backend/` as the `@utilix/backend` workspace package:
 5. Don't commit secrets: provide `backend/.env.example`; keep `.env` git-ignored.
 
 Before finishing: `pnpm check` passes; `docker compose -f deploy/docker-compose.yml config` is valid;
-if Docker is available, bring up `--profile backend` and `curl http://127.0.0.1:8080/api/v1/health`.
+if Docker is available, bring up `--profile backend` and `curl http://127.0.0.1:2222/api/v1/health`.
 Update `AGENTS.md` §1, `01-architecture.md` §3, `07-codebase-reference.md`, `06`, and `10`.

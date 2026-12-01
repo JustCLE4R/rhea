@@ -32,7 +32,7 @@ Shared vocabulary used across the code and docs. Use these exact terms in code, 
 | **Workspace** / **monorepo** | The pnpm workspace with packages `@utilix/frontend`, `@utilix/shared` (later `@utilix/backend`). |
 | **`@utilix/shared`** | Framework-agnostic Zod API contracts used by the frontend and the future backend. |
 | **Gateway** | The `tools-gateway` nginx container: serves the SPA and (Phase 4) proxies `/api/*`. |
-| **Tunnel** | Host `cloudflared` service routing `https://tools.yudistira.dev` to `127.0.0.1:8080`. |
+| **Tunnel** | Host `cloudflared` service routing `https://tools.yudistira.dev` to `127.0.0.1:2222`. |
 | **Problem details** | RFC 9457 JSON error format (`problemDetailsSchema`) used by the API. |
 | **Phase** | A roadmap stage (1 foundation ✅, 2 browser dev/productivity tools, 3 generators/media/light PDF, 4 backend, 5 workers, 6 AI). |
 | **`pnpm check`** | The mandatory gate: typecheck + lint + test + build across the workspace. |

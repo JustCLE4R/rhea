@@ -52,7 +52,7 @@ exposure rules are in `05-deployment-and-infra.md`.
 Implemented in `deploy/nginx.conf`: `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`,
 `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (camera/microphone/geolocation off),
 `Content-Security-Policy`, `server_tokens off`, 25 MB body cap. TLS terminates at Cloudflare; the origin
-listens only on `127.0.0.1:8080` through the tunnel.
+listens only on `127.0.0.1:2222` through the tunnel.
 
 **Active `Content-Security-Policy`** (enforced on `/`, `= /index.html`, `/assets/`, and `/api/`):
 ```
@@ -93,7 +93,7 @@ changes whenever the inline theme script in `frontend/index.html` changes: regen
 ## 7. Infrastructure invariants (never violate)
 
 - Same origin for the SPA and the API; never a `backend.` sub-subdomain.
-- Only the gateway publishes a port, only on `127.0.0.1:8080`.
+- Only the gateway publishes a port, only on `127.0.0.1:2222`.
 - Never connect to, migrate, or modify the host's `minecraft` MySQL database. Use `tools_db` / `tools_user` only.
 - Heavy or worker endpoints sit behind Cloudflare Access before they're exposed (Phase 5).
 

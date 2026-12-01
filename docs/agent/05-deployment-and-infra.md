@@ -15,9 +15,9 @@ update the matching section here.
 
 ```text
 Browser ──HTTPS──► Cloudflare edge ──tunnel──► host systemd `cloudflared`
-                                                   │  http://127.0.0.1:8080
+                                                   │  http://127.0.0.1:2222
                                                    ▼
-                                    tools-gateway (nginx, Docker, 127.0.0.1:8080 → :80)
+                                    tools-gateway (nginx, Docker, 127.0.0.1:2222 → :80)
                                        ├── /            → static SPA (frontend/dist baked into image)
                                        ├── /healthz     → 200 "ok"
                                        └── /api/*       → http://backend:3000   (Phase 4, over tools_net)
@@ -27,10 +27,10 @@ Browser ──HTTPS──► Cloudflare edge ──tunnel──► host systemd 
   **`cloudflared` as a systemd service**.
 - **Same origin only:** `/` = SPA, `/api/*` = backend. **Never** create `backend.tools.yudistira.dev`:
   Cloudflare Free Universal SSL covers only one subdomain level (`*.yudistira.dev`).
-- **One loopback port:** only `tools-gateway` publishes `"127.0.0.1:8080:80"`. Never `8080:80` or
-  `0.0.0.0:8080:80`, because Docker's iptables rules bypass UFW. `backend`, `worker`, `redis` publish **no** ports.
+- **One loopback port:** only `tools-gateway` publishes `"127.0.0.1:2222:80"`. Never `2222:80` or
+  `0.0.0.0:2222:80`, because Docker's iptables rules bypass UFW. `backend`, `worker`, `redis` publish **no** ports.
 - **Cloudflare dashboard** → Networking → Tunnels → Routes → Published application:
-  subdomain `tools`, domain `yudistira.dev`, type `HTTP`, URL `127.0.0.1:8080` (explicit IPv4, not `localhost`).
+  subdomain `tools`, domain `yudistira.dev`, type `HTTP`, URL `127.0.0.1:2222` (explicit IPv4, not `localhost`).
 
 ---
 
@@ -79,7 +79,7 @@ header comment) whenever any character inside that `<script>` tag changes.
 ## 4. Compose: `deploy/docker-compose.yml`
 
 Default services (`docker compose -f deploy/docker-compose.yml up -d --build`):
-- **`tools-gateway`:** `127.0.0.1:8080:80` (loopback only), `depends_on: backend (service_healthy)`,
+- **`tools-gateway`:** `127.0.0.1:2222:80` (loopback only), `depends_on: backend (service_healthy)`,
   `read_only: true` + `tmpfs`, `no-new-privileges:true`, bounded logs (`10m` × `3`).
 - **`backend`:** zero host `ports:`, optional `../backend/.env` (`required: false`) + explicit
   `HOST=0.0.0.0` / `PORT=3000` on `tools_net`, `extra_hosts: ["host.docker.internal:host-gateway"]`
@@ -122,13 +122,13 @@ pnpm --filter @utilix/frontend preview    # serves frontend/dist with SPA fallba
 ## 6. Deployment verification
 
 1. `docker compose -f deploy/docker-compose.yml ps` → `tools-gateway` and `tools-backend` are `(healthy)`.
-2. `ss -tlnp | grep -E '8080|3000'` → `127.0.0.1:8080` only (port `3000` is **not** bound on host).
-3. `curl -I http://127.0.0.1:8080` → `200 OK`, with `X-Content-Type-Options` and `Content-Security-Policy` present.
-4. `curl -s http://127.0.0.1:8080/api/v1/health` → `200 OK` JSON `{"status":"ok","service":"@utilix/backend",...}`.
-5. `curl -s http://127.0.0.1:8080/api/v1/hello?name=Utilix` → `200 OK` JSON greeting.
-6. `curl -s http://127.0.0.1:8080/tools/json-formatter | head -n 5` → returns `index.html` (SPA fallback).
-7. `curl -I http://127.0.0.1:8080/assets/does-not-exist.js` → `404` (not HTML).
-8. `curl -I http://127.0.0.1:8080/assets/<real-file>.js` → `Cache-Control: public, max-age=31536000, immutable`.
+2. `ss -tlnp | grep -E '2222|3000'` → `127.0.0.1:2222` only (port `3000` is **not** bound on host).
+3. `curl -I http://127.0.0.1:2222` → `200 OK`, with `X-Content-Type-Options` and `Content-Security-Policy` present.
+4. `curl -s http://127.0.0.1:2222/api/v1/health` → `200 OK` JSON `{"status":"ok","service":"@utilix/backend",...}`.
+5. `curl -s http://127.0.0.1:2222/api/v1/hello?name=Utilix` → `200 OK` JSON greeting.
+6. `curl -s http://127.0.0.1:2222/tools/json-formatter | head -n 5` → returns `index.html` (SPA fallback).
+7. `curl -I http://127.0.0.1:2222/assets/does-not-exist.js` → `404` (not HTML).
+8. `curl -I http://127.0.0.1:2222/assets/<real-file>.js` → `Cache-Control: public, max-age=31536000, immutable`.
 9. `curl -I https://tools.yudistira.dev` → `HTTP/2 200` through the tunnel.
 
 ---
@@ -158,7 +158,7 @@ Reference: `17-media-downloader.md`. Images: `backend/Dockerfile` targets `runne
 
 ### Smoke check (end-to-end through the gateway)
 ```bash
-B=http://127.0.0.1:8080/api/v1/media-downloader
+B=http://127.0.0.1:2222/api/v1/media-downloader
 curl -s $B/health | jq                                    # status "ok", ytDlpVersion, ffmpegAvailable, jsRuntime
 curl -s -X POST $B/inspect -H 'content-type: application/json' \
   -d '{"url":"https://www.youtube.com/watch?v=jNQXAC9IVRw"}' | jq '{mediaId, title, options: [.options[] | {formatId,label}]}'
@@ -201,11 +201,11 @@ container (no host port, dummy credentials) in place of the server's aaPanel MyS
 #   function dcl { docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.local.yml --profile worker @args }
 dcl() { docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.local.yml --profile worker "$@"; }
 dcl up -d --build          # gateway, backend, worker, redis, mysql; migrate runs once
-dcl ps                     # all healthy; only tools-gateway publishes 127.0.0.1:8080
+dcl ps                     # all healthy; only tools-gateway publishes 127.0.0.1:2222
 dcl logs -f worker backend # follow logs
 dcl down                   # stop (add -v to wipe MySQL data + downloaded files)
 ```
-Then open http://127.0.0.1:8080 and run the smoke check above against `http://127.0.0.1:8080`.
+Then open http://127.0.0.1:2222 and run the smoke check above against `http://127.0.0.1:2222`.
 After code changes: `dcl up -d --build backend worker` (per-service table in `README.md` § Local testing). For fast UI iteration keep
 using `pnpm dev` (Vite proxies `/api` to `127.0.0.1:3000`, which the containers don't publish —
 run `pnpm --filter @utilix/backend dev` with a local `.env` if you need the API outside Docker).

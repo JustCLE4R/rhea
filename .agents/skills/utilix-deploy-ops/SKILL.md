@@ -14,7 +14,7 @@ Operational checklist distilled from finalizing container builds, Nginx security
 
 ## Non-Negotiable Infrastructure Invariants
 
-1. **Single host port on loopback only**: ONLY `tools-gateway` exposes `"127.0.0.1:8080:80"` for host `cloudflared` (`https://tools.yudistira.dev`). Never bind `"8080:80"` or `"0.0.0.0:8080:80"`, and never publish ports on `backend`, `redis`, or `worker`.
+1. **Single host port on loopback only**: ONLY `tools-gateway` exposes `"127.0.0.1:2222:80"` for host `cloudflared` (`https://tools.yudistira.dev`). Never bind `"2222:80"` or `"0.0.0.0:2222:80"`, and never publish ports on `backend`, `redis`, or `worker`.
 2. **Same-origin routing**: `/` → static SPA, `/api/*` → `http://backend:3000` over `tools_net`. Never add a `backend.tools.yudistira.dev` DNS route.
 3. **Keep `frontend/index.html` script CSP hash in sync**: `deploy/nginx.conf` enforces a hashed `Content-Security-Policy` matching the inline theme `<script>` inside `frontend/index.html` (LF line endings).
 
@@ -52,10 +52,10 @@ pnpm.cmd check
 ```bash
 git pull && docker compose -f deploy/docker-compose.yml up -d --build
 docker compose -f deploy/docker-compose.yml ps            # tools-gateway & tools-backend (healthy)
-ss -tlnp | grep -E '8080|3000'                           # ONLY 127.0.0.1:8080 (never 3000)
-curl -I http://127.0.0.1:8080                            # 200 OK + Content-Security-Policy
-curl -s http://127.0.0.1:8080/api/v1/health              # {"status":"ok",...}
-curl -s http://127.0.0.1:8080/api/v1/hello               # {"message":"Hello, World! ..."}
-curl -s http://127.0.0.1:8080/tools/json-formatter | head -n 5   # index.html SPA fallback
-curl -I http://127.0.0.1:8080/assets/does-not-exist.js   # 404 (not index.html)
+ss -tlnp | grep -E '2222|3000'                           # ONLY 127.0.0.1:2222 (never 3000)
+curl -I http://127.0.0.1:2222                            # 200 OK + Content-Security-Policy
+curl -s http://127.0.0.1:2222/api/v1/health              # {"status":"ok",...}
+curl -s http://127.0.0.1:2222/api/v1/hello               # {"message":"Hello, World! ..."}
+curl -s http://127.0.0.1:2222/tools/json-formatter | head -n 5   # index.html SPA fallback
+curl -I http://127.0.0.1:2222/assets/does-not-exist.js   # 404 (not index.html)
 ```
