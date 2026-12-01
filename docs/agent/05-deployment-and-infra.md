@@ -192,20 +192,25 @@ curl -s -X POST $B/inspect -H 'content-type: application/json' -d '{"url":"http:
 `sandbox="allow-scripts"`. When changing them, keep the app CSP untouched and re-test the JavaScript Playground and the
 API Request Builder in a real browser (jsdom cannot exercise CSP or opaque-origin frames).
 
-### Run the whole stack locally (Docker Desktop)
-`deploy/docker-compose.local.yml` is a **local-only** override: it adds a throwaway `mysql:8.4`
-container (no host port, dummy credentials) in place of the server's aaPanel MySQL, points
-`DATABASE_URL` at it and enables the Media Downloader. Never use it on the server.
+### Run the whole stack locally with hot reload (Docker Desktop)
+`deploy/docker-compose.dev.yml` (project `tools-dev`, D32) is **development only**. It runs:
+- `frontend`: Vite dev server, HMR, published on `127.0.0.1:5173`. `VITE_API_PROXY_TARGET=http://backend:3000`.
+- `backend`: `prisma migrate deploy` + `generate`, then `tsx watch src/server.ts`.
+- `worker`: `backend/Dockerfile` target `worker-dev`, i.e. the `media-tools` stage plus `tsx watch src/worker.ts`.
+- `mysql:8.4` and `redis:7`: throwaway, dummy credentials, no host ports.
+
+Images: `deploy/dev.Dockerfile` (whole-workspace `pnpm install`, root user) and `worker-dev`. Nothing is bind-mounted.
+Compose Watch syncs `frontend/`, `shared/src`, `backend/src` into the containers; `backend/prisma` uses
+`sync+restart`; `package.json` / lockfile / `backend/Dockerfile` trigger a rebuild. There is no Nginx gateway,
+so CSP and `/sandbox/*` headers are not applied in dev; verify those with the production file.
 ```bash
-# Git Bash / UCRT64 (the user's main shell). PowerShell equivalent:
-#   function dcl { docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.local.yml --profile worker @args }
-dcl() { docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.local.yml --profile worker "$@"; }
-dcl up -d --build          # gateway, backend, worker, redis, mysql; migrate runs once
-dcl ps                     # all healthy; only tools-gateway publishes 127.0.0.1:2222
-dcl logs -f worker backend # follow logs
-dcl down                   # stop (add -v to wipe MySQL data + downloaded files)
+# Git Bash / UCRT64 (the user's main shell). `pwd -W` avoids the buildx "--allow=fs.read" error (09 #24b).
+# PowerShell: function dcd { docker compose -f deploy/docker-compose.dev.yml @args }
+dcd() { (cd "$(pwd -W 2>/dev/null || pwd)" && docker compose -f deploy/docker-compose.dev.yml "$@"); }
+dcd up --build --watch     # start + sync edits (Ctrl+C stops); or: dcd up -d --build && dcd watch --no-up
+dcd ps                     # mysql/redis/backend healthy; only frontend publishes 127.0.0.1:5173
+dcd logs -f backend worker
+dcd down                   # stop (add -v to wipe MySQL data + downloaded files)
 ```
-Then open http://127.0.0.1:2222 and run the smoke check above against `http://127.0.0.1:2222`.
-After code changes: `dcl up -d --build backend worker` (per-service table in `README.md` § Local testing). For fast UI iteration keep
-using `pnpm dev` (Vite proxies `/api` to `127.0.0.1:3000`, which the containers don't publish —
-run `pnpm --filter @utilix/backend dev` with a local `.env` if you need the API outside Docker).
+Open http://localhost:5173 (stop any host `pnpm dev` first, same port). Verified 2026-12-02: API, `/api` proxy,
+`/sandbox/*` pages, worker engines (yt-dlp/ffmpeg/Deno), and watch sync → Vite/tsx reload for frontend, backend and shared.

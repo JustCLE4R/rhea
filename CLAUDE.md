@@ -34,7 +34,7 @@ update both copies. The handoff prompt for other agents is in `.agents/HANDOFF.m
   - Setup, git conventions, CI, maintenance, agent operating guide: `docs/agent/15-workflow-and-maintenance.md`
   - Glossary: `docs/agent/16-glossary.md`
   - Media Downloader backend (API, errors, SSRF model, config, yt-dlp updates): `docs/agent/17-media-downloader.md`
-  - Run the full stack locally: `docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.local.yml --profile worker up -d --build` (`05` §8)
+  - Run the full stack locally with hot reload: `docker compose -f deploy/docker-compose.dev.yml up --build --watch` → http://localhost:5173 (`05` §8, D32). In Git Bash run it from `/C/...` or via `(cd "$(pwd -W)" && …)` (`09` #24b)
 - Never violate tool isolation (`meta.ts` stays lightweight, no cross-tool imports, lazy-loaded `index.tsx`).
 - Run every command from the repo root. On Windows PowerShell use `pnpm.cmd`; `pnpm install`/`add`
   needs `dangerouslyDisableSandbox: true`. Before finishing any task, run `pnpm check` (typecheck +

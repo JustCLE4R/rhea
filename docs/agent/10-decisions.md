@@ -181,3 +181,13 @@ the single parser. `CodeLanguage` gained `java`, `csharp` and `prisma`, implemen
 and the `sucrase` dependency are gone (supersedes the sucrase part of D29). The shared sandbox runner (`useJsRunner`,
 `/sandbox/js-runner.*`) stays for the JavaScript Playground. Saved favorites/recents pointing at `typescript-playground`
 are dropped silently by `resolveToolIds`; the old URL shows the normal Not Found page. Don't re-add without asking.
+
+### D32 — Docker dev stack with hot reload replaces the local override (2026-12-02, user request)
+**Why:** the user wanted one Docker command for local work with hot reload for frontend and backend, instead of
+rebuilding production images (`docker-compose.local.yml`, now deleted). **Implies:** `deploy/docker-compose.dev.yml` +
+`deploy/dev.Dockerfile` + the `worker-dev` target in `backend/Dockerfile` (built on the shared `media-tools` stage, so
+dev and prod run the same yt-dlp/ffmpeg/Deno). Hot reload uses Compose Watch (`sync`, `sync+restart`, `rebuild`),
+not bind mounts: no Windows file-event or `node_modules` platform problems. **Dev-only port exception:** Vite
+publishes `127.0.0.1:5173` (loopback only); backend, worker, MySQL and Redis publish nothing. The "only the gateway
+publishes a host port" rule still holds for `deploy/docker-compose.yml`. Dev images run as root and use dummy
+credentials; never deploy them.

@@ -145,7 +145,7 @@ Spec: `04-backend-and-database.md`. Integration steps: `04` §5. Prompt: `docs/p
 - [x] Rate limiting (`@fastify/rate-limit`, Redis-backed; real client IP via nginx `CF-Connecting-IP`).
 - [x] **Media Downloader backend** (`17-media-downloader.md`): inspect/jobs/file/cancel API, yt-dlp worker, SSRF egress proxy, BullMQ + Redis, expiry/crash recovery, Docker `worker`/`migrate` targets.
 - [x] Media Downloader frontend page (`media/media-downloader`, `server-async`): inspect, format picker, audio conversion, subtitles, job polling, save/cancel/delete.
-- [x] Media Downloader verified end-to-end locally in Docker (`docker-compose.local.yml`).
+- [x] Media Downloader verified end-to-end locally in Docker (then `docker-compose.local.yml`; now `docker-compose.dev.yml`, D32).
 - [ ] Media Downloader: verify on the server (`05` §8) and protect with Cloudflare Access.
 - [ ] Chunked uploads (10–20 MB) and magic-byte validation.
 - [ ] Fast sync tools: `sharp` batch images, `qpdf`, HTTP header / DNS / SSL inspector.

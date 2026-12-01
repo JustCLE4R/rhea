@@ -41,47 +41,50 @@ Requires Node ≥ 22 and pnpm (`corepack enable` or `npm i -g pnpm`). Run everyt
 
 To target one package, use pnpm's filter, e.g. `pnpm --filter @utilix/frontend preview`.
 
-## Local testing with Docker
+## Local development with Docker (hot reload)
 
-Use this to test the full stack on your machine (Docker Desktop must be running). It layers
-[`deploy/docker-compose.local.yml`](deploy/docker-compose.local.yml) on top of the production file: a throwaway
-MySQL container replaces the server's aaPanel database, and the Media Downloader is switched on.
-**Never use the local file on the server.**
+[`deploy/docker-compose.dev.yml`](deploy/docker-compose.dev.yml) runs the whole stack on your machine with hot
+reload: Vite (frontend, HMR), the Fastify API and the media worker (both `tsx watch`), plus a throwaway MySQL
+and Redis. The Media Downloader is switched on. **Development only; never use this file on the server.**
+Docker Desktop must be running, and stop any host `pnpm dev` first (both use port 5173).
 
-First define a `dcl` ("docker compose local") helper in your shell, from the repo root:
+Define a `dcd` ("docker compose dev") helper once, from the repo root:
 
 ```bash
 # Git Bash (MSYS2 / UCRT64), WSL, macOS, Linux
-dcl() { docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.local.yml --profile worker "$@"; }
+dcd() { (cd "$(pwd -W 2>/dev/null || pwd)" && docker compose -f deploy/docker-compose.dev.yml "$@"); }
 ```
 
 ```powershell
 # PowerShell
-function dcl { docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.local.yml --profile worker @args }
+function dcd { docker compose -f deploy/docker-compose.dev.yml @args }
 ```
 
-To keep it across terminals, put the line in `~/.bashrc` (Bash) or `$PROFILE` (PowerShell); it uses
-relative paths, so run it from the repo root. Then, in either shell:
+The `pwd -W` part matters in Git Bash: from a lowercase `/c/...` directory, Compose's builder refuses to read
+the Dockerfiles ("additional privileges requested: pass --allow=fs.read=..."). Put the line in `~/.bashrc`
+(Bash) or `$PROFILE` (PowerShell) to keep it; run it from the repo root. Then:
 
 ```bash
-dcl up -d --build                       # build changed images + recreate only what changed
-dcl ps                                  # everything healthy? (migrate shows "Exited (0)")
-dcl logs -f tools-gateway backend worker
-dcl down                                # stop (add -v to wipe local MySQL data + downloaded files)
+dcd up --build --watch       # build, start, and sync your edits into the containers (Ctrl+C stops)
+dcd up -d --build && dcd watch --no-up   # same, but containers keep running after Ctrl+C
+dcd ps                       # mysql/redis/backend healthy, frontend + worker up
+dcd logs -f backend worker
+dcd down                     # stop (add -v to wipe the dev MySQL data + downloaded files)
 ```
 
-Open http://127.0.0.1:2222 and hard-refresh (Ctrl+Shift+R) after a rebuild. To rebuild only part of the stack:
+Open http://localhost:5173. While watch is running:
 
-| You changed | Run |
+| You change | What happens |
 | --- | --- |
-| Frontend / tools / `shared/` | `dcl up -d --build tools-gateway` |
-| `deploy/nginx.conf` only (mounted, no rebuild needed) | `dcl restart tools-gateway` |
-| API code (`backend/src`) | `dcl up -d --build backend` |
-| Worker, yt-dlp version, `backend/Dockerfile` | `dcl up -d --build worker` |
-| Prisma schema / migrations | `dcl up -d --build migrate backend worker` |
-| A change that does not show up | `dcl build --no-cache <service>` then `dcl up -d` |
+| `frontend/**`, `shared/src/**` | Synced; Vite hot-reloads the page |
+| `backend/src/**`, `shared/src/**` | Synced; `tsx watch` restarts the API and worker |
+| `backend/prisma/**` | Synced + restart: the API applies migrations and regenerates the client |
+| any `package.json`, `pnpm-lock.yaml`, `backend/Dockerfile` | That image is rebuilt and the container recreated |
 
-For quick UI work without Docker, `pnpm dev` (http://localhost:5173) is faster.
+Without watch, edits are not picked up. The dev stack has no Nginx gateway, so the CSP and `/sandbox/*` security
+headers are **not** applied. To test those, build the production stack (`docker compose -f deploy/docker-compose.yml
+--profile worker up -d --build`, http://127.0.0.1:2222; it needs a reachable MySQL in `backend/.env`).
+
 
 ## Deployment
 

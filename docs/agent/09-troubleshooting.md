@@ -146,6 +146,11 @@ path nginx needs must be added to `tmpfs`.
 The lockfile is out of date: run `pnpm install` at the root and commit `pnpm-lock.yaml`. Also check
 the build context is the repo root (`-f frontend/Dockerfile .`), not `frontend/`.
 
+### 24b. `docker compose build` fails: "additional privileges requested: pass --allow=fs.read=backend\Dockerfile"
+Seen with Compose v5.6 + buildx 0.38 (bake) in Git Bash on Windows when the shell sits in a lowercase `/c/...`
+path; the same command works from `/C/...` or PowerShell. Fix: run Compose from the Windows-form path, e.g.
+`(cd "$(pwd -W)" && docker compose ...)`; the `dcd` helper in `README.md` does this.
+
 ---
 
 ## Agent tooling notes
