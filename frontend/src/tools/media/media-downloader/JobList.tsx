@@ -7,7 +7,7 @@ import { fileUrl, isActiveStatus, jobProgressText, STATUS_LABELS } from './logic
 
 export interface TrackedJob {
   job: MediaJob;
-  /** Per-job bearer token. Kept in memory only (never persisted). */
+  /** Per-job bearer token, persisted in browser storage until the job expires or is dismissed. */
   token: string;
   /** What the user picked, e.g. "1080p · MP4 · H.264 + AAC". */
   label: string;

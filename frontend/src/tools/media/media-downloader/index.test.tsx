@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import MediaDownloaderTool from './index';
+import { MEDIA_JOBS_STORAGE_KEY, serializePersistedJobs } from './logic';
 
 const media: MediaInfo = {
   mediaId: 'media-1',
@@ -95,11 +96,16 @@ if (typeof Element.prototype.hasPointerCapture !== 'function') {
 
 describe('Media Downloader tool', () => {
   afterEach(() => {
+    window.localStorage.removeItem(MEDIA_JOBS_STORAGE_KEY);
     vi.restoreAllMocks();
   });
 
-  it('inspects a link, starts a download, polls it and offers the finished file', { timeout: 15_000 }, async () => {
+  it('inspects a link, starts a download, polls it and auto-triggers the browser download when ready', { timeout: 15_000 }, async () => {
     const user = userEvent.setup();
+    const autoDownloads: { href: string; download: string }[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      autoDownloads.push({ href: this.getAttribute('href') ?? '', download: this.getAttribute('download') ?? '' });
+    });
     const calls = mockApi((url, init) => {
       const method = init.method ?? 'GET';
       if (url.endsWith('/health')) return { status: 200, body: health };
@@ -153,6 +159,44 @@ describe('Media Downloader tool', () => {
 
     const poll = calls.find((c) => c.url.endsWith('/jobs/job-1') && c.method === 'GET');
     expect(poll?.headers['x-job-token']).toBe('tok+/=');
+    expect(autoDownloads).toEqual([
+      {
+        href: '/api/v1/media-downloader/jobs/job-1/file?token=tok%2B%2F%3D',
+        download: 'Me at the zoo.mp4',
+      },
+    ]);
+  });
+
+  it('restores saved downloads from localStorage without re-triggering browser downloads for completed ones', async () => {
+    const futureExpiry = new Date(Date.now() + 30 * 60_000).toISOString();
+    window.localStorage.setItem(
+      MEDIA_JOBS_STORAGE_KEY,
+      serializePersistedJobs([
+        {
+          job: jobDto({
+            jobId: 'job-saved',
+            status: 'completed',
+            progress: 100,
+            fileName: 'Saved video.mp4',
+            fileSize: 123_456,
+            mimeType: 'video/mp4',
+            expiresAt: futureExpiry,
+          }),
+          token: 'saved-tok',
+          label: '1080p · MP4',
+        },
+      ]),
+    );
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    mockApi((url) => (url.endsWith('/health') ? { status: 200, body: health } : undefined));
+
+    renderTool();
+
+    const downloads = await screen.findByRole('list', { name: 'Downloads' });
+    expect(within(downloads).getByText('1080p · MP4')).toBeInTheDocument();
+    const save = within(downloads).getByRole('link', { name: /Save file/ });
+    expect(save).toHaveAttribute('href', '/api/v1/media-downloader/jobs/job-saved/file?token=saved-tok');
+    expect(clickSpy).not.toHaveBeenCalled();
   });
 
   it('builds an audio conversion request', async () => {

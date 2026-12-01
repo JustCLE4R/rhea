@@ -16,12 +16,16 @@ import {
   AUDIO_TARGETS,
   buildJobRequest,
   checkUrlInput,
+  fileUrl,
   formatCompactCount,
   formatDuration,
   type FriendlyError,
   isActiveStatus,
+  MEDIA_JOBS_STORAGE_KEY,
+  parsePersistedJobs,
   pollDelayMs,
   type Selection,
+  serializePersistedJobs,
   sizeLabel,
   splitOptions,
   SUBTITLE_FORMATS,
@@ -32,6 +36,39 @@ import {
 import { toolMeta } from './meta';
 
 type Tab = 'video' | 'audio' | 'subtitle';
+
+function loadPersistedJobs(): TrackedJob[] {
+  try {
+    return parsePersistedJobs(window.localStorage.getItem(MEDIA_JOBS_STORAGE_KEY));
+  } catch {
+    return [];
+  }
+}
+
+function savePersistedJobs(jobs: readonly TrackedJob[]): void {
+  try {
+    const persistable = jobs.filter((t) => !t.lostMessage);
+    if (persistable.length === 0) {
+      window.localStorage.removeItem(MEDIA_JOBS_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(MEDIA_JOBS_STORAGE_KEY, serializePersistedJobs(persistable));
+    }
+  } catch {
+    // Storage may be unavailable or full (e.g. private browsing quota); keep running in memory.
+  }
+}
+
+/** Triggers the browser's native download manager using the server's attachment endpoint. */
+function triggerBrowserDownload(url: string, fileName?: string | null): void {
+  const link = document.createElement('a');
+  link.href = url;
+  if (fileName) link.download = fileName;
+  link.rel = 'noopener';
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
 
 function ErrorBox({ error }: { error: FriendlyError }) {
   return (
@@ -171,8 +208,9 @@ export default function MediaDownloaderTool() {
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<FriendlyError | null>(null);
 
-  const [jobs, setJobs] = useState<TrackedJob[]>([]);
+  const [jobs, setJobs] = useState<TrackedJob[]>(() => loadPersistedJobs());
   const inspectAbort = useRef<AbortController | null>(null);
+  const autoDownloaded = useRef<Set<string>>(new Set());
 
   const urlCheck = useMemo(() => checkUrlInput(urlInput), [urlInput]);
   const options = useMemo(() => splitOptions(media?.options ?? []), [media]);
@@ -202,6 +240,13 @@ export default function MediaDownloaderTool() {
           }
         }),
       ).then((results) => {
+        for (const result of results) {
+          if (result.job?.status !== 'completed' || autoDownloaded.current.has(result.job.jobId)) continue;
+          const tracked = active.find((t) => t.job.jobId === result.job?.jobId);
+          if (!tracked) continue;
+          autoDownloaded.current.add(result.job.jobId);
+          triggerBrowserDownload(fileUrl(result.job.jobId, tracked.token), result.job.fileName);
+        }
         setJobs((previous) =>
           previous.map((tracked) => {
             const result = results.find((r) => r.jobId === tracked.job.jobId);
@@ -215,14 +260,10 @@ export default function MediaDownloaderTool() {
     return () => window.clearTimeout(timer);
   }, [jobs]);
 
-  // Tokens live only in memory: warn before leaving while downloads are pending or ready.
-  const hasLiveJobs = jobs.some((t) => !t.lostMessage && (isActiveStatus(t.job.status) || t.job.status === 'completed'));
+  // Persist jobs in browser storage so refreshing or switching tools doesn't lose active/ready downloads.
   useEffect(() => {
-    if (!hasLiveJobs) return undefined;
-    const onBeforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [hasLiveJobs]);
+    savePersistedJobs(jobs);
+  }, [jobs]);
 
   const handleInspect = async (event: FormEvent) => {
     event.preventDefault();
@@ -479,7 +520,9 @@ export default function MediaDownloaderTool() {
             Downloads
           </h2>
           <JobList jobs={jobs} onCancelOrDelete={(id) => void handleCancelOrDelete(id)} onDismiss={handleDismiss} />
-          <p className="text-xs text-muted-foreground">Keep this page open until you’ve saved your files; leaving it loses access to them.</p>
+          <p className="text-xs text-muted-foreground">
+            Your browser download starts automatically once a file is ready. Downloads stay listed in this browser until they expire (~1 hour).
+          </p>
         </section>
       )}
     </ToolPageShell>

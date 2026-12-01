@@ -11,7 +11,10 @@ import {
   friendlyError,
   isActiveStatus,
   jobProgressText,
+  MAX_PERSISTED_JOBS,
+  parsePersistedJobs,
   pollDelayMs,
+  serializePersistedJobs,
   sizeLabel,
   splitOptions,
   subtitleChoices,
@@ -214,5 +217,50 @@ describe('thumbnailUrl', () => {
   it('points at the same-origin proxy with an encoded media id', () => {
     expect(thumbnailUrl('abc_DEF-123')).toBe('/api/v1/media-downloader/thumbnails/abc_DEF-123');
     expect(thumbnailUrl('../x')).toBe('/api/v1/media-downloader/thumbnails/..%2Fx');
+  });
+});
+
+describe('job persistence', () => {
+  const now = Date.parse('2026-12-01T00:30:00.000Z');
+
+  it('round-trips valid jobs and drops expired, duplicate, and malformed entries', () => {
+    const valid = {
+      job: job({ jobId: 'job-valid', status: 'completed', expiresAt: '2026-12-01T01:00:00.000Z' }),
+      token: 'tok-1',
+      label: '1080p · MP4',
+    };
+    const expiredByDate = {
+      job: job({ jobId: 'job-old', status: 'completed', expiresAt: '2026-12-01T00:15:00.000Z' }),
+      token: 'tok-2',
+      label: '720p · MP4',
+    };
+    const expiredByStatus = {
+      job: job({ jobId: 'job-exp', status: 'expired', expiresAt: null }),
+      token: 'tok-3',
+      label: 'Audio',
+    };
+    const raw = JSON.stringify([valid, valid, expiredByDate, expiredByStatus, { nope: true }, null]);
+    expect(parsePersistedJobs(raw, now)).toEqual([valid]);
+
+    const reserialized = serializePersistedJobs([valid]);
+    expect(parsePersistedJobs(reserialized, now)).toEqual([valid]);
+  });
+
+  it('returns an empty list for null, empty, or corrupted storage', () => {
+    expect(parsePersistedJobs(null, now)).toEqual([]);
+    expect(parsePersistedJobs('', now)).toEqual([]);
+    expect(parsePersistedJobs('{bad json', now)).toEqual([]);
+    expect(parsePersistedJobs('{"not":"an array"}', now)).toEqual([]);
+  });
+
+  it('caps persisted jobs at MAX_PERSISTED_JOBS', () => {
+    const many = Array.from({ length: MAX_PERSISTED_JOBS + 5 }, (_, index) => ({
+      job: job({ jobId: `job-${index}`, status: 'queued' }),
+      token: `tok-${index}`,
+      label: 'Video',
+    }));
+    const parsed = parsePersistedJobs(serializePersistedJobs(many), now);
+    expect(parsed).toHaveLength(MAX_PERSISTED_JOBS);
+    expect(parsed[0]?.job.jobId).toBe('job-0');
   });
 });

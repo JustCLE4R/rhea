@@ -6,10 +6,12 @@ import {
   type MediaDownloadOption,
   type MediaErrorCode,
   type MediaJob,
+  mediaJobSchema,
   type MediaJobStatus,
   type SubtitleOutputFormat,
   type SubtitleTrack,
 } from '@utilix/shared';
+import { z } from 'zod';
 import { formatBytes } from '@/lib/format';
 
 /** Pure helpers for the Media Downloader UI (no React, no network). */
@@ -193,6 +195,63 @@ export function thumbnailUrl(mediaId: string): string {
 /** Poll faster while bytes are moving, slower while waiting in the queue. */
 export function pollDelayMs(statuses: readonly MediaJobStatus[]): number {
   return statuses.some((s) => s === 'downloading' || s === 'processing' || s === 'inspecting') ? 1000 : 2500;
+}
+
+// -------------------------------------------------------------------------------------------------
+// Job persistence (pure serialization / validation — DOM storage stays in index.tsx)
+// -------------------------------------------------------------------------------------------------
+
+export const MEDIA_JOBS_STORAGE_KEY = 'tools:media-downloader:jobs:v1';
+export const MAX_PERSISTED_JOBS = 20;
+
+const persistedJobSchema = z.object({
+  job: mediaJobSchema,
+  token: z.string().min(1).max(256),
+  label: z.string().min(1).max(256),
+});
+
+export type PersistedJob = z.infer<typeof persistedJobSchema>;
+
+function isJobExpired(job: Pick<MediaJob, 'status' | 'expiresAt'>, nowMs: number): boolean {
+  if (job.status === 'expired') return true;
+  if (!job.expiresAt) return false;
+  const expiresMs = Date.parse(job.expiresAt);
+  return Number.isFinite(expiresMs) && expiresMs <= nowMs;
+}
+
+/**
+ * Parses and validates saved jobs from localStorage JSON. Drops malformed entries,
+ * expired jobs, and duplicates so corrupted storage never breaks the tool.
+ */
+export function parsePersistedJobs(raw: string | null, nowMs = Date.now()): PersistedJob[] {
+  if (!raw) return [];
+  let parsedJson: unknown;
+  try {
+    parsedJson = JSON.parse(raw);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(parsedJson)) return [];
+
+  const seen = new Set<string>();
+  const valid: PersistedJob[] = [];
+  for (const item of parsedJson) {
+    if (valid.length >= MAX_PERSISTED_JOBS) break;
+    const result = persistedJobSchema.safeParse(item);
+    if (!result.success) continue;
+    const entry = result.data;
+    if (seen.has(entry.job.jobId) || isJobExpired(entry.job, nowMs)) continue;
+    seen.add(entry.job.jobId);
+    valid.push(entry);
+  }
+  return valid;
+}
+
+/** Serializes live/recent jobs for localStorage, capped to `MAX_PERSISTED_JOBS`. */
+export function serializePersistedJobs(jobs: readonly PersistedJob[]): string {
+  return JSON.stringify(
+    jobs.slice(0, MAX_PERSISTED_JOBS).map(({ job, token, label }) => ({ job, token, label })),
+  );
 }
 
 // -------------------------------------------------------------------------------------------------
