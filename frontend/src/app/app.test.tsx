@@ -60,6 +60,12 @@ describe('app shell integration', () => {
     await user.click(serverPill);
     expect(serverPill).toHaveAttribute('aria-pressed', 'true');
     expect(router.state.location.search).toEqual({ mode: 'server' });
+    const grid = screen.getByRole('region', { name: 'Tools' });
+    await waitFor(() => expect(within(grid).queryByRole('link', { name: 'JSON Formatter & Validator' })).not.toBeInTheDocument());
+    expect(within(grid).getByRole('link', { name: 'Media Downloader' })).toBeInTheDocument();
+
+    // No developer tool runs on the server (yet) → empty state with a reset action.
+    await user.click(screen.getByRole('button', { name: /^Developer/ }));
     expect(await screen.findByText('No matching tools')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));

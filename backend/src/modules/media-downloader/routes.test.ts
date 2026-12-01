@@ -19,7 +19,7 @@ import * as fx from './extractor/fixtures';
 import { normalizeYtDlpInfo } from './extractor/ytdlp-normalize';
 import { InMemoryMediaStateStore, type InspectJobResult, type MediaQueue, type QueueCounts } from './queue';
 import { InMemoryMediaJobRepository } from './repository';
-import { MediaDownloaderService } from './service';
+import { MediaDownloaderService, type ThumbnailFetcher } from './service';
 import { LocalMediaStorage } from './storage';
 import { silentLogger, testConfig } from './test-utils';
 
@@ -73,10 +73,12 @@ describe('media downloader HTTP API', () => {
   let repo: InMemoryMediaJobRepository;
   let storage: LocalMediaStorage;
   let state: InMemoryMediaStateStore;
+  let thumbnailFetches: string[];
+  let thumbnailFetcher: ThumbnailFetcher;
 
   const build = async (configOverrides = {}, rateLimit: { inspect: number; jobs: number; windowMs: number } | null = null) => {
     const config = testConfig({ storagePath: root, ...configOverrides });
-    const service = new MediaDownloaderService({ config, repository: repo, queue, state, storage, logger: silentLogger, resolver });
+    const service = new MediaDownloaderService({ config, repository: repo, queue, state, storage, logger: silentLogger, resolver, thumbnailFetcher });
     app = await buildApp({ logger: false }, { mediaDownloader: { service, rateLimit } });
     await app.ready();
   };
@@ -116,6 +118,11 @@ describe('media downloader HTTP API', () => {
     repo = new InMemoryMediaJobRepository();
     storage = new LocalMediaStorage(root);
     state = new InMemoryMediaStateStore();
+    thumbnailFetches = [];
+    thumbnailFetcher = async (url) => {
+      thumbnailFetches.push(url);
+      return { body: Buffer.from([0xff, 0xd8, 0xff, 0xe0]), contentType: 'image/jpeg' };
+    };
     await build();
   });
 
@@ -393,6 +400,44 @@ describe('media downloader HTTP API', () => {
     expect(limited.headers['retry-after']).toBeDefined();
     const otherClient = await app.inject({ method: 'POST', url: `${BASE}/inspect`, payload: { url: 'https://youtu.be/x' }, remoteAddress: '198.51.100.21' });
     expect(otherClient.statusCode).toBe(200);
+  });
+
+  describe('thumbnails', () => {
+    it('serves the inspected thumbnail from the same origin and caches it', async () => {
+      const info = mediaInfoSchema.parse((await inspect()).json());
+      const res = await app.inject({ method: 'GET', url: `${BASE}/thumbnails/${info.mediaId}` });
+      expect(res.statusCode).toBe(200);
+      expect(res.headers['content-type']).toBe('image/jpeg');
+      expect(res.headers['x-content-type-options']).toBe('nosniff');
+      expect(res.headers['cache-control']).toBe('private, max-age=1800');
+      expect(res.rawPayload.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))).toBe(true);
+      // Only the URL yt-dlp reported is fetched.
+      expect(thumbnailFetches).toEqual(['https://i.ytimg.com/vi/abc123XYZ00/maxresdefault.jpg']);
+
+      await app.inject({ method: 'GET', url: `${BASE}/thumbnails/${info.mediaId}` });
+      expect(thumbnailFetches).toHaveLength(1);
+    });
+
+    it('answers 410 for unknown/expired inspections and never fetches arbitrary URLs', async () => {
+      for (const id of ['unknown-id', '..%2F..%2Fetc', encodeURIComponent('https://evil.example.org/x.png')]) {
+        const res = await app.inject({ method: 'GET', url: `${BASE}/thumbnails/${id}` });
+        expect(res.statusCode).toBe(410);
+        expect(res.json().code).toBe('INSPECTION_EXPIRED');
+      }
+      expect(thumbnailFetches).toEqual([]);
+    });
+
+    it('answers 404 when the upstream thumbnail cannot be loaded', async () => {
+      thumbnailFetcher = async () => {
+        throw new Error('blocked');
+      };
+      await app.close();
+      await build();
+      const info = mediaInfoSchema.parse((await inspect()).json());
+      const res = await app.inject({ method: 'GET', url: `${BASE}/thumbnails/${info.mediaId}` });
+      expect(res.statusCode).toBe(404);
+      expect(res.json().code).toBe('MEDIA_NOT_FOUND');
+    });
   });
 
   it('answers 503 SERVICE_DISABLED when the feature is off', async () => {

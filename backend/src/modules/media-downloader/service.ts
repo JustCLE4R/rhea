@@ -9,6 +9,7 @@ import type {
   MediaJob,
 } from '@utilix/shared';
 import { redactUrl, type Resolver, systemResolver, UrlGuardError, validatePublicHttpUrl } from '../../infra/net-guard';
+import { safeFetch, SafeFetchError, sniffImageType } from '../../infra/safe-fetch';
 import type { MediaDownloaderConfig } from './config';
 import { isMediaError, MediaError } from './errors';
 import type { DownloadSelection } from './extractor/types';
@@ -33,6 +34,27 @@ export interface MediaDownloaderServiceDeps {
   logger: ServiceLogger;
   resolver?: Resolver;
   now?: () => Date;
+  /** Fetches thumbnail bytes; defaults to an SSRF-safe fetch (pinned public IP, size cap, image sniffing). */
+  thumbnailFetcher?: ThumbnailFetcher;
+}
+
+export interface Thumbnail {
+  body: Buffer;
+  contentType: string;
+}
+
+export type ThumbnailFetcher = (url: string) => Promise<Thumbnail>;
+
+const THUMBNAIL_MAX_BYTES = 2 * 1024 * 1024;
+const THUMBNAIL_CACHE_ENTRIES = 100;
+
+export function createSafeThumbnailFetcher(resolver?: Resolver): ThumbnailFetcher {
+  return async (url) => {
+    const result = await safeFetch(url, { maxBytes: THUMBNAIL_MAX_BYTES, timeoutMs: 10_000, resolver });
+    const contentType = sniffImageType(result.body);
+    if (!contentType) throw new SafeFetchError('http', 'Upstream response is not an image.');
+    return { body: result.body, contentType };
+  };
 }
 
 export interface FileDownload {
@@ -85,10 +107,46 @@ export function toJobDto(job: MediaJobRecord): MediaJob {
 export class MediaDownloaderService {
   private readonly deps: MediaDownloaderServiceDeps;
   private readonly now: () => Date;
+  private readonly fetchThumbnail: ThumbnailFetcher;
+  /** Small in-process cache (insertion-ordered Map used as an LRU-ish FIFO). */
+  private readonly thumbnails = new Map<string, { thumbnail: Thumbnail; expiresAt: number }>();
 
   constructor(deps: MediaDownloaderServiceDeps) {
     this.deps = deps;
     this.now = deps.now ?? (() => new Date());
+    this.fetchThumbnail = deps.thumbnailFetcher ?? createSafeThumbnailFetcher(deps.resolver);
+  }
+
+  /**
+   * Same-origin thumbnail for an inspection. Only the URL yt-dlp reported for a still-cached
+   * inspection is fetched (never a client-supplied URL), through the SSRF-safe fetcher. Keeps the
+   * strict CSP (`img-src 'self'`) and never exposes visitors' IPs to the platform's CDN.
+   */
+  async getThumbnail(mediaId: string): Promise<Thumbnail> {
+    const nowMs = this.now().getTime();
+    const cached = this.thumbnails.get(mediaId);
+    if (cached && cached.expiresAt > nowMs) return cached.thumbnail;
+
+    const inspection = await this.infra('getInspection', () => this.deps.state.getInspection(mediaId));
+    if (!inspection) throw new MediaError('INSPECTION_EXPIRED');
+    const url = inspection.media.thumbnail;
+    if (!url) throw new MediaError('MEDIA_NOT_FOUND', 'This media has no thumbnail.');
+
+    let thumbnail: Thumbnail;
+    try {
+      thumbnail = await this.fetchThumbnail(url);
+    } catch (err) {
+      this.deps.logger.info({ url: redactUrl(url), reason: err instanceof SafeFetchError ? err.reason : 'error' }, 'thumbnail fetch failed');
+      throw new MediaError('MEDIA_NOT_FOUND', 'The thumbnail could not be loaded.');
+    }
+
+    this.thumbnails.set(mediaId, { thumbnail, expiresAt: new Date(inspection.expiresAt).getTime() });
+    while (this.thumbnails.size > THUMBNAIL_CACHE_ENTRIES) {
+      const oldest = this.thumbnails.keys().next().value;
+      if (oldest === undefined) break;
+      this.thumbnails.delete(oldest);
+    }
+    return thumbnail;
   }
 
   /** Infrastructure outages (Redis/queue down) become 503 instead of a generic 500. */

@@ -1,7 +1,7 @@
 # 17 — Media Downloader (backend)
 
 Server-side tool that inspects a public media URL and downloads a chosen format with yt-dlp.
-**Backend only**: no frontend tool page exists yet. Decisions: `10` D22–D26. Deployment: `05` §8.
+Backend + frontend page (`frontend/src/tools/media/media-downloader/`, `/tools/media-downloader`, `executionMode: 'server-async'`). Decisions: `10` D22–D26. Deployment: `05` §8.
 
 > Intended use: media you own, have permission to download, or are otherwise legally entitled to
 > access. The tool does not bypass DRM, logins, paywalls, age gates or other access controls, and
@@ -71,6 +71,7 @@ Success bodies are bare JSON objects (project convention, no envelope). Errors a
 | --- | --- | --- |
 | `GET /platforms` | – | Known platforms (`mediaPlatformsResponseSchema`). Other yt-dlp sites also work; generic web pages do not. |
 | `GET /health` | – | `{ status: ok\|degraded\|disabled, queue, engine }`; 503 unless `ok`. No paths or config exposed. |
+| `GET /thumbnails/:mediaId` | `mediaId` (rate-limited) | Same-origin proxy for the inspection's thumbnail (image bytes; 410 if the inspection expired, 404 if it can't be loaded). |
 | `POST /inspect` | rate-limited | Body `{ url }` → `MediaInfo` (`mediaId`, metadata, `formats`, curated `options`, `subtitles`, `downloadable`, `unavailableReason`). |
 | `POST /jobs` | rate-limited | Body (one of) `{ kind: 'video', mediaId, formatId }`, `{ kind: 'audio', mediaId, formatId, audioFormat? }`, `{ kind: 'subtitle', mediaId, language, automatic?, subtitleFormat? }` → **202** `{ jobId, accessToken, status }`. |
 | `GET /jobs/:jobId` | `x-job-token` | Status, progress (0–100), bytes, speed (B/s), ETA (s), file name/size when done, error. |
@@ -175,7 +176,12 @@ Raw stderr (last 4 KB) is logged by the worker (`yt-dlp run failed`), never retu
    `realpath` checks, MIME from a fixed extension table, sanitised `Content-Disposition`.
 7. **Access:** unguessable job id + 256-bit token (hash stored, constant-time compare), plus
    Cloudflare Access in front of the whole feature.
-8. **Optional network layer:** host firewall rule dropping traffic from the Docker network to
+8. **Thumbnail proxy (API):** fetches only the thumbnail URL yt-dlp reported for a cached inspection
+   (never a client URL) with `infra/safe-fetch.ts`: vetted public IP pinned via a custom `lookup`
+   (SNI/Host unchanged), every redirect re-validated, ports 80/443, 2 MB cap, 10 s timeout, image
+   signature sniffing (JPEG/PNG/WebP/GIF/AVIF; SVG refused), `nosniff` + `sandbox` CSP on the
+   response, 100-entry in-memory cache until the inspection expires.
+9. **Optional network layer:** host firewall rule dropping traffic from the Docker network to
    RFC 1918 ranges (`05` §8) — keep the `host.docker.internal:3306` exception for MySQL.
 
 Cookies/authenticated downloads are **not supported** by design. If ever added, they must be a
@@ -216,20 +222,43 @@ boot) and `REDIS_URL`. Defaults:
   Instagram APIs don't serve media files), cobalt (separate AGPL service, narrower coverage),
   Node wrappers (`yt-dlp-wrap`, `youtube-dl-exec`: lag releases or download binaries at install).
 - **Pinned:** `YTDLP_VERSION` (and `DENO_VERSION`) build args in `backend/Dockerfile`; installed
-  with `pip install "yt-dlp[default]==…"` (bundles `yt-dlp-ejs`). Since 2025.11 YouTube needs an
-  external JS runtime; Deno is yt-dlp's default because it runs player code sandboxed.
+  with `pip install "yt-dlp[default,curl-cffi]==…"`: `[default]` bundles `yt-dlp-ejs`; `[curl-cffi]`
+  adds browser TLS impersonation that some extractors require (without it yt-dlp warns "no
+  impersonate target is available"). curl_cffi honours `--proxy`, so the egress proxy still applies.
+  Since 2025.11 YouTube needs an external JS runtime; Deno is yt-dlp's default because it runs
+  player code sandboxed.
 - **Updating:** bump `YTDLP_VERSION` → `docker compose … --profile worker build worker` → run the
   `05` §8 smoke check → `GET /health` shows the new version. Platforms break regularly; expect to
   update every few weeks. Never auto-update at runtime (unpinned code in production).
 
 ---
 
-## 8. Known limitations
+## 8. Frontend page
+
+`frontend/src/tools/media/media-downloader/` (category `media`): `api.ts` (thin `apiFetch` client),
+`logic.ts` (pure helpers, tested), `JobList.tsx`, `index.tsx`.
+
+- Flow: paste link → **Inspect** → pick Video / Audio (+ optional conversion) / Subtitles → **Download**
+  → the job is polled (1 s while transferring, 2.5 s while queued) → **Save file** (`<a download>` to
+  `/jobs/:id/file?token=…`) or **Delete from server**; active jobs can be cancelled.
+- Job tokens live only in React state (never storage, per `13`); a `beforeunload` prompt warns while
+  downloads are pending/ready. Reloading the page loses access (files still expire server-side).
+- `GET /health` drives a banner when the service is disabled, degraded or unreachable.
+- Thumbnails load from the same-origin proxy (`GET /thumbnails/:mediaId`), keeping the CSP at
+  `img-src 'self'` and visitor IPs away from platform CDNs; on error the placeholder is shown.
+
+## 9. Known limitations
 
 - Login-only, private, members-only, age-gated, DRM and paywalled media are refused (by design).
-- YouTube may answer "confirm you're not a bot" for datacenter/home IPs under load →
-  `EXTRACTION_FAILED` with a "temporarily blocking" message. No workaround is implemented
-  (cookies/PO tokens would require the authenticated feature above).
+- **YouTube rate limits** (observed locally 2026-12-01 after ~10 requests in a few minutes from one
+  home IP): `HTTP Error 429` → "Unable to fetch GVS PO Token … Missing required Visitor Data" →
+  "Sign in to confirm you're not a bot". Mapped to `EXTRACTION_FAILED` ("temporarily blocking").
+  It clears on its own after minutes to hours; each inspection and each download costs at least one
+  YouTube page request. No workaround is implemented: cookies are out of scope by design; a PO-token
+  provider (e.g. the `bgutil` yt-dlp plugin, an extra container) or an inspection cache to cut
+  repeat requests are possible future mitigations.
+- **Vimeo** increasingly answers "The web client only works when logged-in" even for public videos
+  → `AUTHENTICATION_REQUIRED` (correct: login-only media is refused).
 - Instagram, Facebook and TikTok change often and frequently demand login; reliability depends on
   the yt-dlp version. Twitch: clips and VODs only. Live streams and playlists are not supported.
 - `fileSize` is often unknown (`null`) or approximate before download.
@@ -238,8 +267,8 @@ boot) and `REDIS_URL`. Defaults:
 - One worker container; horizontal scaling = more `worker` replicas (BullMQ handles distribution;
   the shared volume must then be network storage or replaced by an S3 `MediaStorage`).
 
-## 9. Future work
+## 10. Future work
 
 SSE progress endpoint; S3-compatible `MediaStorage`; per-user jobs once accounts exist; metrics
-export (Prometheus) from the maintenance report and job durations; frontend tool page
-(`executionMode: 'server-async'`, `apiFetch` + polling).
+export (Prometheus) from the maintenance report and job durations; Redis-backed thumbnail cache if
+the API ever runs as multiple replicas (the current cache is per process, 100 entries).

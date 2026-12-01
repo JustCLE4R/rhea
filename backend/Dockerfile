@@ -80,12 +80,15 @@ ENV NODE_ENV=production \
     MEDIA_DOWNLOADER_DENO_PATH=/usr/local/bin/deno \
     MEDIA_DOWNLOADER_STORAGE_PATH=/data/tmp/media-downloader
 
-# yt-dlp[default] includes yt-dlp-ejs (YouTube JS challenge solver run by Deno).
+# yt-dlp[default] includes yt-dlp-ejs (YouTube JS challenge solver run by Deno); [curl-cffi] adds
+# browser TLS impersonation that some extractors require (e.g. Vimeo, Cloudflare-fronted sites).
+# curl_cffi honours --proxy, so the SSRF egress proxy still sees every connection.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates ffmpeg python3 python3-venv \
  && python3 -m venv /opt/yt-dlp \
- && /opt/yt-dlp/bin/pip install --no-cache-dir "yt-dlp[default]==${YTDLP_VERSION}" \
+ && /opt/yt-dlp/bin/pip install --no-cache-dir "yt-dlp[default,curl-cffi]==${YTDLP_VERSION}" \
  && /opt/yt-dlp/bin/yt-dlp --version \
+ && /opt/yt-dlp/bin/yt-dlp --ignore-config --list-impersonate-targets | grep -qi chrome \
  && apt-get purge -y python3-venv \
  && apt-get autoremove -y \
  && rm -rf /var/lib/apt/lists/* /root/.cache

@@ -6,7 +6,7 @@ Distilled facts, user preferences, architectural decisions, and environment gotc
 
 ## 1. Current Verified Baseline
 - **Domain & Brand:** Product name is `Utilix` (`frontend/src/lib/site.ts` → `SITE_NAME`). Production domain/subdomain is reserved at **`tools.yudistira.dev`** (`yudistira.dev`). Never revert to `mydomain.dev`, and never create `backend.tools.yudistira.dev` (Cloudflare Free Universal SSL only covers one level: `*.yudistira.dev`).
-- **Frontend (`frontend/`, 72 browser tools):**
+- **Frontend (`frontend/`, 72 browser tools + 1 server tool `media/media-downloader`):**
   - Tools are grouped by category under `frontend/src/tools/<category>/<slug>/` (Decision D20):
     `developer` (18), `generators` (13), `image` (11), `network` (7), `pdf` (8), `productivity` (15); `media` (0) and `ai` (0) are registered in `frontend/src/registry/categories.ts` and ready for future server/browser tools.
   - Public routes stay flat (`/tools/<slug>`), resolved by `import.meta.glob('../tools/*/*/meta.ts', { eager: true })` in `frontend/src/registry/index.ts`.
@@ -14,7 +14,7 @@ Distilled facts, user preferences, architectural decisions, and environment gotc
 - **Backend (`backend/`, Fastify 5 API + BullMQ worker):**
   - Workspace package `@utilix/backend` (`pnpm-workspace.yaml`: `frontend`, `shared`, `backend`), wired via ESLint boundaries (`eslint.config.js`) and Vite `/api` dev proxy → `http://127.0.0.1:3000`.
   - Live routes: `GET /api/v1/hello` (`?name=` Zod-validated) and `GET /api/v1/health`, plus RFC 9457 `application/problem+json` error/404 handlers (with `code` via `HttpProblem`), `trustProxy: true`, `esbuild` bundler (`backend/scripts/build.mjs`, entrypoints `server` + `worker`).
-  - **Media Downloader backend (2026-12-01, `docs/agent/17-media-downloader.md`, D22–D26):** user chose Redis + BullMQ worker, Prisma 7 + `tools_db` now, and Deno for YouTube. yt-dlp runs only in the `worker` container behind an in-process SSRF egress proxy; off by default (`MEDIA_DOWNLOADER_ENABLED`); no frontend page yet. Not yet verified with real Docker/MySQL/Redis/yt-dlp (none available locally) — tests are fully mocked.
+  - **Media Downloader backend (2026-12-01, `docs/agent/17-media-downloader.md`, D22–D26):** user chose Redis + BullMQ worker, Prisma 7 + `tools_db` now, and Deno for YouTube. yt-dlp runs only in the `worker` container behind an in-process SSRF egress proxy; off by default (`MEDIA_DOWNLOADER_ENABLED`). Frontend page `/tools/media-downloader` (tokens in memory only, no remote thumbnails because of CSP). Verified end-to-end locally with `deploy/docker-compose.local.yml` (local MySQL container); server deploy + Cloudflare Access still pending.
   - Prisma client is generated into git-ignored `backend/src/generated/` (`typecheck`/`build` run `prisma generate`). `prisma migrate diff --from-migrations` needs a shadow DB; diff against the previous schema file instead (`backend/README.md`). `prisma`'s npm `latest` tag is an 8.0 RC — stay on `^7`.
   - BullMQ 6 accepts a raw ioredis instance; Worker/QueueEvents connections need `maxRetriesPerRequest: null`, API producers use fail-fast connections (`infra/redis.ts`).
 - **Deployment & CI (`deploy/`, `.github/workflows/ci.yml`):**

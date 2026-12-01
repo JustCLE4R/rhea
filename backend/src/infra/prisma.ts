@@ -15,6 +15,9 @@ export function createPrismaClient(databaseUrl: string, connectionLimit: number)
     password: decodeURIComponent(url.password),
     database: url.pathname.replace(/^\//, ''),
     connectionLimit,
+    // MySQL 8's default `caching_sha2_password` needs the server RSA key on non-TLS connections.
+    // Acceptable here: traffic stays on the private Docker bridge / host gateway, never the internet.
+    allowPublicKeyRetrieval: true,
   });
   return new PrismaClient({ adapter });
 }

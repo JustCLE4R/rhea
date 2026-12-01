@@ -184,3 +184,19 @@ curl -s -X POST $B/inspect -H 'content-type: application/json' -d '{"url":"http:
   iptables -I DOCKER-USER -s 172.16.0.0/12 -d 169.254.0.0/16 -j DROP
   ```
   Test carefully: host-specific, and it does not cover `172.16.0.0/12` itself (Docker's own range).
+
+### Run the whole stack locally (Docker Desktop)
+`deploy/docker-compose.local.yml` is a **local-only** override: it adds a throwaway `mysql:8.4`
+container (no host port, dummy credentials) in place of the server's aaPanel MySQL, points
+`DATABASE_URL` at it and enables the Media Downloader. Never use it on the server.
+```powershell
+$f = '-f','deploy/docker-compose.yml','-f','deploy/docker-compose.local.yml','--profile','worker'
+docker compose @f up -d --build          # gateway, backend, worker, redis, mysql; migrate runs once
+docker compose @f ps                      # all healthy; only tools-gateway publishes 127.0.0.1:8080
+docker compose @f logs -f worker backend  # follow logs
+docker compose @f down                    # stop (add -v to wipe MySQL data + downloaded files)
+```
+Then open http://127.0.0.1:8080 and run the smoke check above against `http://127.0.0.1:8080`.
+After code changes: `docker compose @f up -d --build backend worker`. For fast UI iteration keep
+using `pnpm dev` (Vite proxies `/api` to `127.0.0.1:3000`, which the containers don't publish —
+run `pnpm --filter @utilix/backend dev` with a local `.env` if you need the API outside Docker).

@@ -148,3 +148,9 @@ and ships glibc binaries. **Implies:** `backend/Dockerfile` targets `runner` (Al
 turn per-IP limits into one global limit, and appending to client-supplied `X-Forwarded-For` let
 clients spoof their IP to Fastify (`trustProxy: true`). **Implies:** `set_real_ip_from` loopback +
 `172.16.0.0/12`, `real_ip_header CF-Connecting-IP`, `proxy_set_header X-Forwarded-For $remote_addr`.
+
+### D27 — Thumbnails via a same-origin, SSRF-safe proxy instead of relaxing the CSP (2026-12-01)
+**Why:** the user wanted real thumbnails; allowing remote `img-src` would weaken the CSP and send every
+visitor's IP to platform CDNs. **Implies:** `GET /api/v1/media-downloader/thumbnails/:mediaId` in the API
+fetches only the yt-dlp-reported URL of a cached inspection through `infra/safe-fetch.ts` (pinned vetted
+IP, re-validated redirects, size cap, image sniffing); the CSP stays `img-src 'self' data: blob:`.

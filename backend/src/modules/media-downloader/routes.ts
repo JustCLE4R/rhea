@@ -70,6 +70,21 @@ export const mediaDownloaderRoutes: FastifyPluginAsync<MediaDownloaderRouteOptio
     return svc.inspect(url, clientKeyFor(request.ip));
   });
 
+  // Same-origin thumbnail proxy (the CSP only allows `img-src 'self'`). `mediaId` is the
+  // unguessable, short-lived handle from /inspect; the URL fetched is the one yt-dlp reported.
+  app.get(`${base}/thumbnails/:mediaId`, { config: limit(rateLimit ? rateLimit.inspect * 6 : undefined) }, async (request, reply) => {
+    const parsed = z.object({ mediaId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/) }).safeParse(request.params);
+    if (!parsed.success) throw new MediaError('INSPECTION_EXPIRED');
+    const thumbnail = await requireService().getThumbnail(parsed.data.mediaId);
+    void reply
+      .header('content-type', thumbnail.contentType)
+      .header('content-length', String(thumbnail.body.length))
+      .header('cache-control', 'private, max-age=1800')
+      .header('x-content-type-options', 'nosniff')
+      .header('content-security-policy', "default-src 'none'; sandbox");
+    return reply.send(thumbnail.body);
+  });
+
   app.post(`${base}/jobs`, { bodyLimit: 4096, config: limit(rateLimit?.jobs) }, async (request, reply) => {
     const svc = requireService();
     const parsed = createMediaJobRequestSchema.safeParse(request.body);
