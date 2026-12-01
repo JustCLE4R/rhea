@@ -99,6 +99,18 @@ changes whenever the inline theme script in `frontend/index.html` changes: regen
 
 ---
 
+## 7b. Code execution and user-initiated requests (browser tools)
+
+- User code (JavaScript Playground) never runs in the app origin: it runs in a Worker inside `/sandbox/js-runner.html`,
+  framed with `sandbox="allow-scripts"` (opaque origin, no cookies/storage/DOM of the app) under a CSP with
+  `connect-src 'none'` and no `unsafe-eval`; the runner enforces a time limit and output caps (`10` D28).
+- The API Request Builder sends requests the user composes directly to the target API from
+  `/sandbox/http-client.html` (opaque origin, `credentials: omit`, no referrer). This is the tool's purpose and is
+  disclosed in its UI; nothing passes through Utilix servers. Browsers still enforce CORS.
+- Secret Scanner and PII Detector run fully locally; findings are masked and nothing is stored.
+- Test fixtures containing credential-shaped strings are assembled at runtime (string concatenation) so the
+  repository never contains token-shaped literals that trip push protection.
+
 ## 8. Security review checklist (per change)
 
 - [ ] No user input leaves the browser for `browser` tools; no new third-party requests.

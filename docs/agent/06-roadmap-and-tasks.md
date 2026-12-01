@@ -158,3 +158,42 @@ Spec: `04-backend-and-database.md`. Integration steps: `04` §5. Prompt: `docs/p
 
 ## Phase 6: AI & advanced
 - Proxied LLM utilities, optional passkey/OAuth sync, optional hardware transcode passthrough (`/dev/dri`).
+
+## Backlog — requested 2026-12-01 (to do, not started)
+
+Proposed slug · category · execution mode — approach notes. Confirm scope with the user before
+building; re-check licenses and bundle budgets (`14`) for anything with a model or WASM engine.
+
+### Browser tools (`executionMode: 'browser'`) — all 14 built 2026-12-02 (see `10` D28–D30)
+- [x] `api-request-builder` · developer — compose method/URL/headers/body, send with `fetch`, show status/headers/timing. Browser CORS limits it to CORS-enabled APIs; a server-side proxy would need `infra/safe-fetch.ts` SSRF rules + rate limits.
+- [x] `api-response-viewer` · developer — paste a raw HTTP response (status line + headers + body); headers table, pretty JSON/XML via `CodeEditor`, collapsible tree. Differentiate from `json-formatter`.
+- [x] `sql-to-entity-generator` · developer — parse `CREATE TABLE` DDL → TypeScript interfaces, Zod, Prisma models, TypeORM, Java/C# classes (`CodeEditor`).
+- [x] `database-schema-visualizer` · developer — DDL / Prisma schema → ER diagram (SVG export); lazy-load the layout engine (dagre/elk).
+- [x] `javascript-playground` · developer — run code in a sandboxed `<iframe sandbox="allow-scripts">` (opaque origin) with console capture and timeouts; never `eval` in the app origin. Check CSP (`frame-src`/`blob:`).
+- [x] ~~`typescript-playground`~~ · developer — **built 2026-12-02, removed 2026-12-02 at the user’s request (`10` D31)**. Was: same sandbox; transpile with a lazily loaded compiler (sucrase/esbuild-wasm/`typescript` — mind the size), show emitted JS + diagnostics.
+- [x] `secret-scanner` · developer — rule set (AWS/GCP/GitHub/Stripe/Slack/JWT/private keys…) + entropy check, masked findings, line numbers; ReDoS-safe Web Worker (pattern from `find-and-replace`).
+- [x] `pii-detector` · productivity — emails, phones, card numbers (Luhn), IBAN (mod 97), national IDs, IPs; highlight + one-click redaction; 100% local.
+- [x] `aes-encryption` · generators — Web Crypto AES-GCM with PBKDF2/Argon2-style key derivation, random salt/IV, self-describing base64 output; decrypt mode with clear auth-failure errors.
+- [x] `rsa-encryption` · generators — Web Crypto RSA-OAEP (SHA-256) with PEM import (compatible with `keypair-generator`); explain the small payload limit (hybrid RSA+AES for larger data).
+- [x] `pdf-form-filler` · pdf — list AcroForm fields with `pdf-lib` (lazy), fill/flatten, live preview via `@/lib/pdf-thumbnails`.
+- [x] `pdf-signature` · pdf — draw/type/upload a signature image and place it on pages (`pdf-lib`). Visual signature only — state clearly it is not a cryptographic (PAdES) signature.
+- [x] `image-to-svg` · image — raster → vector tracing (potrace/imagetracer, WASM or JS, lazy), color count / smoothing options, SVG preview via the `svg-optimizer` safe viewer pattern.
+- [x] `image-perspective-corrector` · image — drag 4 corners, compute a homography, warp on canvas (pure TS math in `logic.ts`), export PNG/JPEG.
+
+### Heavy / model-based (decide browser vs server per tool)
+- [ ] `background-remover` · image — browser ONNX/WebGPU segmentation model (large, lazy-loaded, check license — some popular packages are AGPL) or a `worker` job (rembg). Prefer browser for privacy if size is acceptable.
+- [ ] `image-upscaler` · image — Real-ESRGAN-class model via ONNX Runtime Web/WebGPU (slow on CPU, large model) or a `worker` job; cap input size.
+- [ ] `ocr` (Document / Image OCR) · image or pdf — images: `tesseract.js` in the browser (WASM core + language data **self-hosted**, no CDN; lazy-loaded, a few MB per language) for privacy; scanned/multi-page PDFs: `server-async` worker job with Tesseract / `ocrmypdf` (searchable PDF output). Language picker, copy/download text. Overlaps the Phase 5 "OCR (Tesseract)" item.
+
+### Server tools (`executionMode: 'server-async'`, reuse the BullMQ worker + storage + job API from `17`)
+- [ ] `pdf-to-docx` · pdf — LibreOffice headless or `pdf2docx` (Python) in the worker image; set expectations about layout fidelity. Needs chunked uploads (Phase 4).
+- [ ] `docx-to-pdf` · pdf — LibreOffice headless (`soffice --headless --convert-to pdf`) in the worker, no network, per-job temp profile. Needs uploads + magic-byte validation.
+- [ ] `pdf-compressor` · pdf — Ghostscript `-dSAFER` presets (screen/ebook/printer) in the worker (already listed under Phase 5).
+
+### Server tools with persistent data (`executionMode: 'server-sync'`, new DB tables + public routes)
+- [ ] `url-shortener` · network — `short_links` table (code, target, created/expiry, click count, owner token hash); create via API, redirect via a **server-side** route (e.g. `/s/:code` → new nginx `location` to the backend, 302, `Referrer-Policy`). Only `http(s)` targets, no self-referencing loops, optional expiry. Abuse risk: a public shortener on your domain attracts phishing/spam — keep creation behind Cloudflare Access, rate-limit, allow owner deletion.
+- [ ] `temporary-file-storage` · productivity — upload (chunked, Cloudflare 100 MB per-request cap), get an unguessable share link with expiry (1 h – 7 d), optional password and download limit, auto-delete on expiry. Always serve as `Content-Disposition: attachment` + `nosniff` (never inline HTML/SVG), storage quota, no indexing. Abuse risk (malware/illegal file hosting) — creation behind Cloudflare Access; consider ClamAV scanning in the worker. Reuses `MediaStorage` (S3-ready) and the job/token patterns.
+
+Shared prerequisite for the server tools: chunked uploads + magic-byte validation (Phase 4 open item),
+a generic job/file flow (generalise the Media Downloader job API rather than copying it), and the
+worker image growing LibreOffice/Ghostscript (watch image size; consider a separate worker target).

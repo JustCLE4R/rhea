@@ -15,7 +15,10 @@ export type CodeLanguage =
   | 'javascript'
   | 'markdown'
   | 'env'
-  | 'css';
+  | 'css'
+  | 'java'
+  | 'csharp'
+  | 'prisma';
 
 export type SqlEditorDialect = 'postgresql' | 'mysql' | 'sqlite' | 'sql';
 
@@ -33,6 +36,9 @@ export const LANGUAGE_LABELS: Record<CodeLanguage, string> = {
   markdown: 'MD',
   env: 'ENV',
   css: 'CSS',
+  java: 'JAVA',
+  csharp: 'C#',
+  prisma: 'PRISMA',
 };
 
 const EXTENSION_MAP: Record<string, CodeLanguage> = {
@@ -71,6 +77,9 @@ const EXTENSION_MAP: Record<string, CodeLanguage> = {
   css: 'css',
   scss: 'css',
   less: 'css',
+  java: 'java',
+  cs: 'csharp',
+  prisma: 'prisma',
 };
 
 /**

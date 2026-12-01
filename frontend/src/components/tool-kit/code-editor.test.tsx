@@ -5,8 +5,10 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { CodeEditor, detectLanguageFromFilename } from './CodeEditor';
 import { loadLanguageExtension } from './language-loaders';
+import { csharpStreamParser, javaStreamParser } from './languages/clike';
 import { csvStreamParser } from './languages/csv';
 import { envStreamParser } from './languages/env';
+import { prismaStreamParser } from './languages/prisma';
 import { tomlStreamParser } from './languages/toml';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -93,6 +95,62 @@ describe('custom stream tokenizers', () => {
     expect(tokens.some((t) => t.token === 'string' && t.text === '"Lovelace, Ada"')).toBe(true);
     expect(tokens.some((t) => t.token === 'bool' && t.text === 'true')).toBe(true);
   });
+
+  it('tokenizes Java keywords, annotations, types, strings, numbers, comments and text blocks', () => {
+    const tokens = tokenizeLines(
+      javaStreamParser,
+      [
+        '@Entity',
+        'public class User { // note',
+        '  private Long id = 42L;',
+        '  String s = "a\\"b";',
+        '  String t = """',
+        '  multi',
+        '  """;',
+        '  /* block',
+        '  end */ boolean ok = true;',
+        '}',
+      ].join('\n'),
+    );
+    const find = (text: string) => tokens.find((t) => t.text === text)?.token;
+    expect(find('@Entity')).toBe('meta');
+    expect(find('public')).toBe('keyword');
+    expect(find('User')).toBe('typeName');
+    expect(find('42L')).toBe('number');
+    expect(find('"a\\"b"')).toBe('string');
+    expect(find('// note')).toBe('comment');
+    expect(tokens.filter((t) => t.token === 'string').map((t) => t.text)).toContain('  multi');
+    expect(find('  end */')).toBe('comment');
+    expect(find('true')).toBe('atom');
+  });
+
+  it('tokenizes C# verbatim strings, preprocessor lines and keywords', () => {
+    const tokens = tokenizeLines(
+      csharpStreamParser,
+      ['#nullable enable', 'public string Path { get; set; } = @"C:\\x ""q""";', 'var n = 3.5m;'].join('\n'),
+    );
+    const find = (text: string) => tokens.find((t) => t.text === text)?.token;
+    expect(find('#nullable enable')).toBe('meta');
+    expect(find('string')).toBe('keyword');
+    expect(find('get')).toBe('keyword');
+    expect(find('@"C:\\x ""q"""')).toBe('string');
+    expect(find('3.5m')).toBe('number');
+  });
+
+  it('tokenizes Prisma blocks, fields, scalar types and attributes', () => {
+    const tokens = tokenizeLines(
+      prismaStreamParser,
+      ['model User {', '  id    Int     @id @default(autoincrement())', '  email String? @unique // c', '  posts Post[]', '}'].join('\n'),
+    );
+    const find = (text: string) => tokens.find((t) => t.text === text)?.token;
+    expect(find('model')).toBe('keyword');
+    expect(find('id')).toBe('propertyName');
+    expect(find('Int')).toBe('typeName');
+    expect(find('@id')).toBe('meta');
+    expect(find('@default')).toBe('meta');
+    expect(find('Post')).toBe('typeName');
+    expect(find('// c')).toBe('comment');
+  });
 });
 
 describe('loadLanguageExtension', () => {
@@ -103,6 +161,9 @@ describe('loadLanguageExtension', () => {
     expect(await loadLanguageExtension('env')).toBeDefined();
     expect(await loadLanguageExtension('toml')).toBeDefined();
     expect(await loadLanguageExtension('csv')).toBeDefined();
+    expect(await loadLanguageExtension('java')).toBeDefined();
+    expect(await loadLanguageExtension('csharp')).toBeDefined();
+    expect(await loadLanguageExtension('prisma')).toBeDefined();
   });
 });
 

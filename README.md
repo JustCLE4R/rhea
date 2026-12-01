@@ -41,9 +41,51 @@ Requires Node ≥ 22 and pnpm (`corepack enable` or `npm i -g pnpm`). Run everyt
 
 To target one package, use pnpm's filter, e.g. `pnpm --filter @utilix/frontend preview`.
 
+## Local testing with Docker
+
+Use this to test the full stack on your machine (Docker Desktop must be running). It layers
+[`deploy/docker-compose.local.yml`](deploy/docker-compose.local.yml) on top of the production file: a throwaway
+MySQL container replaces the server's aaPanel database, and the Media Downloader is switched on.
+**Never use the local file on the server.**
+
+First define a `dcl` ("docker compose local") helper in your shell, from the repo root:
+
+```bash
+# Git Bash (MSYS2 / UCRT64), WSL, macOS, Linux
+dcl() { docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.local.yml --profile worker "$@"; }
+```
+
+```powershell
+# PowerShell
+function dcl { docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.local.yml --profile worker @args }
+```
+
+To keep it across terminals, put the line in `~/.bashrc` (Bash) or `$PROFILE` (PowerShell); it uses
+relative paths, so run it from the repo root. Then, in either shell:
+
+```bash
+dcl up -d --build                       # build changed images + recreate only what changed
+dcl ps                                  # everything healthy? (migrate shows "Exited (0)")
+dcl logs -f tools-gateway backend worker
+dcl down                                # stop (add -v to wipe local MySQL data + downloaded files)
+```
+
+Open http://127.0.0.1:8080 and hard-refresh (Ctrl+Shift+R) after a rebuild. To rebuild only part of the stack:
+
+| You changed | Run |
+| --- | --- |
+| Frontend / tools / `shared/` | `dcl up -d --build tools-gateway` |
+| `deploy/nginx.conf` only (mounted, no rebuild needed) | `dcl restart tools-gateway` |
+| API code (`backend/src`) | `dcl up -d --build backend` |
+| Worker, yt-dlp version, `backend/Dockerfile` | `dcl up -d --build worker` |
+| Prisma schema / migrations | `dcl up -d --build migrate backend worker` |
+| A change that does not show up | `dcl build --no-cache <service>` then `dcl up -d` |
+
+For quick UI work without Docker, `pnpm dev` (http://localhost:5173) is faster.
+
 ## Deployment
 
-`tools-gateway` (Nginx) serves the static frontend build and reverse-proxies `/api/*` over the
+The command below is for the **server** (production). `tools-gateway` (Nginx) serves the static frontend build and reverse-proxies `/api/*` over the
 private `tools_net` Docker network to `backend` (`@utilix/backend`). Only `tools-gateway` binds a
 host port (`127.0.0.1:8080`), where host `cloudflared` routes `https://tools.yudistira.dev`.
 

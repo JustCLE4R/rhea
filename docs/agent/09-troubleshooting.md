@@ -122,6 +122,13 @@ V8, Firefox, and Safari word errors differently, and Safari omits positions. `js
 `locateJsonError` scanner for consistent line/column. Reuse that approach (copied, not imported)
 for other parsers.
 
+### 21b. A Web Worker fails to start only under `pnpm dev` (HTTP 504 "Outdated Optimize Dep")
+Symptom: a tool's worker errors immediately in dev (e.g. Image to SVG: "worker failed to start"), but the production
+build works. Cause: Vite's dependency scan does not follow `new Worker(new URL('./worker.ts', import.meta.url))`, so an
+npm package imported only from a worker is discovered late and re-optimized; the worker keeps importing the old `?v=`
+hash and gets a 504. Fix: add the package to `optimizeDeps.include` in `frontend/vite.config.ts` (done for
+`imagetracerjs`). Workers that import only local modules are unaffected. A dev-server restart clears it temporarily.
+
 ---
 
 ## Deployment

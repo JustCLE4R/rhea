@@ -6,10 +6,17 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // Dev only: Vite's dependency scan does not follow `new Worker(new URL(...))`, so npm packages
+  // imported only from Web Workers are discovered late, re-optimized, and the worker then requests a
+  // stale `?v=` hash (HTTP 504 "Outdated Optimize Dep") and fails to load. Pre-bundle them up front.
+  optimizeDeps: {
+    include: ['imagetracerjs'],
+  },
   server: {
     proxy: {
       '/api': {
-        target: 'http://127.0.0.1:3000',
+        // `pnpm dev` on the host → local API; the dev container (deploy/docker-compose.dev.yml) sets http://backend:3000.
+        target: process.env.VITE_API_PROXY_TARGET ?? 'http://127.0.0.1:3000',
         changeOrigin: true,
       },
     },

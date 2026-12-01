@@ -66,5 +66,17 @@ export async function loadLanguageExtension(
       const { css } = await import('@codemirror/lang-css');
       return css();
     }
+    case 'java': {
+      const { javaLanguage } = await import('./languages/clike');
+      return javaLanguage;
+    }
+    case 'csharp': {
+      const { csharpLanguage } = await import('./languages/clike');
+      return csharpLanguage;
+    }
+    case 'prisma': {
+      const { prismaLanguage } = await import('./languages/prisma');
+      return prismaLanguage;
+    }
   }
 }

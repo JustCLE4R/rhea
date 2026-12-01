@@ -23,6 +23,13 @@ are in `02-frontend-guide.md` §7; the bundle gotcha is in `09-troubleshooting.m
 
 Re-measure after platform changes and update this table.
 
+**Re-measured 2026-12-02** (sum of gzip sizes of the JS files referenced by `dist/index.html`, Vite kB = 1,000 bytes):
+commit `0551b27` (73 tools) **222.8 kB**; after the 14-tool batch (87 tools) **227.6 kB** — `index-*.js` 86.6 kB,
+`vendor-react` 67.4 kB, shared `FavoriteButton-*.js` 32.2 kB, `vendor-router` 25.9 kB, `preload-helper-*.js` 9.8 kB.
+The **220 kB budget was already exceeded before that batch**; growth per tool is ~0.3 kB (meta + icon), as planned.
+Follow-up: investigate the eager shared chunks (`FavoriteButton-*.js`, `preload-helper-*.js`) or split tool metadata
+so the dashboard budget holds at 100+ tools.
+
 ---
 
 ## 2. Budgets

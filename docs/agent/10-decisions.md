@@ -154,3 +154,30 @@ clients spoof their IP to Fastify (`trustProxy: true`). **Implies:** `set_real_i
 visitor's IP to platform CDNs. **Implies:** `GET /api/v1/media-downloader/thumbnails/:mediaId` in the API
 fetches only the yt-dlp-reported URL of a cached inspection through `infra/safe-fetch.ts` (pinned vetted
 IP, re-validated redirects, size cap, image sniffing); the CSP stays `img-src 'self' data: blob:`.
+
+### D28 — Sandbox pages with their own CSP for code execution and cross-origin requests (2026-12-02)
+**Why:** the app CSP (`script-src 'self'`, `connect-src 'self'`) correctly blocks inline/eval code and requests to other
+origins, which the JavaScript/TypeScript playgrounds and the API Request Builder need. Relaxing the app CSP would weaken
+every page. **Implies:** static pages `frontend/public/sandbox/js-runner.{html,js}` and `http-client.{html,js}` are loaded
+via `useSandboxFrame` in `<iframe sandbox="allow-scripts">` (opaque origin; never add `allow-same-origin`). nginx gives
+each page its own CSP: js-runner has `connect-src 'none'`, no eval, user code runs in a blob: Worker (killable on
+timeout); http-client may `connect-src http: https:` and sends no cookies/referrer. `$http_host` is listed beside
+`'self'` because `'self'` may not match for opaque-origin documents. The app CSP is unchanged.
+
+### D29 — New frontend dependencies, all loaded on demand (2026-12-02)
+`@dagrejs/dagre` (MIT, ER-diagram layout, own chunk), `sucrase` (MIT, TypeScript → JavaScript in the browser, ~45 kB gzip
+chunk; strips types without type-checking), `imagetracerjs` (Unlicense, raster → SVG tracing inside a Web Worker; local
+`imagetracerjs.d.ts` since it ships no types). None is reachable from the eager bundle.
+
+### D30 — Shared DDL parser in `@/lib/sql-ddl` and three more CodeEditor languages (2026-12-02)
+**Why:** the SQL→Entity generator and the Schema Visualizer both parse `CREATE TABLE`, and tools may not import each other.
+**Implies:** `frontend/src/lib/sql-ddl.ts` (pure, tested; MySQL/PostgreSQL/SQLite/SQL Server subset, never throws) is
+the single parser. `CodeLanguage` gained `java`, `csharp` and `prisma`, implemented as zero-dependency stream tokenizers
+(`components/tool-kit/languages/clike.ts`, `prisma.ts`) like TOML/CSV/env. `useJsRunner` + `ConsoleOutput`
+(`tool-kit/JsRunner.tsx`) and `@/lib/sandbox-console` serve the playground(s) (see D31).
+
+### D31 — TypeScript Playground removed (2026-12-02, user decision)
+**Why:** the user asked to remove it from the catalog. **Implies:** `frontend/src/tools/developer/typescript-playground/`
+and the `sucrase` dependency are gone (supersedes the sucrase part of D29). The shared sandbox runner (`useJsRunner`,
+`/sandbox/js-runner.*`) stays for the JavaScript Playground. Saved favorites/recents pointing at `typescript-playground`
+are dropped silently by `resolveToolIds`; the old URL shows the normal Not Found page. Don't re-add without asking.

@@ -68,11 +68,10 @@ CMD ["sh", "-c", "if [ -z \"$DATABASE_URL\" ]; then echo 'DATABASE_URL not set; 
 # ---------------------------------------------------------------------------
 FROM denoland/deno:bin-${DENO_VERSION} AS deno-bin
 
-FROM node:24-trixie-slim AS worker
+# Shared by the production `worker` and the dev `worker-dev` images (one place pins the media toolchain).
+FROM node:24-trixie-slim AS media-tools
 ARG YTDLP_VERSION
-ENV NODE_ENV=production \
-    LOG_LEVEL=info \
-    HOME=/tmp \
+ENV HOME=/tmp \
     DENO_DIR=/tmp/deno \
     XDG_CACHE_HOME=/tmp/cache \
     MEDIA_DOWNLOADER_YTDLP_PATH=/opt/yt-dlp/bin/yt-dlp \
@@ -94,6 +93,10 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/* /root/.cache
 
 COPY --from=deno-bin /deno /usr/local/bin/deno
+
+FROM media-tools AS worker
+ENV NODE_ENV=production \
+    LOG_LEVEL=info
 WORKDIR /app
 RUN mkdir -p /data/tmp/media-downloader && chown -R node:node /data /app
 
@@ -107,6 +110,31 @@ COPY --from=builder --chown=node:node /app/backend/dist ./backend/dist
 WORKDIR /app/backend
 USER node
 CMD ["node", "dist/worker.js"]
+
+# ---------------------------------------------------------------------------
+# Dev only (deploy/docker-compose.dev.yml): media toolchain + full backend deps (tsx, prisma CLI).
+# Sources are copied once and then kept in sync by `docker compose watch`; `tsx watch` reloads.
+# Runs as root so files synced by Compose Watch are always writable/readable.
+# ---------------------------------------------------------------------------
+FROM media-tools AS worker-dev
+ENV PNPM_HOME=/pnpm \
+    COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
+    NODE_ENV=development
+ENV PATH="$PNPM_HOME:$PATH"
+RUN corepack enable
+WORKDIR /app
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml tsconfig.base.json ./
+COPY shared/package.json ./shared/
+COPY backend/package.json ./backend/
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+    pnpm install --frozen-lockfile --filter "@utilix/backend..."
+COPY shared ./shared
+COPY backend ./backend
+RUN mkdir -p /data/tmp/media-downloader
+WORKDIR /app/backend
+RUN pnpm db:generate
+# Regenerate on start so a synced prisma/ change (sync+restart) is picked up.
+CMD ["sh", "-c", "pnpm db:generate && exec pnpm dev:worker"]
 
 # ---------------------------------------------------------------------------
 # Stage 5 (default): minimal non-root Node.js API runtime (no media binaries)

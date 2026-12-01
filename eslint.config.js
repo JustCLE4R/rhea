@@ -25,6 +25,12 @@ export default defineConfig([
     languageOptions: { globals: globals.node },
   },
 
+  // Static sandbox pages served from frontend/public (plain browser + worker scripts, not bundled).
+  {
+    files: ['frontend/public/sandbox/**/*.js'],
+    languageOptions: { globals: { ...globals.browser, ...globals.worker }, sourceType: 'script' },
+  },
+
   {
     files: ['**/*.{ts,tsx}'],
     extends: [js.configs.recommended, tseslint.configs.strict, tseslint.configs.stylistic],

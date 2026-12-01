@@ -78,7 +78,8 @@ Breadcrumb (Dashboard / Category / Tool), icon, `h1` name, description, category
 ```ts
 type CodeLanguage =
   | 'plain' | 'json' | 'sql' | 'xml' | 'html' | 'yaml' | 'toml'
-  | 'csv' | 'typescript' | 'javascript' | 'markdown' | 'env' | 'css';
+  | 'csv' | 'typescript' | 'javascript' | 'markdown' | 'env' | 'css'
+  | 'java' | 'csharp' | 'prisma';   // zero-dependency stream tokenizers (D30)
 type SqlEditorDialect = 'postgresql' | 'mysql' | 'sqlite' | 'sql';
 
 {
@@ -157,6 +158,16 @@ Keyboard accessible (Enter/Space opens the picker); re-selecting the same file w
 `{ toolId: string; toolName: string; variant?: 'icon' | 'labeled'; className?: string }`: reads and
 toggles the store; `aria-pressed`; stops click propagation (safe inside cards).
 
+### `useSandboxFrame` (`SandboxFrame.tsx`)
+`useSandboxFrame<TOut, TIn>(src, title) → { frame, ready, post(msg), subscribe(listener) → unsubscribe, reload() }`.
+Renders a hidden `<iframe sandbox="allow-scripts">` for one of the `/sandbox/*.html` pages (opaque origin, own CSP, D28),
+accepts messages only from that frame, and flips `ready` on `{ type: 'ready' }`. Render `frame` once in the tool.
+
+### `useJsRunner` / `ConsoleOutput` (`JsRunner.tsx`)
+`useJsRunner() → { frame, ready, status: 'idle' | 'running' | 'finished' | 'timeout' | 'stopped', durationMs, entries, errorLine, run(code, timeoutMs), stop(), clear() }`
+runs JavaScript in `/sandbox/js-runner.html` (Worker, no network/eval, time limit). `ConsoleOutput { entries; className? }`
+renders the console (`role="log"`, copy button). Used by the JavaScript Playground.
+
 ### `ToolErrorBoundary` / `ToolSkeleton` (used by `ToolHostPage`)
 `ToolErrorBoundary { children; toolName?: string; resetKey?: string }`: inline alert with the
 error message and a "Reset tool" button. It resets when `resetKey` changes and detects chunk-load
@@ -199,6 +210,8 @@ variants: `default, destructive, outline, secondary, ghost, link`. `SelectTrigge
 | `@/lib/site` | `SITE_NAME` (`'Utilix'`), the single place to rebrand (plus `<title>` in `index.html`) |
 | `@/lib/pdf-thumbnails` | `renderPdfThumbnails(opts) → Promise<RenderPdfThumbnailsOutcome>`, `renderSinglePdfPage(bytes, pageNumber, opts?)`, `computePreviewScale(wPt, hPt, maxPx?)`, `revokePreviewUrls(urls)`, `DEFAULT_THUMBNAIL_MAX_PAGES` (dynamically imports `pdfjs-dist` + local Vite worker on demand; never imported by app shell) |
 | `@/lib/api-client` | `apiFetch<T>(path, schema: ZodType<T>, init?) → Promise<T>`: same-origin `/api/v1` + path, parses JSON with `schema`; non-2xx throws `ApiError` (`.problem: ProblemDetails`). Phase 4+ |
+| `@/lib/sql-ddl` | `parseDdl(sql) → { tables: DdlTable[]; errors: { message, line }[] }` (CREATE TABLE + ALTER TABLE ADD FK/PK; MySQL/PostgreSQL/SQLite/SQL Server subset; never throws), `columnKind(column) → ColumnKind`, `stripSqlComments`, `SAMPLE_DDL`, `MAX_DDL_LENGTH` |
+| `@/lib/sandbox-console` | `formatSerialized(value)`, `formatConsoleArgs(args)`, `appendConsoleEntry(entries, entry)` (caps at `MAX_CONSOLE_ENTRIES`), types `SerializedValue`, `ConsoleEntry`, `ConsoleLevel` — formats values posted by `/sandbox/js-runner.js` |
 
 ---
 
