@@ -23,6 +23,8 @@ recipe with `pnpm check`.
 5. `pnpm check`, then confirm the chunk: `ls frontend/dist/assets | grep jwt-decoder`.
 6. Smoke test: `pnpm dev`, open `http://localhost:5173/tools/jwt-decoder`, try light/dark and a narrow window.
 7. Tick it in `06-roadmap-and-tasks.md` if it was on the backlog.
+8. Run `pnpm readme:catalog` to regenerate the README tool catalog and counts (the one allowed change
+   outside the tool folder; it rewrites only generated parts of `README.md`).
 
 Do **not** touch the router, sidebar, dashboard, search, or registry; they pick the tool up automatically.
 

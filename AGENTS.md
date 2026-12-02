@@ -73,7 +73,8 @@ the specific doc in `docs/agent/` that the [task router](#5-task-router) points 
 │   └── skills/                       #   rhea-tool-builder, rhea-backend-dev, rhea-deploy-ops
 ├── docs/
 │   ├── agent/                        # Binding specs + reference (see task router)
-│   └── prompts/                      # Copy-paste prompts (add tool, start phases)
+│   ├── prompts/                      # Copy-paste prompts (add tool, start phases)
+│   └── assets/                       # README hero/divider SVGs (animated, GitHub-safe; docker-ignored)
 │
 ├── package.json                      # Root scripts (pnpm -r) + repo-wide devDeps: TypeScript, ESLint
 ├── pnpm-workspace.yaml               # Packages: frontend, shared, backend
@@ -82,6 +83,7 @@ the specific doc in `docs/agent/` that the [task router](#5-task-router) points 
 ├── eslint.config.js                  # ONE flat config for the repo, with per-package sections
 ├── eslint-rules/tool-boundaries.js   # Custom rule: tool isolation / meta.ts / logic.ts purity
 ├── scripts/create-tool.mjs           # `pnpm create-tool <slug> --category <cat>` scaffolder
+├── scripts/readme-catalog.mjs        # `pnpm readme:catalog`: README tool catalog from every meta.ts
 ├── .vscode/                          # Editor: workspace TypeScript SDK, ESLint flat config
 ├── .github/workflows/ci.yml          # GitHub Actions CI (`pnpm check` + Compose & Docker image builds)
 ├── .dockerignore                     # Docker build context = repo root
@@ -121,6 +123,7 @@ Toolchain: **Node ≥ 22**, **pnpm 12** (pinned via `packageManager`; use `corep
 | `pnpm build` | Build every package (frontend → `frontend/dist/`) |
 | **`pnpm check`** | **typecheck + lint + test + build. Must pass before finishing ANY task.** |
 | `pnpm create-tool <slug> --name "…" --category <cat>` | Scaffold a new tool |
+| `pnpm readme:catalog` | Regenerate the README tool catalog + counts from every `meta.ts` (run after adding/removing a tool) |
 | `pnpm --filter @rhea/frontend <script>` | Run one package's script (e.g. `preview`, `test:watch`) |
 | `pnpm --filter @rhea/frontend exec vitest run <path>` | Run a subset of frontend tests |
 

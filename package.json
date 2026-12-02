@@ -14,7 +14,8 @@
     "lint:fix": "eslint . --fix",
     "test": "pnpm -r --if-present test",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build",
-    "create-tool": "node scripts/create-tool.mjs"
+    "create-tool": "node scripts/create-tool.mjs",
+    "readme:catalog": "node scripts/readme-catalog.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
