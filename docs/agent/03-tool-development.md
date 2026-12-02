@@ -95,7 +95,8 @@ export default function JsonFormatterTool() {           // default export, named
   );
 }
 ```
-- Always wrap in `<ToolPageShell meta={toolMeta}>` (import `toolMeta` from `./meta`; that's allowed).
+- Always wrap in `<ToolPageShell meta={toolMeta}>` (import `toolMeta` from `./meta`; that's allowed). Its children are
+  stacked with `gap-6`, so pass sections as siblings; don't add top-level `mt-*`/`mb-*` margins for spacing.
 - **Use `CodeEditor` for code, markup, and structured config:** any panel editing or displaying JSON, SQL, XML/SVG, HTML, YAML, TOML, CSV, TypeScript, JavaScript, Markdown, `.env`, or CSS must use `@/components/tool-kit/CodeEditor` with the matching `language` prop (and pass `errorLine` when the parser reports a 1-based line number). Keep `CodeTextarea` for plain, unstructured text only. Never import `@codemirror/*` directly in `meta.ts` or app shell files — rely on `CodeEditor`'s dynamic `language-loaders.ts`.
 - State is local. Derive outputs with `useMemo`. If an output must be regenerated (randomness),
   do it **in the event handler** that changes the options, never with `setState` inside `useEffect`

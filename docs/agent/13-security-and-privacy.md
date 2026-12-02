@@ -96,6 +96,7 @@ changes whenever the inline theme script in `frontend/index.html` changes: regen
 - Only the gateway publishes a host port (`0.0.0.0:2222`); `backend`, `worker`, and `redis` publish none.
 - Never connect to, migrate, or modify the host's `minecraft` MySQL database. Use `tools_db` / `tools_user` only.
 - Heavy or worker endpoints sit behind Cloudflare Access before they're exposed (Phase 5).
+- Persistent public-content endpoints (URL Shortener creation/management, `/api/v1/url-shortener/*`) sit behind Cloudflare Access; the public `/s/*` redirects stay open but are rate-limited, `no-store` and `no-referrer` (`10` D33).
 
 ---
 

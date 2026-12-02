@@ -214,3 +214,42 @@ dcd down                   # stop (add -v to wipe MySQL data + downloaded files)
 ```
 Open http://localhost:5173 (stop any host `pnpm dev` first, same port). Verified 2026-12-02: API, `/api` proxy,
 `/sandbox/*` pages, worker engines (yt-dlp/ffmpeg/Deno), and watch sync → Vite/tsx reload for frontend, backend and shared.
+
+## 9. URL Shortener (`/api/v1/url-shortener/*` + public `/s/<code>`, `10` D33)
+
+Links live in `short_links` (`tools_db`); the one-shot `migrate` container applies
+`20261202000000_url_shortener`. Off by default. Needs `DATABASE_URL`; `REDIS_URL` (set by Compose) is
+optional and shares rate-limit counters. No worker or `--profile` needed.
+
+### First-time setup on the server
+1. **Cloudflare Access first.** Create an Access application for
+   `tools.yudistira.dev/api/v1/url-shortener/*` (creation, stats, delete). **Do not** protect `/s/*`:
+   redirects must stay public. The tool page itself stays public; when a request is blocked by Access it
+   shows a "Sign in (new tab)" button that opens `/api/v1/url-shortener/health`, which triggers the
+   Access login and sets the cookie for later API calls.
+2. **`backend/.env`:** `URL_SHORTENER_ENABLED=true` (+ the existing `DATABASE_URL`). Optional:
+   `URL_SHORTENER_SITE_HOSTS` (default `tools.yudistira.dev`; the request `Host` is always added),
+   `URL_SHORTENER_RATE_LIMIT_CREATE` / `_MANAGE` / `_REDIRECT` / `_WINDOW_SECONDS` (10 / 30 / 120 per 60 s per IP).
+3. `git pull && docker compose -f deploy/docker-compose.yml up -d --build` (rebuilds the gateway for the
+   new `location /s/`, runs `migrate`, restarts `backend`).
+
+### Smoke check
+```bash
+B=http://127.0.0.1:2222/api/v1/url-shortener   # from the server (bypasses Access, which sits at Cloudflare)
+curl -s $B/health                                                           # {"status":"ok",...}
+curl -s -X POST $B/links -H 'host: tools.yudistira.dev' -H 'content-type: application/json' \
+  -d '{"url":"https://example.com/","expiresIn":"1h"}'                      # 201 {code, shortPath, ownerToken, ...}
+curl -sI http://127.0.0.1:2222/s/<code> | grep -iE '^HTTP|^location|^referrer-policy|^cache-control'
+#   302, location: https://example.com/, referrer-policy: no-referrer, cache-control: no-store
+curl -s -X POST $B/links -H 'content-type: application/json' -d '{"url":"javascript:alert(1)"}' | jq .code   # INVALID_URL
+curl -s -X POST $B/links -H 'content-type: application/json' -d '{"url":"http://10.0.0.1/"}' | jq .code      # PRIVATE_URL_NOT_ALLOWED
+curl -s -X DELETE $B/links/<code> -H 'x-owner-token: <ownerToken>'          # {"code":"…","deleted":true}; /s/<code> → 404
+curl -s -H 'accept: text/html' -D - http://127.0.0.1:2222/s/<code> | grep -iE '^HTTP|^content-type|^content-security'
+#   404, text/html (themed page), exactly ONE content-security-policy header (from the backend)
+```
+
+### Operations
+- **Revoke an abusive link** (no owner token needed): `DELETE FROM short_links WHERE code = '<code>';` as
+  `tools_user` on `tools_db` (never the `minecraft` DB). Redirects are `no-store`, so it stops at once.
+- **Disable quickly:** `URL_SHORTENER_ENABLED=false` → `docker compose … up -d backend`. `/s/*` then answers 503.
+- Expired links stay in the table (owners can still see stats; `/s/` answers 410). Purging old rows is a follow-up.

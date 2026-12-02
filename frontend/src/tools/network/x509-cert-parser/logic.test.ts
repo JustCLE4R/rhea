@@ -17,7 +17,7 @@ describe('x509-cert-parser logic', () => {
     expect(res.cert.serialNumberHex).toBe('04:A1:B2:C3:D4:E5');
     expect(res.cert.subjectFields).toEqual({
       C: 'US',
-      O: 'Utilix Lab',
+      O: 'Utilix Lab', // encoded in the fixture certificate (predates the Rhea rename)
       CN: 'tools.yudistira.dev',
     });
     expect(res.cert.selfIssued).toBe(true);

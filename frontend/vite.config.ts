@@ -19,6 +19,12 @@ export default defineConfig({
         target: process.env.VITE_API_PROXY_TARGET ?? 'http://127.0.0.1:3000',
         changeOrigin: true,
       },
+      // URL Shortener redirects (nginx `location /s/` in production). Prefix match: `/s/` never
+      // matches `/src/` or `/sandbox/`.
+      '/s/': {
+        target: process.env.VITE_API_PROXY_TARGET ?? 'http://127.0.0.1:3000',
+        changeOrigin: true,
+      },
     },
   },
   resolve: {

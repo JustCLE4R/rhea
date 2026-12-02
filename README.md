@@ -12,8 +12,8 @@
 
 <br>
 
-[![CI](https://img.shields.io/github/actions/workflow/status/JustCLE4R/utilix/ci.yml?branch=main&style=flat-square&label=CI&logo=githubactions&logoColor=white&labelColor=18181b)](.github/workflows/ci.yml)
-![Tools](https://img.shields.io/badge/tools-86-7c3aed?style=flat-square&labelColor=18181b)
+[![CI](https://img.shields.io/github/actions/workflow/status/JustCLE4R/rhea/ci.yml?branch=main&style=flat-square&label=CI&logo=githubactions&logoColor=white&labelColor=18181b)](.github/workflows/ci.yml)
+![Tools](https://img.shields.io/badge/tools-87-7c3aed?style=flat-square&labelColor=18181b)
 ![Local-first](https://img.shields.io/badge/privacy-local--first-10b981?style=flat-square&labelColor=18181b)
 ![Self-hosted](https://img.shields.io/badge/self--hosted-Docker-7c3aed?style=flat-square&logo=docker&logoColor=white&labelColor=18181b)
 <br>
@@ -28,7 +28,7 @@
 
 A self-hosted collection of fast, private mini-tools at **`tools.yudistira.dev`**, built to grow to
 100+ tools without turning into a tightly coupled monolith.<br>
-**85 tools run entirely in your browser**; one server tool (Media Downloader) uses a same-origin Fastify 5 API.
+**85 tools run entirely in your browser**; two server tools (Media Downloader, URL Shortener) use a same-origin Fastify 5 API.
 
 </div>
 
@@ -44,7 +44,7 @@ A self-hosted collection of fast, private mini-tools at **`tools.yudistira.dev`*
 <td width="50%" valign="top">
 
 ### 🔒 Local-first privacy
-**85 of 86 tools never send your data anywhere.** They run in the browser with Web Crypto,
+**85 of 87 tools never send your data anywhere.** They run in the browser with Web Crypto,
 Canvas, Web Workers, `pdf-lib` and `pdfjs-dist` (bundled locally, no CDN). Code execution and
 cross-origin requests go through opaque-origin `/sandbox/*` iframes.
 
@@ -61,10 +61,10 @@ every tool ships as its own lazy chunk.
 <tr>
 <td width="50%" valign="top">
 
-### ⚙️ Server-backed heavy jobs
+### ⚙️ Server-backed tools
 Fastify 5 + BullMQ on Redis + Prisma 7 on MySQL 8. The Media Downloader worker runs `yt-dlp`, `ffmpeg`
-and Deno behind an in-process **SSRF egress proxy** (public IPs only). Off by default
-(`MEDIA_DOWNLOADER_ENABLED`).
+and Deno behind an in-process **SSRF egress proxy** (public IPs only); the URL Shortener serves public
+`/s/<code>` redirects. Both are off by default (`MEDIA_DOWNLOADER_ENABLED`, `URL_SHORTENER_ENABLED`).
 
 </td>
 <td width="50%" valign="top">
@@ -90,7 +90,7 @@ Backend, worker and Redis publish **zero** host ports.
   <img alt="Generators & Security: 15" src="https://img.shields.io/badge/Generators%20%26%20Security-15-7c3aed?style=flat-square&labelColor=18181b">
   <img alt="Image: 13" src="https://img.shields.io/badge/Image-13-7c3aed?style=flat-square&labelColor=18181b">
   <img alt="PDF: 10" src="https://img.shields.io/badge/PDF-10-7c3aed?style=flat-square&labelColor=18181b">
-  <img alt="Network & Sysadmin: 7" src="https://img.shields.io/badge/Network%20%26%20Sysadmin-7-7c3aed?style=flat-square&labelColor=18181b">
+  <img alt="Network & Sysadmin: 8" src="https://img.shields.io/badge/Network%20%26%20Sysadmin-8-7c3aed?style=flat-square&labelColor=18181b">
   <img alt="Media: 1" src="https://img.shields.io/badge/Media-1-10b981?style=flat-square&labelColor=18181b">
 </p>
 
@@ -215,7 +215,7 @@ Backend, worker and Redis publish **zero** host ports.
 </details>
 
 <details>
-<summary><b>🌐 Network & Sysadmin</b> · 7 tools</summary>
+<summary><b>🌐 Network & Sysadmin</b> · 8 tools</summary>
 
 | Tool | Runs | What it does |
 | --- | --- | --- |
@@ -224,6 +224,7 @@ Backend, worker and Redis publish **zero** host ports.
 | **IPv4 / CIDR Subnet Calculator**<br><sub><code>cidr-subnet-calculator</code></sub> | `Browser` | Calculate IPv4 network/broadcast ranges, usable hosts, masks, binary bits, and subnet splits. |
 | **IPv6 Address Compressor & Expander**<br><sub><code>ipv6-converter</code></sub> | `Browser` | Validate, expand to 32 hex digits, and RFC 5952-compress IPv6 addresses with BigInt subnet ranges. |
 | **Linux chmod Permissions Calculator**<br><sub><code>chmod-calculator</code></sub> | `Browser` | Interactive 3×3 rwx permission matrix with octal, symbolic, special bits (setuid/setgid/sticky), and chmod commands. |
+| **URL Shortener**<br><sub><code>url-shortener</code></sub> | **`Server`** | Turn long links into short /s/ URLs with an optional custom alias, expiry and click counts. |
 | **User-Agent Inspector**<br><sub><code>user-agent-parser</code></sub> | `Browser` | Parse browser, rendering engine, OS, device type, and CPU architecture from User-Agent strings. |
 | **X.509 PEM Certificate Parser**<br><sub><code>x509-cert-parser</code></sub> | `Browser` | Decode PEM X.509 certificates locally: Subject, Issuer, SANs, validity, keys, and SHA-256 fingerprint. |
 
@@ -257,7 +258,7 @@ flowchart LR
 
   gw --> spa
   gw --> sbx
-  gw -->|"/api/*"| api
+  gw -->|"/api/* · /s/* redirects"| api
 
   subgraph net["tools_net · zero host ports"]
     api["@rhea/backend<br/>Fastify 5"]
@@ -393,8 +394,8 @@ curl -s http://127.0.0.1:2222/tools/json-formatter | head -n 5   # SPA fallback 
 
 Both `frontend/Dockerfile` and `backend/Dockerfile` build from the repo root (both consume `shared/`).
 `deploy/nginx.conf` is mounted read-only by compose, giving hashed `/assets/` an immutable cache,
-keeping `index.html` uncached, enforcing `Content-Security-Policy`, and proxying `/api/` to
-`http://backend:3000`. See [`docs/agent/05-deployment-and-infra.md`](docs/agent/05-deployment-and-infra.md).
+keeping `index.html` uncached, enforcing `Content-Security-Policy`, and proxying `/api/` and the URL Shortener's
+`/s/` redirects to `http://backend:3000`. See [`docs/agent/05-deployment-and-infra.md`](docs/agent/05-deployment-and-infra.md).
 
 </details>
 
@@ -421,6 +422,22 @@ The `redis` and `worker` services are opt-in behind `--profile worker` and publi
    ```
 
 Smoke checks, yt-dlp updates and operations: [`docs/agent/05-deployment-and-infra.md` §8](docs/agent/05-deployment-and-infra.md#8-media-downloader---profile-worker) and [`docs/agent/17-media-downloader.md`](docs/agent/17-media-downloader.md).
+
+</details>
+
+<details>
+<summary><b>🔗 Enabling the URL Shortener (<code>URL_SHORTENER_ENABLED</code>)</b></summary>
+
+<br>
+
+Links are stored in `short_links` (`tools_db`, applied by the `migrate` container) and redirect publicly at
+`/s/<code>` with `302`, `Referrer-Policy: no-referrer` and `Cache-Control: no-store`. No worker profile is needed.
+
+1. Put `/api/v1/url-shortener/*` behind **Cloudflare Access** (keep `/s/*` public): a public shortener attracts phishing.
+2. Set `URL_SHORTENER_ENABLED=true` in `backend/.env` (next to the existing `DATABASE_URL`).
+3. `docker compose -f deploy/docker-compose.yml up -d --build` (rebuilds the gateway for `location /s/`).
+
+Rate limits, smoke checks and revoking abusive links: [`docs/agent/05-deployment-and-infra.md` §9](docs/agent/05-deployment-and-infra.md#9-url-shortener-apiv1url-shortener--public-scode-10-d33).
 
 </details>
 

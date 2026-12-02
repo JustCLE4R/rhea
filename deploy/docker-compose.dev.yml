@@ -21,6 +21,7 @@ x-dev-env: &dev-env
   DATABASE_URL: mysql://tools_user:tools_local_password@mysql:3306/tools_db
   REDIS_URL: redis://redis:6379
   MEDIA_DOWNLOADER_ENABLED: "true"
+  URL_SHORTENER_ENABLED: "true"
   MEDIA_DOWNLOADER_STORAGE_PATH: /data/tmp/media-downloader
 
 x-dev-image: &dev-image

@@ -89,7 +89,9 @@ export function ToolPageShell({ meta, children, actions, onReset }: ToolPageShel
         </div>
       </header>
 
-      <div className="min-w-0">{children}</div>
+      {/* Direct children are stacked with a consistent gap, so tools can pass sections as siblings
+          without their own wrapper (and never end up glued together). */}
+      <div className="flex min-w-0 flex-col gap-6">{children}</div>
     </div>
   );
 }

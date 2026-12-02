@@ -156,7 +156,7 @@ export default function ImageToSvgTool() {
 
   return (
     <ToolPageShell meta={toolMeta} onReset={reset}>
-      <FileDropzone accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" maxSizeBytes={MAX_FILE_BYTES} onFilesSelected={(files) => void onFile(files)} label="Drop an image to vectorize" hint="PNG, JPEG, WebP, GIF or BMP · up to 20 MB · logos and icons work best" />
+      <FileDropzone accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" maxSizeBytes={MAX_FILE_BYTES} onFilesSelected={(files) => void onFile(files)} label="Drop an image to vectorize" hint="PNG, JPEG, WebP, GIF or BMP · logos and icons work best" />
 
       <OptionsBar>
         <SelectOption label="Colors" value={String(settings.colors)} options={COLOR_OPTIONS.map((c) => ({ value: String(c), label: String(c) }))} onValueChange={(v) => set({ colors: Number(v) })} triggerClassName="w-20" />

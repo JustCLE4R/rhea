@@ -72,8 +72,35 @@ export const envSchema = z
         }
         return ports;
       }),
+
+    // --- URL Shortener (`/api/v1/url-shortener/*` + public `/s/:code`) ----------------------------
+    URL_SHORTENER_ENABLED: bool(false),
+    /** Hosts that serve `/s/*` (comma list). Targets on these hosts under `/s/` are redirect loops. */
+    URL_SHORTENER_SITE_HOSTS: z
+      .string()
+      .default('tools.yudistira.dev')
+      .transform((value) =>
+        value
+          .split(',')
+          .map((h) => h.trim().toLowerCase().replace(/\.$/, ''))
+          .filter((h) => h !== ''),
+      ),
+    /** Link creations per window per IP. */
+    URL_SHORTENER_RATE_LIMIT_CREATE: int(10, 1, 10_000),
+    /** Stats/delete requests per window per IP. */
+    URL_SHORTENER_RATE_LIMIT_MANAGE: int(30, 1, 10_000),
+    /** `/s/:code` redirects per window per IP (slows down code enumeration). */
+    URL_SHORTENER_RATE_LIMIT_REDIRECT: int(120, 1, 100_000),
+    URL_SHORTENER_RATE_LIMIT_WINDOW_SECONDS: int(60, 1, 86_400),
   })
   .superRefine((env, ctx) => {
+    if (env.URL_SHORTENER_ENABLED) {
+      if (!env.DATABASE_URL) {
+        ctx.addIssue({ code: 'custom', path: ['DATABASE_URL'], message: 'DATABASE_URL is required when URL_SHORTENER_ENABLED=true.' });
+      } else if (/\/minecraft(\?|$)/i.test(env.DATABASE_URL)) {
+        ctx.addIssue({ code: 'custom', path: ['DATABASE_URL'], message: 'DATABASE_URL must never point at the minecraft database.' });
+      }
+    }
     if (!env.MEDIA_DOWNLOADER_ENABLED) return;
     if (!env.DATABASE_URL) {
       ctx.addIssue({ code: 'custom', path: ['DATABASE_URL'], message: 'DATABASE_URL is required when MEDIA_DOWNLOADER_ENABLED=true.' });

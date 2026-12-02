@@ -73,6 +73,8 @@ There is no barrel file.
 Breadcrumb (Dashboard / Category / Tool), icon, `h1` name, description, category badge,
 `ExecutionModeBadge variant="long"`, then `actions`, a Reset button (if `onReset`), and the labeled
 `FavoriteButton`. Sets `document.title` to `"<name> · Tools"` and restores it on unmount.
+`children` render in a `flex flex-col gap-6` container, so sibling sections (options bar, alerts, results)
+are spaced automatically; a tool may still pass one wrapper with its own gap.
 
 ### `CodeEditor`
 ```ts
@@ -253,6 +255,14 @@ expect(await screen.findByRole('heading', { level: 1, name: 'JSON Formatter & Va
 | `createMediaJobResponseSchema` | `{ jobId, accessToken, status }` (202) |
 | `mediaJobStatusSchema` / `mediaJobSchema` / `MediaJob` | `queued \| inspecting \| downloading \| processing \| completed \| failed \| cancelled \| expired`; job DTO with progress, bytes, speed, eta, fileName/fileSize/mimeType, error {code, message}, timestamps |
 | `mediaPlatformsResponseSchema`, `mediaDownloaderHealthSchema` | `GET /media-downloader/platforms`, `GET /media-downloader/health` |
+| `URL_SHORTENER_BASE`, `SHORT_LINK_PATH_PREFIX`, `SHORT_LINK_OWNER_TOKEN_HEADER` | `'/url-shortener'` (under `API_BASE_PATH`), `'/s/'` (public redirect, outside `/api`), `'x-owner-token'` |
+| `SHORT_CODE_PATTERN`, `SHORT_CODE_ALPHABET`, `SHORT_CODE_LENGTH`, `SHORT_LINK_TARGET_MAX_LENGTH` | Codes are lowercase `a-z0-9-`, 3–32 chars, no leading/trailing/double `-`; random codes are 8 chars from a look-alike-free alphabet; targets ≤ 2048 chars |
+| `urlShortenerErrorCodeSchema` / `UrlShortenerErrorCode` | `INVALID_REQUEST`, `INVALID_URL`, `PRIVATE_URL_NOT_ALLOWED`, `SELF_REFERENCE_NOT_ALLOWED`, `INVALID_ALIAS`, `ALIAS_TAKEN` (409), `LINK_NOT_FOUND` (404), `LINK_EXPIRED` (410), `RATE_LIMITED`, `SERVICE_DISABLED`, `INTERNAL_ERROR` |
+| `shortLinkExpirySchema` / `SHORT_LINK_EXPIRY_MS` | `never \| 1h \| 1d \| 7d \| 30d \| 90d \| 365d` and their durations (`null` = never) |
+| `createShortLinkRequestSchema` / `CreateShortLinkRequest` | `{ url, alias?, expiresIn (default 'never') }` → `POST /url-shortener/links` (201); empty alias = random code |
+| `shortLinkSchema` / `ShortLink` | `{ code, shortPath, targetUrl, createdAt, expiresAt, clickCount, expired }` (`GET /url-shortener/links/:code` with `x-owner-token`) |
+| `createShortLinkResponseSchema` | `ShortLink` + `ownerToken` (returned once; only its SHA-256 is stored) |
+| `deleteShortLinkResponseSchema`, `urlShortenerHealthSchema` | `{ code, deleted: true }` (`DELETE /url-shortener/links/:code`); `{ status: 'ok' \| 'disabled', timestamp }` (`GET /url-shortener/health`) |
 
 Rules: Zod + TypeScript only; no React, no Node-only APIs (ESLint-enforced). Shipped as TS source
 (`exports: "./src/index.ts"`); consumers compile it.

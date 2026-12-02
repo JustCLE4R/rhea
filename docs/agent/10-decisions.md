@@ -191,3 +191,24 @@ not bind mounts: no Windows file-event or `node_modules` platform problems. **De
 publishes `127.0.0.1:5173` (loopback only); backend, worker, MySQL and Redis publish nothing. The "only the gateway
 publishes a host port" rule still holds for `deploy/docker-compose.yml`. Dev images run as root and use dummy
 credentials; never deploy them.
+
+### D33 — URL Shortener: server-sync tool with public `/s/:code` redirects (2026-12-02, user request)
+**Why:** short links need a server-side redirect that works for anyone, so this is Rhea's first
+`server-sync` tool with persistent data. **Implies:**
+- **Routing:** redirects live at `/s/:code` (Fastify root route + nginx `location /s/` + Vite dev proxy `/s/`),
+  never under `/tools/*`, `/category/*`, `/sandbox/*` or `/api/*`. Management is `/api/v1/url-shortener/*`.
+- **Responses:** `302` with `Referrer-Policy: no-referrer`, `Cache-Control: no-store` (deletions/expiry take effect
+  immediately) and `X-Robots-Tag: noindex`; expired → `410 LINK_EXPIRED`, unknown/deleted → `404`. Browsers
+  (`Accept: text/html`) get a themed, self-contained HTML page for 404/410/429/503/500
+  (`url-shortener/error-page.ts`, follows the saved light/dark theme); API clients keep problem+json. The page
+  is allowed by its own CSP with SHA-256 hashes of its one inline style + theme script (no `unsafe-inline`),
+  sent by the backend on every `/s/*` response, so nginx must **not** add a CSP in `location /s/`.
+- **Data:** `short_links` (Prisma 7, `tools_db`), codes stored lowercase (case-insensitive; avoids MySQL `_ci`
+  collation surprises), clicks incremented with an atomic SQL `increment`. No accounts: a one-time owner token
+  (24 random bytes) is returned once and stored only as SHA-256; wrong token and unknown code are both 404.
+- **Abuse controls:** creation/management behind Cloudflare Access (infra, `05` §9) + per-IP rate limits
+  (create/manage/redirect) + owner deletion; `clientKey` = SHA-256 of the creator IP for investigations.
+- **Targets:** http(s) only, no credentials, default ports only, public DNS answers only (reuses
+  `infra/net-guard`), and no `/s/` URLs on this site's hosts (percent-decoded) to prevent redirect loops.
+- **Rate limiter:** `@fastify/rate-limit` is now registered once in `buildApp` for any module that needs it,
+  with a generic `RATE_LIMITED` problem; `rateLimitRedis` moved to the top level of `AppDependencies`.

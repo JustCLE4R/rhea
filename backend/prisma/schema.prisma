@@ -69,3 +69,23 @@ model MediaDownloadJob {
   @@index([createdAt])
   @@map("media_download_jobs")
 }
+
+/// One URL Shortener link, served publicly at `/s/<code>` (302). Codes are stored lowercase.
+/// No userId: Rhea has no accounts. Management (stats, delete) uses a one-time owner token,
+/// stored only as its SHA-256.
+model ShortLink {
+  id             Int       @id @default(autoincrement())
+  code           String    @unique @db.VarChar(32)
+  targetUrl      String    @db.VarChar(2048)
+  ownerTokenHash String    @db.Char(64)
+  /// SHA-256 of the creator's IP (abuse investigation only; never the raw IP).
+  clientKey      String    @db.Char(64)
+  clickCount     Int       @default(0)
+  createdAt      DateTime  @default(now()) @db.DateTime(3)
+  /// Null = never expires. Expired links answer 410 and are never redirected.
+  expiresAt      DateTime? @db.DateTime(3)
+
+  @@index([expiresAt])
+  @@index([clientKey, createdAt])
+  @@map("short_links")
+}
