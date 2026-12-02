@@ -7,9 +7,9 @@ Copy everything below the line. Only use this when you are ready to start the ba
 Read `AGENTS.md`, `docs/agent/04-backend-and-database.md` (entire file, especially §5 "Phase 4
 integration checklist"), `docs/agent/05-deployment-and-infra.md`, and `docs/agent/10-decisions.md`.
 
-Implement Phase 4 in `backend/` as the `@utilix/backend` workspace package:
+Implement Phase 4 in `backend/` as the `@rhea/backend` workspace package:
 1. Follow `04` §5 steps 1–10 in order (package, workspace entry, tsconfig, root ESLint section,
-   contracts in `@utilix/shared`, frontend wiring through `apiFetch`, Dockerfile with a repo-root
+   contracts in `@rhea/shared`, frontend wiring through `apiFetch`, Dockerfile with a repo-root
    context, compose `backend` profile, nginx `/api/` block, docs).
 2. Scope for this phase: Fastify 5 bootstrap with graceful shutdown, Zod-validated env
    (`config/env.ts`), `GET /api/v1/health` (with a DB check), the RFC 9457 error handler, helmet and

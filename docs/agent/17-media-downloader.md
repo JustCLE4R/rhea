@@ -65,7 +65,7 @@ Browser ──/api/v1/media-downloader/*──▶ tools-gateway (nginx) ──�
 ## 2. REST API (`/api/v1/media-downloader`)
 
 Success bodies are bare JSON objects (project convention, no envelope). Errors are RFC 9457
-`application/problem+json` with a machine-readable `code` (§4). Schemas: `@utilix/shared`.
+`application/problem+json` with a machine-readable `code` (§4). Schemas: `@rhea/shared`.
 
 | Method & path | Auth | Purpose |
 | --- | --- | --- |

@@ -12,7 +12,7 @@ ARG YTDLP_VERSION=2026.10.26
 ARG DENO_VERSION=2.9.6
 
 # ---------------------------------------------------------------------------
-# Stage 1: compile TypeScript + @utilix/shared + generated Prisma client into dist/
+# Stage 1: compile TypeScript + @rhea/shared + generated Prisma client into dist/
 # ---------------------------------------------------------------------------
 FROM node:24-alpine AS builder
 ENV PNPM_HOME=/pnpm \
@@ -25,12 +25,12 @@ COPY package.json pnpm-workspace.yaml pnpm-lock.yaml tsconfig.base.json ./
 COPY shared/package.json ./shared/
 COPY backend/package.json ./backend/
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm install --frozen-lockfile --filter "@utilix/backend..."
+    pnpm install --frozen-lockfile --filter "@rhea/backend..."
 
 COPY shared ./shared
 COPY backend ./backend
 # `build` runs `prisma generate` first (the generated client is git-ignored).
-RUN pnpm --filter @utilix/backend build
+RUN pnpm --filter @rhea/backend build
 
 # ---------------------------------------------------------------------------
 # Stage 2: install production-only runtime dependencies (no devDependencies).
@@ -48,7 +48,7 @@ COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY shared/package.json ./shared/
 COPY backend/package.json ./backend/
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm install --prod --frozen-lockfile --filter "@utilix/backend..."
+    pnpm install --prod --frozen-lockfile --filter "@rhea/backend..."
 
 # ---------------------------------------------------------------------------
 # Stage 3: one-shot migration runner (has the Prisma CLI from the builder stage)
@@ -127,7 +127,7 @@ COPY package.json pnpm-workspace.yaml pnpm-lock.yaml tsconfig.base.json ./
 COPY shared/package.json ./shared/
 COPY backend/package.json ./backend/
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm install --frozen-lockfile --filter "@utilix/backend..."
+    pnpm install --frozen-lockfile --filter "@rhea/backend..."
 COPY shared ./shared
 COPY backend ./backend
 RUN mkdir -p /data/tmp/media-downloader

@@ -1,4 +1,4 @@
-// Utilix backend database schema (aaPanel MySQL 8 `tools_db`, user `tools_user`).
+// Rhea backend database schema (aaPanel MySQL 8 `tools_db`, user `tools_user`).
 // NEVER point DATABASE_URL at the host's `minecraft` database.
 // Connection URL lives in prisma.config.ts (Prisma 7); the client uses @prisma/adapter-mariadb.
 
@@ -30,7 +30,7 @@ enum DownloadJobKind {
 }
 
 /// One Media Downloader job. Media bytes live on disk (storage key), never in the database.
-/// No userId yet: Utilix has no accounts. Access is a per-job bearer token (stored as SHA-256).
+/// No userId yet: Rhea has no accounts. Access is a per-job bearer token (stored as SHA-256).
 model MediaDownloadJob {
   id              String            @id @db.Char(36)
   accessTokenHash String            @db.Char(64)

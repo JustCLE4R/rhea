@@ -15,7 +15,7 @@ details (runner, jsdom polyfills) are in `02-frontend-guide.md` §8; failures in
 | The preferences store | Actions, persistence shape, import/export validation | `store/preferences.test.ts` |
 | Registry / categories | Integrity tests already cover new tools; add a test when you add a helper | `registry/index.test.ts` |
 | Router, pages, shell wiring | Integration test through the real router | `app/app.test.tsx` |
-| `@utilix/shared` schemas | Type-checked by `pnpm typecheck`; add schema tests when parsing rules are non-trivial (once `shared` gets a test script) | `shared/src/*.test.ts` |
+| `@rhea/shared` schemas | Type-checked by `pnpm typecheck`; add schema tests when parsing rules are non-trivial (once `shared` gets a test script) | `shared/src/*.test.ts` |
 | ESLint rule | Verify by planting violations (see §8) | n/a |
 
 **Not required:** snapshot tests (brittle), tests of shadcn primitives, styling assertions.
@@ -26,9 +26,9 @@ details (runner, jsdom polyfills) are in `02-frontend-guide.md` §8; failures in
 
 ```bash
 pnpm test                                                        # all packages
-pnpm --filter @utilix/frontend test:watch                        # watch mode
-pnpm --filter @utilix/frontend exec vitest run src/tools/<category>/<slug>  # one folder
-pnpm --filter @utilix/frontend exec vitest run -t "name"         # by test name
+pnpm --filter @rhea/frontend test:watch                        # watch mode
+pnpm --filter @rhea/frontend exec vitest run src/tools/<category>/<slug>  # one folder
+pnpm --filter @rhea/frontend exec vitest run -t "name"         # by test name
 ```
 Test files: `frontend/src/**/*.test.{ts,tsx}`. Environment: jsdom. Globals are **off**, so import
 `describe/it/expect/vi` from `vitest`.

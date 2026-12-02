@@ -37,7 +37,7 @@ or `generators/password-generator` (non-text UI) as the reference implementation
    derive output with `useMemo` (no `setState` in `useEffect`); labelled inputs; works in both light
    and dark mode and on mobile. Never use a raw monochrome `<textarea>` for JSON, SQL, XML, HTML,
    YAML, TOML, CSV, TypeScript, JavaScript, Markdown, `.env`, or CSS.
-7. Extra npm packages: `pnpm --filter @utilix/frontend add <pkg>`, imported only inside the tool folder.
+7. Extra npm packages: `pnpm --filter @rhea/frontend add <pkg>`, imported only inside the tool folder.
 8. Run `pnpm check` from the repo root and confirm `frontend/dist/assets/<slug>-*.js` exists.
 9. If this tool is on the backlog, tick it in `docs/agent/06-roadmap-and-tasks.md`.
 

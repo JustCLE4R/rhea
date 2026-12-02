@@ -10,7 +10,7 @@ export const toolMeta: ToolDefinition = {
   name: 'Media Downloader',
   shortDescription: 'Save public videos, audio and subtitles from YouTube, TikTok, X, Reddit, Vimeo and more.',
   description:
-    'Paste a link to public media, pick a quality, and download it as video, audio (optionally converted) or subtitles. Processing runs on the Utilix server; files are deleted automatically after about an hour.',
+    'Paste a link to public media, pick a quality, and download it as video, audio (optionally converted) or subtitles. Processing runs on the Rhea server; files are deleted automatically after about an hour.',
   category: 'media',
   keywords: ['youtube', 'video', 'audio', 'mp3', 'mp4', 'save', 'tiktok', 'reddit', 'vimeo', 'twitter', 'x', 'yt-dlp', 'subtitles'],
   icon: CloudDownload,

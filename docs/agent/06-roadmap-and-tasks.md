@@ -9,7 +9,7 @@ Keep the checkboxes current. When you finish an item, tick it here and update `A
 ### Core deliverables
 - [x] Standard pnpm workspace monorepo: root `package.json` (`pnpm -r` scripts, TypeScript + ESLint
       devDeps), root `eslint.config.js` + `eslint-rules/`, `tsconfig.base.json`, `scripts/`;
-      packages `shared/` (`@utilix/shared`) and `frontend/` (`@utilix/frontend`).
+      packages `shared/` (`@rhea/shared`) and `frontend/` (`@rhea/frontend`).
 - [x] Vite 8 + React 19 + TypeScript 6 (strict) + Tailwind CSS v4 (`@tailwindcss/vite`) + shadcn/ui + `@/*` alias.
 - [x] ESLint flat config with tool-isolation rule (`local/tool-boundaries`), `@/tools` ban, and `shared/` purity.
 - [x] Vitest + Testing Library + jsdom (setup with polyfills).
@@ -139,7 +139,7 @@ and follow `03-tool-development.md`. Suggested slugs:
 ## Phase 4: Backend API + aaPanel MySQL 8 (`backend/`)
 
 Spec: `04-backend-and-database.md`. Integration steps: `04` §5. Prompt: `docs/prompts/START-PHASE-4.md`.
-- [x] Starter Fastify 5 `@utilix/backend` workspace package (`GET /api/v1/health`, `GET /api/v1/hello`, `trustProxy`, Zod env & query validation, RFC 9457 `application/problem+json` error/404 handler, ESLint monorepo boundaries, Vite `/api` dev proxy, Vitest suite, `esbuild` bundle).
+- [x] Starter Fastify 5 `@rhea/backend` workspace package (`GET /api/v1/health`, `GET /api/v1/hello`, `trustProxy`, Zod env & query validation, RFC 9457 `application/problem+json` error/404 handler, ESLint monorepo boundaries, Vite `/api` dev proxy, Vitest suite, `esbuild` bundle).
 - [x] Production Docker & Gateway wiring (`backend/Dockerfile`, `.dockerignore`, active `backend` + opt-in `--profile worker` in `deploy/docker-compose.yml`, same-origin `/api/` reverse proxy + `.mjs` gzip + CSP in `deploy/nginx.conf`, `.github/workflows/ci.yml`).
 - [x] Add Prisma 7 + `@prisma/adapter-mariadb` → aaPanel MySQL 8 `tools_db` (first table: `media_download_jobs`; `migrate` compose service).
 - [x] Rate limiting (`@fastify/rate-limit`, Redis-backed; real client IP via nginx `CF-Connecting-IP`).

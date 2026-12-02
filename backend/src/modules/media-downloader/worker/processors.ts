@@ -1,4 +1,4 @@
-import type { MediaErrorCode } from '@utilix/shared';
+import type { MediaErrorCode } from '@rhea/shared';
 import { redactUrl, UrlGuardError, validatePublicHttpUrl, type Resolver } from '../../../infra/net-guard';
 import type { MediaDownloaderConfig } from '../config';
 import { defaultMessage, isMediaError } from '../errors';

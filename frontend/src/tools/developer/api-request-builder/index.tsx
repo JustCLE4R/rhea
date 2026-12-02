@@ -164,7 +164,7 @@ export default function ApiRequestBuilderTool() {
       <div role="note" className="flex gap-3 rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
         <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
         <p>
-          Requests go <strong>directly from your browser</strong> to the API (nothing passes through Utilix) from an isolated
+          Requests go <strong>directly from your browser</strong> to the API (nothing passes through Rhea) from an isolated
           sandbox that never sends this site&apos;s cookies. Browsers enforce CORS, so only APIs that allow cross-origin requests
           return a readable response, and only CORS-exposed response headers are visible. For other APIs, use &quot;Copy as
           cURL&quot;.

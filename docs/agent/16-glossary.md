@@ -29,8 +29,8 @@ Shared vocabulary used across the code and docs. Use these exact terms in code, 
 | **Chunk** | A JS file emitted by the build. **Eager** chunks load with the page (entry + modulepreloads); **lazy** chunks load on demand (each tool). |
 | **Vendor group** | A manual `codeSplitting` group in `vite.config.ts` (`vendor-react`, `vendor-router`). Eagerly preloaded. |
 | **Boundary rule** | The custom ESLint rule `local/tool-boundaries` enforcing tool isolation. |
-| **Workspace** / **monorepo** | The pnpm workspace with packages `@utilix/frontend`, `@utilix/shared` (later `@utilix/backend`). |
-| **`@utilix/shared`** | Framework-agnostic Zod API contracts used by the frontend and the future backend. |
+| **Workspace** / **monorepo** | The pnpm workspace with packages `@rhea/frontend`, `@rhea/shared` (later `@rhea/backend`). |
+| **`@rhea/shared`** | Framework-agnostic Zod API contracts used by the frontend and the future backend. |
 | **Gateway** | The `tools-gateway` nginx container: serves the SPA and (Phase 4) proxies `/api/*`. |
 | **Tunnel** | Host `cloudflared` service routing `https://tools.yudistira.dev` to `127.0.0.1:2222`. |
 | **Problem details** | RFC 9457 JSON error format (`problemDetailsSchema`) used by the API. |

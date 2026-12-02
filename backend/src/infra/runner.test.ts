@@ -31,17 +31,17 @@ describe('runProcess', () => {
   });
 
   it('does not inherit arbitrary parent environment variables', async () => {
-    process.env.UTILIX_SECRET_TEST = 'should-not-leak';
+    process.env.RHEA_SECRET_TEST = 'should-not-leak';
     try {
       const result = await runProcess({
         command: node,
-        args: ['-e', "process.stdout.write(String(process.env.UTILIX_SECRET_TEST ?? 'unset'))"],
+        args: ['-e', "process.stdout.write(String(process.env.RHEA_SECRET_TEST ?? 'unset'))"],
         timeoutMs: 10_000,
         collectStdout: true,
       });
       expect(result.stdout).toBe('unset');
     } finally {
-      delete process.env.UTILIX_SECRET_TEST;
+      delete process.env.RHEA_SECRET_TEST;
     }
   });
 

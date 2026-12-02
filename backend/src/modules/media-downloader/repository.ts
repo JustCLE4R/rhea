@@ -1,4 +1,4 @@
-import type { MediaErrorCode, MediaJobStatus } from '@utilix/shared';
+import type { MediaErrorCode, MediaJobStatus } from '@rhea/shared';
 import { ACTIVE_STATUSES, allowedSources, isActive, TERMINAL_STATUSES } from './job-state';
 
 export type MediaJobKind = 'video' | 'audio' | 'subtitle';

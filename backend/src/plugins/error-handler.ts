@@ -1,4 +1,4 @@
-import type { ProblemDetails } from '@utilix/shared';
+import type { ProblemDetails } from '@rhea/shared';
 import type { FastifyInstance } from 'fastify';
 
 const STATUS_TITLES: Readonly<Record<number, string>> = {

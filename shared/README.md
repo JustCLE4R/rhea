@@ -1,4 +1,4 @@
-# @utilix/shared
+# @rhea/shared
 
 API contracts (Zod schemas + inferred types) shared by `frontend/` and the future `backend/`, so both
 sides validate the same shapes:
@@ -7,7 +7,7 @@ sides validate the same shapes:
 - `jobs.ts`: background job status and `jobSchema` / `enqueueJobResponseSchema` (Phase 5)
 
 Keep it framework-agnostic: no React and no Node-only APIs. Consumers depend on it with
-`"@utilix/shared": "workspace:*"`. It ships TypeScript source (no build step), and each consumer's
+`"@rhea/shared": "workspace:*"`. It ships TypeScript source (no build step), and each consumer's
 bundler or compiler handles it.
 
 ```bash

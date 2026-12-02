@@ -79,7 +79,7 @@ describe('buildRequest', () => {
   it('builds the sample request', () => {
     const result = buildRequest(createSampleDraft());
     expect(result.errors).toEqual([]);
-    expect(result.request?.url).toBe('https://jsonplaceholder.typicode.com/posts?source=utilix');
+    expect(result.request?.url).toBe('https://jsonplaceholder.typicode.com/posts?source=rhea');
   });
 });
 

@@ -57,7 +57,7 @@ describe('QR Code payloads, SVG generation & jsQR round-trip decoding', () => {
   });
 
   it('round-trips generated QR matrices through jsQR decoder', () => {
-    const message = 'WIFI:T:WPA;S:UtilixLab;P:correct-horse-battery;;';
+    const message = 'WIFI:T:WPA;S:RheaLab;P:correct-horse-battery;;';
     const { data, width, height } = renderQrToRgba(message, 4, 4);
     const decoded = decodeQrPixels(data, width, height);
     expect(decoded).toEqual({ text: message, error: null });

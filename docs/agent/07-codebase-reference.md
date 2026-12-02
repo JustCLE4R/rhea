@@ -1,10 +1,10 @@
 # 07 — Codebase Reference (APIs you can use)
 
-Exact exports and props of the shared frontend modules and `@utilix/shared`, so you don't have
+Exact exports and props of the shared frontend modules and `@rhea/shared`, so you don't have
 to open every file. **Keep this in sync when you change a public signature.** Paths are relative
 to `frontend/src/` unless noted. Import with the `@/` alias.
 
-Who may import what: tools → `@/components/*`, `@/lib/*`, `@/registry/types`, `@utilix/shared`, npm
+Who may import what: tools → `@/components/*`, `@/lib/*`, `@/registry/types`, `@rhea/shared`, npm
 (see `03-tool-development.md` §5).
 
 ---
@@ -207,7 +207,7 @@ variants: `default, destructive, outline, secondary, ghost, link`. `SelectTrigge
 | `@/lib/download` | `downloadText(content, fileName, mimeType = 'text/plain')`, `downloadBlob(blob, fileName)` |
 | `@/lib/theme` | `ThemePreference`, `ResolvedTheme`, `systemPrefersDark()`, `resolveTheme(theme, prefersDark?)`, `applyTheme(resolved)`, `onSystemThemeChange(cb) → unsubscribe` |
 | `@/lib/platform` | `isApplePlatform()`: ⌘ vs Ctrl labels |
-| `@/lib/site` | `SITE_NAME` (`'Utilix'`), the single place to rebrand (plus `<title>` in `index.html`) |
+| `@/lib/site` | `SITE_NAME` (`'Rhea'`), the single place to rebrand (plus `<title>` in `index.html`) |
 | `@/lib/pdf-thumbnails` | `renderPdfThumbnails(opts) → Promise<RenderPdfThumbnailsOutcome>`, `renderSinglePdfPage(bytes, pageNumber, opts?)`, `computePreviewScale(wPt, hPt, maxPx?)`, `revokePreviewUrls(urls)`, `DEFAULT_THUMBNAIL_MAX_PAGES` (dynamically imports `pdfjs-dist` + local Vite worker on demand; never imported by app shell) |
 | `@/lib/api-client` | `apiFetch<T>(path, schema: ZodType<T>, init?) → Promise<T>`: same-origin `/api/v1` + path, parses JSON with `schema`; non-2xx throws `ApiError` (`.problem: ProblemDetails`). Phase 4+ |
 | `@/lib/sql-ddl` | `parseDdl(sql) → { tables: DdlTable[]; errors: { message, line }[] }` (CREATE TABLE + ALTER TABLE ADD FK/PK; MySQL/PostgreSQL/SQLite/SQL Server subset; never throws), `columnKind(column) → ColumnKind`, `stripSqlComments`, `SAMPLE_DDL`, `MAX_DDL_LENGTH` |
@@ -233,7 +233,7 @@ expect(await screen.findByRole('heading', { level: 1, name: 'JSON Formatter & Va
 
 ---
 
-## 7. `@utilix/shared` (`shared/src/`)
+## 7. `@rhea/shared` (`shared/src/`)
 
 | Export | Definition |
 | --- | --- |

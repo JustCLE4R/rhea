@@ -1,8 +1,8 @@
-# Utilix — personal web utility platform
+# Rhea — personal web utility platform
 
 A self-hosted collection of fast, private mini-tools (`tools.yudistira.dev`), built to grow to
 100+ tools without turning into a tightly coupled monolith. Includes 72 browser-only tools plus a
-same-origin Fastify 5 API (`@utilix/backend`).
+same-origin Fastify 5 API (`@rhea/backend`).
 
 > Working on this repo with an AI agent? Start with [`AGENTS.md`](AGENTS.md) and [`docs/agent/`](docs/agent/).
 
@@ -17,9 +17,9 @@ pnpm-workspace.yaml  frontend, shared, backend
 tsconfig.base.json   strict TypeScript base extended by every package
 eslint.config.js     one flat config for the whole repo (+ eslint-rules/ for tool isolation)
 scripts/             repo scripts (create-tool.mjs)
-shared/              @utilix/shared: Zod API contracts used by frontend and backend
-frontend/            @utilix/frontend: Vite + React 19 SPA + Dockerfile   → see frontend/README.md
-backend/             @utilix/backend: Fastify 5 API + Dockerfile          → see backend/README.md
+shared/              @rhea/shared: Zod API contracts used by frontend and backend
+frontend/            @rhea/frontend: Vite + React 19 SPA + Dockerfile   → see frontend/README.md
+backend/             @rhea/backend: Fastify 5 API + Dockerfile          → see backend/README.md
 deploy/              docker-compose.yml + nginx.conf (gateway: SPA + /api/ reverse proxy + CSP)
 docs/                architecture and agent specifications
 ```
@@ -39,7 +39,7 @@ Requires Node ≥ 22 and pnpm (`corepack enable` or `npm i -g pnpm`). Run everyt
 | `pnpm check` | typecheck + lint + test + build (run before finishing any change) |
 | `pnpm create-tool <slug>` | Scaffold a new frontend tool |
 
-To target one package, use pnpm's filter, e.g. `pnpm --filter @utilix/frontend preview`.
+To target one package, use pnpm's filter, e.g. `pnpm --filter @rhea/frontend preview`.
 
 ## Local development with Docker (hot reload)
 
@@ -89,7 +89,7 @@ headers are **not** applied. To test those, build the production stack (`docker 
 ## Deployment
 
 The command below is for the **server** (production). `tools-gateway` (Nginx) serves the static frontend build and reverse-proxies `/api/*` over the
-private `tools_net` Docker network to `backend` (`@utilix/backend`). Only `tools-gateway` binds a
+private `tools_net` Docker network to `backend` (`@rhea/backend`). Only `tools-gateway` binds a
 host port (`0.0.0.0:2222`), where host `cloudflared` routes `https://tools.yudistira.dev`.
 
 ```bash
@@ -97,7 +97,7 @@ docker compose -f deploy/docker-compose.yml up -d --build
 
 ss -tlnp | grep 2222                                     # shows 0.0.0.0:2222
 curl -I http://127.0.0.1:2222                            # 200 OK + CSP & security headers
-curl -s http://127.0.0.1:2222/api/v1/health              # {"status":"ok","service":"@utilix/backend",...}
+curl -s http://127.0.0.1:2222/api/v1/health              # {"status":"ok","service":"@rhea/backend",...}
 curl -s http://127.0.0.1:2222/api/v1/hello               # {"message":"Hello, World! ..."}
 curl -s http://127.0.0.1:2222/tools/json-formatter | head -n 5   # SPA fallback returns index.html
 ```

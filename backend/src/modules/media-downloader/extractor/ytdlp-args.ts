@@ -15,8 +15,8 @@ export interface YtDlpRuntimeConfig {
   socketTimeoutSeconds?: number;
 }
 
-export const PROGRESS_PREFIX = 'UTILIX_PROGRESS';
-export const POSTPROCESS_PREFIX = 'UTILIX_POSTPROCESS';
+export const PROGRESS_PREFIX = 'RHEA_PROGRESS';
+export const POSTPROCESS_PREFIX = 'RHEA_POSTPROCESS';
 
 /** Output template base: the on-disk name is always `media.<ext>` inside the job directory. */
 export const OUTPUT_BASENAME = 'media';

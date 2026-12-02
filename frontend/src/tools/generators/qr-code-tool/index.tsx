@@ -280,7 +280,7 @@ export default function QrCodeTool() {
                         id={`${ids}-org`}
                         value={vcard.organization}
                         onChange={(e) => setVcard({ ...vcard, organization: e.target.value })}
-                        placeholder="Utilix"
+                        placeholder="Rhea"
                       />
                     </div>
                     <div className="flex flex-col gap-1.5">

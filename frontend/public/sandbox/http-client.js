@@ -1,4 +1,4 @@
-// Utilix HTTP client sandbox (static file, runs inside <iframe sandbox="allow-scripts">).
+// Rhea HTTP client sandbox (static file, runs inside <iframe sandbox="allow-scripts">).
 //
 // Protocol (postMessage):
 //   parent -> { type: 'request', id, method, url, headers: [[name, value]], body, timeoutMs }
@@ -9,7 +9,7 @@
 //           | { type: 'error', id, kind: 'network' | 'timeout' | 'aborted' | 'invalid', message }
 //
 // Requests run from an opaque origin with credentials omitted, no referrer and no cache, so they
-// never carry Utilix cookies. Browsers still enforce CORS: only endpoints that allow cross-origin
+// never carry Rhea cookies. Browsers still enforce CORS: only endpoints that allow cross-origin
 // requests (e.g. `Access-Control-Allow-Origin: *`) return readable responses.
 'use strict';
 

@@ -19,7 +19,7 @@ export const DEFAULT_TOTP_PARAMS: TotpParams = {
 
 /** RFC 6238 test secret ("12345678901234567890" in Base32) — strictly for local testing. */
 export const SAMPLE_OTPAUTH_URI =
-  'otpauth://totp/Utilix:demo@example.com?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Utilix&algorithm=SHA1&digits=6&period=30';
+  'otpauth://totp/Rhea:demo@example.com?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Rhea&algorithm=SHA1&digits=6&period=30';
 
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 

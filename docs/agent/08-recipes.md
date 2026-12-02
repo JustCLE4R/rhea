@@ -18,7 +18,7 @@ recipe with `pnpm check`.
    - `logic.ts`: pure functions returning `{ output, error }`; export defaults and samples.
    - `logic.test.ts`: happy paths, options, empty, malformed, Unicode, boundaries.
    - `index.tsx`: `ToolPageShell` + tool-kit components; local state; `onReset`.
-4. Optionally add heavy deps to the frontend (`pnpm --filter @utilix/frontend add <pkg>`) and
+4. Optionally add heavy deps to the frontend (`pnpm --filter @rhea/frontend add <pkg>`) and
    import them **only** inside the tool folder.
 5. `pnpm check`, then confirm the chunk: `ls frontend/dist/assets | grep jwt-decoder`.
 6. Smoke test: `pnpm dev`, open `http://localhost:5173/tools/jwt-decoder`, try light/dark and a narrow window.
@@ -39,7 +39,7 @@ Then **immediately**:
 1. Fix the import the CLI may generate: `import { cn } from "cn"` → `import { cn } from "@/lib/utils"`
    (`grep -rn 'from "cn"' frontend/src/components/ui`).
 2. Check `frontend/package.json`: remove anything the CLI added that we don't use (seen before: `cn`,
-   `next-themes`) with `pnpm --filter @utilix/frontend remove <pkg>`.
+   `next-themes`) with `pnpm --filter @rhea/frontend remove <pkg>`.
 3. If the component imports `next-themes` (e.g. `sonner`), rewire it to `usePreferences((s) => s.theme)`.
 4. Keep the generated file close to upstream (ESLint relaxes `consistent-type-imports` for `components/ui/`).
 5. If only tools use it, verify it doesn't land in the eager bundle after `pnpm build` (`02` §7).
@@ -58,13 +58,13 @@ Then **immediately**:
 
 ---
 
-## 4. Add an API contract to `@utilix/shared`
+## 4. Add an API contract to `@rhea/shared`
 
 1. Create or extend a module in `shared/src/` (e.g. `shared/src/uploads.ts`) with Zod schemas and
    inferred types: `export const fooSchema = z.object({…}); export type Foo = z.infer<typeof fooSchema>;`
 2. Re-export it from `shared/src/index.ts`.
 3. Only `zod` and TypeScript are allowed: no React, no `@/…`, no Node-only APIs (ESLint enforces).
-4. Consume it as `import { fooSchema } from '@utilix/shared'` (frontend, later backend).
+4. Consume it as `import { fooSchema } from '@rhea/shared'` (frontend, later backend).
 5. Document it in `07-codebase-reference.md` §7. `pnpm check` type-checks `shared` too.
 
 ---
@@ -87,9 +87,9 @@ Then **immediately**:
 
 | Dependency is for… | Command |
 | --- | --- |
-| Frontend runtime (app or a tool) | `pnpm --filter @utilix/frontend add <pkg>` |
-| Frontend build/test only | `pnpm --filter @utilix/frontend add -D <pkg>` |
-| `shared/` (rare; keep it zod-only if possible) | `pnpm --filter @utilix/shared add <pkg>` |
+| Frontend runtime (app or a tool) | `pnpm --filter @rhea/frontend add <pkg>` |
+| Frontend build/test only | `pnpm --filter @rhea/frontend add -D <pkg>` |
+| `shared/` (rare; keep it zod-only if possible) | `pnpm --filter @rhea/shared add <pkg>` |
 | Repo-wide tooling (ESLint plugin, TS, script deps) | `pnpm add -Dw <pkg>` |
 
 Never run `npm install` or create a lockfile inside a package. If a version prompt mentions
@@ -142,8 +142,8 @@ worker on unmount. The `tool-boundaries` rule treats `worker.ts` as a normal too
 ```bash
 pnpm typecheck                                                              # which package fails?
 pnpm exec eslint frontend/src/tools/<category>/<slug>                       # lint one folder
-pnpm --filter @utilix/frontend exec vitest run src/tools/<category>/<slug>  # one tool's tests
-pnpm --filter @utilix/frontend exec vitest run -t "name of test" # by test name
+pnpm --filter @rhea/frontend exec vitest run src/tools/<category>/<slug>  # one tool's tests
+pnpm --filter @rhea/frontend exec vitest run -t "name of test" # by test name
 pnpm build && ls frontend/dist/assets                            # inspect chunks
 ```
 Then look up the symptom in `09-troubleshooting.md`.

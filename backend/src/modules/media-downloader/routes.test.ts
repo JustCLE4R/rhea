@@ -10,7 +10,7 @@ import {
   mediaJobSchema,
   mediaPlatformsResponseSchema,
   problemDetailsSchema,
-} from '@utilix/shared';
+} from '@rhea/shared';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../../app';
@@ -113,7 +113,7 @@ describe('media downloader HTTP API', () => {
   };
 
   beforeEach(async () => {
-    root = await mkdtemp(path.join(os.tmpdir(), 'utilix-routes-'));
+    root = await mkdtemp(path.join(os.tmpdir(), 'rhea-routes-'));
     queue = new FakeQueue();
     repo = new InMemoryMediaJobRepository();
     storage = new LocalMediaStorage(root);

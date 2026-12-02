@@ -7,7 +7,7 @@ import type {
   MediaFormat,
   MediaInfo,
   MediaJob,
-} from '@utilix/shared';
+} from '@rhea/shared';
 import { redactUrl, type Resolver, systemResolver, UrlGuardError, validatePublicHttpUrl } from '../../infra/net-guard';
 import { safeFetch, SafeFetchError, sniffImageType } from '../../infra/safe-fetch';
 import type { MediaDownloaderConfig } from './config';

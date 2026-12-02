@@ -1,4 +1,4 @@
-// Utilix JavaScript sandbox runner (static file, runs inside <iframe sandbox="allow-scripts">).
+// Rhea JavaScript sandbox runner (static file, runs inside <iframe sandbox="allow-scripts">).
 //
 // Protocol (postMessage, parent <-> this frame):
 //   parent -> { type: 'run', id, code, timeoutMs } | { type: 'stop', id }
@@ -113,8 +113,8 @@
       var reason = event.reason;
       self.postMessage({ type: 'error', message: 'Uncaught (in promise) ' + (reason instanceof Error ? reason.name + ': ' + reason.message : String(reason)), line: null, column: null });
     });
-    self.__utilixDone = function () { self.postMessage({ type: 'done' }); };
-    self.__utilixFail = function (error) {
+    self.__rheaDone = function () { self.postMessage({ type: 'done' }); };
+    self.__rheaFail = function (error) {
       var message = error instanceof Error ? error.name + ': ' + error.message : 'Uncaught ' + String(error);
       var match = error && error.stack ? /<anonymous>:(\d+):(\d+)|blob:[^\s)]*:(\d+):(\d+)/.exec(error.stack) : null;
       var line = match ? Number(match[1] || match[3]) : null;
@@ -142,7 +142,7 @@
 
   function run(id, code, timeoutMs) {
     cleanup();
-    var source = PRELUDE_SOURCE + String(code) + '\n})().then(() => self.__utilixDone(), (e) => self.__utilixFail(e));\n';
+    var source = PRELUDE_SOURCE + String(code) + '\n})().then(() => self.__rheaDone(), (e) => self.__rheaFail(e));\n';
     var url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
     var worker;
     try {

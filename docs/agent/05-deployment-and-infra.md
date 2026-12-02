@@ -39,14 +39,14 @@ Browser ──HTTPS──► Cloudflare edge ──tunnel──► host systemd 
 - **Build context = repo root** (both `frontend/` and `backend/` depend on `shared/` via the workspace).
 - **`frontend/Dockerfile` (`tools-gateway`):**
   - **Stage 1 (`node:24-alpine`):** `corepack enable` → copy root manifests + `shared/package.json` +
-    `frontend/package.json` → `pnpm install --frozen-lockfile --filter "@utilix/frontend..."` (BuildKit
-    cache mount `/pnpm/store`) → copy `shared/` and `frontend/` → `pnpm --filter @utilix/frontend build`.
+    `frontend/package.json` → `pnpm install --frozen-lockfile --filter "@rhea/frontend..."` (BuildKit
+    cache mount `/pnpm/store`) → copy `shared/` and `frontend/` → `pnpm --filter @rhea/frontend build`.
   - **Stage 2 (`nginx:stable-alpine`):** copies only `frontend/dist`. **No nginx config is baked in**:
     compose mounts `deploy/nginx.conf` read-only.
 - **`backend/Dockerfile` (`tools-backend`):**
-  - **Stage 1 (`builder` — `node:24-alpine`):** installs `@utilix/backend...` workspace deps and runs
-    `pnpm --filter @utilix/backend build` (`esbuild` bundles `@utilix/shared` inline into `dist/server.js`).
-  - **Stage 2 (`prod-deps` — `node:24-alpine`):** runs `pnpm install --prod --frozen-lockfile --filter "@utilix/backend..."`
+  - **Stage 1 (`builder` — `node:24-alpine`):** installs `@rhea/backend...` workspace deps and runs
+    `pnpm --filter @rhea/backend build` (`esbuild` bundles `@rhea/shared` inline into `dist/server.js`).
+  - **Stage 2 (`prod-deps` — `node:24-alpine`):** runs `pnpm install --prod --frozen-lockfile --filter "@rhea/backend..."`
     using the cached `/pnpm/store` mount so devDependencies (`vitest`, `tsx`, `esbuild`) never enter runtime.
   - **Stage 3 (`runner` — `node:24-alpine`):** non-root `USER node`, pre-creates `/data/tmp` owned by
     `node:node`, defaults `HOST=0.0.0.0` / `PORT=3000`, and runs `node dist/server.js`.
@@ -114,7 +114,7 @@ git checkout <previous-sha> && docker compose -f deploy/docker-compose.yml up -d
 ### Local verification without Docker
 ```bash
 pnpm build
-pnpm --filter @utilix/frontend preview    # serves frontend/dist with SPA fallback at http://localhost:4173
+pnpm --filter @rhea/frontend preview    # serves frontend/dist with SPA fallback at http://localhost:4173
 ```
 
 ---
@@ -124,8 +124,8 @@ pnpm --filter @utilix/frontend preview    # serves frontend/dist with SPA fallba
 1. `docker compose -f deploy/docker-compose.yml ps` → `tools-gateway` and `tools-backend` are `(healthy)`.
 2. `ss -tlnp | grep -E '2222|3000'` → `0.0.0.0:2222` only (port `3000` is **not** bound on host).
 3. `curl -I http://127.0.0.1:2222` → `200 OK`, with `X-Content-Type-Options` and `Content-Security-Policy` present.
-4. `curl -s http://127.0.0.1:2222/api/v1/health` → `200 OK` JSON `{"status":"ok","service":"@utilix/backend",...}`.
-5. `curl -s http://127.0.0.1:2222/api/v1/hello?name=Utilix` → `200 OK` JSON greeting.
+4. `curl -s http://127.0.0.1:2222/api/v1/health` → `200 OK` JSON `{"status":"ok","service":"@rhea/backend",...}`.
+5. `curl -s http://127.0.0.1:2222/api/v1/hello?name=Rhea` → `200 OK` JSON greeting.
 6. `curl -s http://127.0.0.1:2222/tools/json-formatter | head -n 5` → returns `index.html` (SPA fallback).
 7. `curl -I http://127.0.0.1:2222/assets/does-not-exist.js` → `404` (not HTML).
 8. `curl -I http://127.0.0.1:2222/assets/<real-file>.js` → `Cache-Control: public, max-age=31536000, immutable`.

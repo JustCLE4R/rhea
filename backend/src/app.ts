@@ -1,5 +1,5 @@
 import rateLimit from '@fastify/rate-limit';
-import { API_BASE_PATH } from '@utilix/shared';
+import { API_BASE_PATH } from '@rhea/shared';
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import type { Redis } from 'ioredis';
 import { healthRoutes } from './modules/health/routes';
@@ -34,7 +34,7 @@ export async function buildApp(options: FastifyServerOptions = {}, deps: AppDepe
     await app.register(rateLimit, {
       global: false,
       redis: media?.rateLimitRedis,
-      nameSpace: 'utilix-rl:',
+      nameSpace: 'rhea-rl:',
       keyGenerator: (request) => request.ip,
       errorResponseBuilder: (_request, context) =>
         new MediaError('RATE_LIMITED', undefined, { 'retry-after': String(Math.ceil(context.ttl / 1000)) }),

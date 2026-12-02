@@ -73,7 +73,7 @@ function requestOnce(url: URL, pinned: { address: string; family: number }, opti
     const client = url.protocol === 'https:' ? https : http;
     const req = client.get(
       url,
-      { lookup, timeout: options.timeoutMs, headers: { 'user-agent': 'Utilix/1.0', accept: 'image/*', ...options.headers } },
+      { lookup, timeout: options.timeoutMs, headers: { 'user-agent': 'Rhea/1.0', accept: 'image/*', ...options.headers } },
       (res) => {
         const status = res.statusCode ?? 0;
         const location = typeof res.headers.location === 'string' ? res.headers.location : null;

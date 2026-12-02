@@ -71,14 +71,14 @@ export function parseEnvelope(input: string): CryptoResult<AesEnvelope> {
   let json = text;
   if (!text.startsWith('{')) {
     const bytes = base64ToBytes(text);
-    if (!bytes) return { ok: false, error: 'This is not a Utilix AES envelope (expected JSON or Base64).' };
+    if (!bytes) return { ok: false, error: 'This is not a Rhea AES envelope (expected JSON or Base64).' };
     json = new TextDecoder().decode(bytes);
   }
   let parsed: unknown;
   try {
     parsed = JSON.parse(json);
   } catch {
-    return { ok: false, error: 'This is not a Utilix AES envelope (expected JSON or Base64).' };
+    return { ok: false, error: 'This is not a Rhea AES envelope (expected JSON or Base64).' };
   }
   const env = parsed as Partial<AesEnvelope>;
   if (typeof parsed !== 'object' || parsed === null || env.v !== ENVELOPE_VERSION || env.alg !== 'AES-256-GCM' || env.kdf !== 'PBKDF2-SHA256') {

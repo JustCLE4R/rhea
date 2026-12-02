@@ -133,6 +133,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((err: unknown) => {
-  console.error('Failed to start @utilix/backend worker:', err);
+  console.error('Failed to start @rhea/backend worker:', err);
   process.exit(1);
 });

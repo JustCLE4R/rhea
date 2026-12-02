@@ -22,11 +22,11 @@ COPY package.json pnpm-workspace.yaml pnpm-lock.yaml tsconfig.base.json ./
 COPY shared/package.json ./shared/
 COPY frontend/package.json ./frontend/
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm install --frozen-lockfile --filter "@utilix/frontend..."
+    pnpm install --frozen-lockfile --filter "@rhea/frontend..."
 
 COPY shared ./shared
 COPY frontend ./frontend
-RUN pnpm --filter @utilix/frontend build
+RUN pnpm --filter @rhea/frontend build
 
 # ---------------------------------------------------------------------------
 # Stage 2: serve the static bundle with Nginx (~10 MB RAM)

@@ -8,10 +8,10 @@
 > starts Phase 4. This document is the binding specification for when it does. The integration
 > steps for *this* monorepo are in §5. Kickoff prompt: `docs/prompts/START-PHASE-4.md`.
 >
-> Already in place for Phase 4: `shared/` (`@utilix/shared`) with `API_BASE_PATH`,
+> Already in place for Phase 4: `shared/` (`@rhea/shared`) with `API_BASE_PATH`,
 > `problemDetailsSchema`, and the job schemas; `frontend/src/lib/api-client.ts` (`apiFetch` + `ApiError`);
 > the commented `backend`/`worker`/`redis` services in `deploy/docker-compose.yml`; the commented
-> `/api/` block in `deploy/nginx.conf`. `backend/` depends on `@utilix/shared` and never imports from `frontend/`.
+> `/api/` block in `deploy/nginx.conf`. `backend/` depends on `@rhea/shared` and never imports from `frontend/`.
 
 ---
 
@@ -82,7 +82,7 @@ Frontend calls relative paths (`/api/v1/...`) so there are zero CORS issues and 
 - `GET /api/v1/health` — Liveness & DB check
 - `POST /api/v1/uploads/init` & `PATCH /api/v1/uploads/:id/chunk` — **Chunked uploads (10–20 MB chunks)** mandatory to stay well below Cloudflare Free's **100 MB per-request body limit**
 - `POST /api/v1/tools/:toolId/run` — Fast synchronous backend tools (<3–5 sec)
-- `POST /api/v1/jobs` — Enqueues heavy tool job, validates options with shared Zod schemas from `@utilix/shared`, returns `202 Accepted` + `{ jobId }`
+- `POST /api/v1/jobs` — Enqueues heavy tool job, validates options with shared Zod schemas from `@rhea/shared`, returns `202 Accepted` + `{ jobId }`
 - `GET /api/v1/jobs/:jobId/events` — **Server-Sent Events (SSE)** live progress stream (`0–100%`)
 - `GET /api/v1/jobs/:jobId/download` — Streams output artifact with `Content-Disposition: attachment`
 
@@ -100,10 +100,10 @@ Frontend calls relative paths (`/api/v1/...`) so there are zero CORS issues and 
 
 Follow in order. Each step names the exact files.
 
-1. **Package skeleton:** create `backend/package.json` with `"name": "@utilix/backend"`,
+1. **Package skeleton:** create `backend/package.json` with `"name": "@rhea/backend"`,
    `"type": "module"`, scripts `dev`, `build`, `start`, `typecheck`, `test` (root `pnpm -r` scripts
-   pick these up automatically), and dependency `"@utilix/shared": "workspace:*"`. Add `fastify@^5`,
-   `zod`, and the others via `pnpm --filter @utilix/backend add …`. Do **not** add TypeScript or
+   pick these up automatically), and dependency `"@rhea/shared": "workspace:*"`. Add `fastify@^5`,
+   `zod`, and the others via `pnpm --filter @rhea/backend add …`. Do **not** add TypeScript or
    ESLint there (they live at the root).
 2. **Workspace:** add `"backend"` to `pnpm-workspace.yaml`, then run `pnpm install` at the root.
 3. **TypeScript:** `backend/tsconfig.json` extends `../tsconfig.base.json` with `lib: ["ES2023"]`,
@@ -112,7 +112,7 @@ Follow in order. Each step names the exact files.
    Remember `erasableSyntaxOnly`: no enums or parameter properties.
 4. **ESLint:** add a `backend/**/*.ts` section to the root `eslint.config.js` with
    `languageOptions.globals: globals.node` and `no-restricted-imports` forbidding `react*`,
-   `@utilix/frontend`, and `../frontend/*`. Keep `shared/` restrictions as they are.
+   `@rhea/frontend`, and `../frontend/*`. Keep `shared/` restrictions as they are.
 5. **Contracts first:** put every request/response schema in `shared/src/` (e.g. `tools.ts`,
    `uploads.ts`), export it from `shared/src/index.ts`, and validate on both sides. Errors use
    `problemDetailsSchema` (RFC 9457).
@@ -122,7 +122,7 @@ Follow in order. Each step names the exact files.
    `executionMode: 'server-sync' | 'server-async'`; `ExecutionModeBadge` already renders "Server".
 7. **Docker:** create `backend/Dockerfile` with the **repo root** as build context (mirror
    `frontend/Dockerfile`: copy root manifests + `shared/` + `backend/`, then
-   `pnpm install --frozen-lockfile --filter "@utilix/backend..."`). Remove `backend` from
+   `pnpm install --frozen-lockfile --filter "@rhea/backend..."`). Remove `backend` from
    `.dockerignore`'s exclusion list. Run as a non-root user.
 8. **Compose & gateway:** uncomment the `backend` (and in Phase 5 `redis`/`worker`) services in
    `deploy/docker-compose.yml`. They use `profiles`, have **no `ports:`**, use

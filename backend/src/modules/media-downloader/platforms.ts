@@ -1,4 +1,4 @@
-import type { MediaPlatform } from '@utilix/shared';
+import type { MediaPlatform } from '@rhea/shared';
 
 /**
  * Known platforms (for display and quick host detection). Detection is advisory: the

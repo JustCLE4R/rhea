@@ -51,7 +51,7 @@ own build/dev/test setup.
 ├── .vscode/settings.json             # typescript.tsdk → workspace TS; ESLint flat config
 ├── .dockerignore                     # Context = repo root; excludes backend/, docs/, deploy/, node_modules
 │
-├── shared/                           # @utilix/shared (ships TS source; consumers compile it)
+├── shared/                           # @rhea/shared (ships TS source; consumers compile it)
 │   ├── package.json                  # exports "./src/index.ts"; dep: zod
 │   ├── tsconfig.json                 # extends ../tsconfig.base.json
 │   └── src/
@@ -59,7 +59,7 @@ own build/dev/test setup.
 │       ├── api.ts                    # API_BASE_PATH ('/api/v1'), problemDetailsSchema (RFC 9457)
 │       └── jobs.ts                   # jobStatusSchema, jobSchema, enqueueJobResponseSchema
 │
-├── frontend/                         # @utilix/frontend
+├── frontend/                         # @rhea/frontend
 │   ├── index.html                    # Inline pre-mount theme script (zero-FOUC)
 │   ├── package.json                  # Scripts: dev, build, preview, typecheck (tsc -b), test, test:watch
 │   ├── vite.config.ts                # react + tailwind plugins, @ alias, vendor groups, Vitest config
@@ -99,8 +99,8 @@ own build/dev/test setup.
 │       │   ├── download.ts           # downloadText, downloadBlob
 │       │   ├── theme.ts              # resolveTheme, applyTheme, onSystemThemeChange
 │       │   ├── platform.ts           # isApplePlatform (⌘K vs Ctrl K)
-│       │   ├── site.ts               # SITE_NAME ('Utilix')
-│       │   └── api-client.ts         # Phase 4 placeholder: apiFetch + ApiError (uses @utilix/shared)
+│       │   ├── site.ts               # SITE_NAME ('Rhea')
+│       │   └── api-client.ts         # Phase 4 placeholder: apiFetch + ApiError (uses @rhea/shared)
 │       ├── test/setup.ts             # jest-dom matchers + jsdom polyfills (matchMedia, ResizeObserver…)
 │       └── tools/                    # Grouped by <category>/<slug> (1 inner folder = 1 tool)
 │           ├── developer/
@@ -111,13 +111,13 @@ own build/dev/test setup.
 │           └── image/
 │               └── image-resizer/
 │
-├── backend/                          # @utilix/backend (Fastify 5 API + BullMQ worker)
+├── backend/                          # @rhea/backend (Fastify 5 API + BullMQ worker)
 │   ├── prisma/                       #   schema.prisma + migrations (MySQL tools_db); prisma.config.ts at package root
 │   ├── src/server.ts · src/worker.ts #   Two entrypoints → dist/server.js (API) and dist/worker.js (yt-dlp worker)
 │   ├── src/infra/                    #   net-guard (SSRF), egress-proxy, runner (safe spawn), prisma, redis, logger
 │   ├── src/modules/health/           #   GET /api/v1/health, /hello
 │   ├── src/modules/media-downloader/ #   routes, service, extractor/ (yt-dlp), worker/ processors, repository, storage, queue
-│   ├── src/generated/prisma/         #   Generated Prisma client (git-ignored; `pnpm --filter @utilix/backend db:generate`)
+│   ├── src/generated/prisma/         #   Generated Prisma client (git-ignored; `pnpm --filter @rhea/backend db:generate`)
 │   └── Dockerfile                    #   Targets: runner (API), worker (Debian + yt-dlp/ffmpeg/Deno), migrate
 └── deploy/
     ├── docker-compose.yml            # tools-gateway (0.0.0.0:2222:80) + commented Phase 4/5 services
@@ -129,11 +129,11 @@ own build/dev/test setup.
 ## 4. Dependency direction (who may import whom)
 
 ```text
-frontend/src/tools/<cat>/<slug>/* ──► @/components/*, @/lib/*, @/registry/types, @utilix/shared, npm
-frontend/src/{app,pages,components,store,lib}  ──►  each other, @utilix/shared, npm   (NEVER tools/*)
+frontend/src/tools/<cat>/<slug>/* ──► @/components/*, @/lib/*, @/registry/types, @rhea/shared, npm
+frontend/src/{app,pages,components,store,lib}  ──►  each other, @rhea/shared, npm   (NEVER tools/*)
 frontend/src/registry/index.ts  ──►  tools/*/*/meta.ts  (ONLY via import.meta.glob)
 shared/  ──►  zod only            (no React, no @/*, no app packages)
-backend/ (Phase 4)  ──►  @utilix/shared, npm   (NEVER frontend/)
+backend/ (Phase 4)  ──►  @rhea/shared, npm   (NEVER frontend/)
 ```
 
 - Enforced by `eslint-rules/tool-boundaries.js` plus `no-restricted-imports` sections in

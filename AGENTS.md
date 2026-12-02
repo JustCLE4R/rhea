@@ -1,4 +1,4 @@
-# AGENTS.md — Utilix, a personal utility platform (`tools.yudistira.dev`)
+# AGENTS.md — Rhea, a personal utility platform (`tools.yudistira.dev`)
 
 A self-hosted web platform of small, independent utility tools ("mini-tools"), designed to grow
 to **100+ tools** without becoming a tightly coupled monolith. This file is the entry point for
@@ -43,7 +43,7 @@ the specific doc in `docs/agent/` that the [task router](#5-task-router) points 
    Only shell preferences (`favorites`, `recentTools`, `theme`, `sidebarCollapsed`) go in the
    persisted Zustand store. Never add tool data to the global store.
 7. **Monorepo boundaries.** `frontend/` and `backend/` never import each other. Cross-project code
-   goes through `@utilix/shared`, which must stay framework-agnostic (no React, no Node-only APIs).
+   goes through `@rhea/shared`, which must stay framework-agnostic (no React, no Node-only APIs).
 8. **Infra safety.** Frontend and API share one origin (`/` and `/api/*`), never a sub-subdomain.
    Only the Nginx gateway publishes a host port (`0.0.0.0:2222`). Never touch the
    host's `minecraft` MySQL database.
@@ -69,8 +69,8 @@ the specific doc in `docs/agent/` that the [task router](#5-task-router) points 
 ├── .claude/skills/                   # Claude Code mirror of .agents/skills/ (keep both in sync)
 ├── .agents/                          # Portable AI memory & skills (Antigravity / Codex / Cursor / CLI)
 │   ├── HANDOFF.md                    #   Ready-to-paste session handoff prompt + timeline digest
-│   ├── rules/utilix-memory.md        #   Persistent workspace memory (preferences, state, gotchas)
-│   └── skills/                       #   utilix-tool-builder, utilix-backend-dev, utilix-deploy-ops
+│   ├── rules/rhea-memory.md        #   Persistent workspace memory (preferences, state, gotchas)
+│   └── skills/                       #   rhea-tool-builder, rhea-backend-dev, rhea-deploy-ops
 ├── docs/
 │   ├── agent/                        # Binding specs + reference (see task router)
 │   └── prompts/                      # Copy-paste prompts (add tool, start phases)
@@ -86,8 +86,8 @@ the specific doc in `docs/agent/` that the [task router](#5-task-router) points 
 ├── .github/workflows/ci.yml          # GitHub Actions CI (`pnpm check` + Compose & Docker image builds)
 ├── .dockerignore                     # Docker build context = repo root
 │
-├── shared/                           # @utilix/shared: Zod API contracts (TS source, no build)
-├── frontend/                         # @utilix/frontend: Vite + React 19 SPA
+├── shared/                           # @rhea/shared: Zod API contracts (TS source, no build)
+├── frontend/                         # @rhea/frontend: Vite + React 19 SPA
 │   ├── src/app/                      #   router.tsx (routes), providers.tsx (theme, toaster)
 │   ├── src/components/ui/            #   shadcn/ui primitives (generated; keep close to upstream)
 │   ├── src/components/layout/        #   AppShell, Sidebar, TopBar, CommandSearch, Settings…
@@ -99,7 +99,7 @@ the specific doc in `docs/agent/` that the [task router](#5-task-router) points 
 │   ├── src/lib/                      #   cn, format, download, theme, platform, site, api-client
 │   ├── src/tools/<category>/<slug>/  #   Grouped by category; one folder per tool (meta, logic, logic.test, index)
 │   └── Dockerfile                    #   Static build → nginx image (context: repo root)
-├── backend/                          # @utilix/backend: Fastify 5 API + BullMQ worker, Prisma schema, Dockerfile targets runner/worker/migrate
+├── backend/                          # @rhea/backend: Fastify 5 API + BullMQ worker, Prisma schema, Dockerfile targets runner/worker/migrate
 └── deploy/                           # docker-compose.yml + nginx.conf (SPA + /api/ gateway, CSP, worker profile)
 ```
 
@@ -121,8 +121,8 @@ Toolchain: **Node ≥ 22**, **pnpm 12** (pinned via `packageManager`; use `corep
 | `pnpm build` | Build every package (frontend → `frontend/dist/`) |
 | **`pnpm check`** | **typecheck + lint + test + build. Must pass before finishing ANY task.** |
 | `pnpm create-tool <slug> --name "…" --category <cat>` | Scaffold a new tool |
-| `pnpm --filter @utilix/frontend <script>` | Run one package's script (e.g. `preview`, `test:watch`) |
-| `pnpm --filter @utilix/frontend exec vitest run <path>` | Run a subset of frontend tests |
+| `pnpm --filter @rhea/frontend <script>` | Run one package's script (e.g. `preview`, `test:watch`) |
+| `pnpm --filter @rhea/frontend exec vitest run <path>` | Run a subset of frontend tests |
 
 ---
 

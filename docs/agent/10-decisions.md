@@ -19,10 +19,10 @@ the lockfile, `tsconfig.base.json`, `eslint.config.js`, `eslint-rules/`, `script
 packages hold only their own build/dev/test config. Don't reintroduce `apps/*` or per-package
 lockfiles/ESLint configs.
 
-### D3 — Package names `@utilix/frontend`, `@utilix/shared` (later `@utilix/backend`) (2026-11-28)
-**Why:** one consistent scope. **Implies:** use `pnpm --filter @utilix/<name>`.
+### D3 — Package names `@rhea/frontend`, `@rhea/shared` (later `@rhea/backend`) (2026-11-28)
+**Why:** one consistent scope. **Implies:** use `pnpm --filter @rhea/<name>`.
 
-### D4 — `@utilix/shared` ships TypeScript source, no build step (2026-11-28)
+### D4 — `@rhea/shared` ships TypeScript source, no build step (2026-11-28)
 **Why:** simplest setup; Vite and `tsc` compile it as part of the consumer. **Implies:**
 `exports: "./src/index.ts"`; only syntax every consumer can compile; zod is the only dependency
 (one deduped copy).
@@ -55,7 +55,7 @@ RuleTester suite yet; adding one would be welcome).
 **Implies:** key `tools-preferences`, `version: 1`, custom `merge` ignores corrupt data,
 export format `{ format: 'tools-preferences', version: 1, … }`, import ≤256 KB.
 
-### D11 — Product name "Utilix" & domain `tools.yudistira.dev` (2026-11-28, updated 2026-11-29)
+### D11 — Product name "Rhea" & domain `tools.yudistira.dev` (2026-11-28, updated 2026-11-29)
 **Why:** taken from the repository folder name; production hostname reserved at `tools.yudistira.dev`. **Implies:**
 centralised in `SITE_NAME` + `index.html` `<title>`; easy to change (`08` §11).
 
@@ -101,7 +101,7 @@ jest-dom 8. Upgrade deliberately; re-run `pnpm check` and the bundle checks in `
 **Why:** once the platform passed 40+ tools, a flat `frontend/src/tools/<slug>/` directory became
 cluttered and slow to browse when looking for a tool to update. Grouping tools inside category
 subfolders (`developer/`, `generators/`, `image/`, `productivity/`, …) keeps the workspace tidy as
-Utilix scales past 100 tools. **Implies:** `registry/index.ts` globs `../tools/*/*/meta.ts`;
+Rhea scales past 100 tools. **Implies:** `registry/index.ts` globs `../tools/*/*/meta.ts`;
 `registry/index.test.ts` enforces that every tool's parent directory matches `toolMeta.category`;
 `eslint-rules/tool-boundaries.js` isolates `<category>/<slug>` from both sibling and cross-category
 tools; `scripts/create-tool.mjs` writes to `frontend/src/tools/<category>/<slug>/` while still
@@ -139,7 +139,7 @@ and ships glibc binaries. **Implies:** `backend/Dockerfile` targets `runner` (Al
 (`node:24-trixie-slim`), `migrate`; versions pinned by `YTDLP_VERSION`/`DENO_VERSION` build args.
 
 ### D25 — Per-job bearer tokens instead of accounts (2026-12-01)
-**Why:** Utilix has no authentication. **Implies:** job ids are UUIDs plus a 256-bit token returned once
+**Why:** Rhea has no authentication. **Implies:** job ids are UUIDs plus a 256-bit token returned once
 (SHA-256 stored); unknown id and wrong token are both 404; Cloudflare Access is the outer gate; no
 "list my jobs" endpoint until accounts exist.
 

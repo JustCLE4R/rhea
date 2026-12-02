@@ -62,6 +62,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((err: unknown) => {
-  console.error('Failed to start @utilix/backend:', err);
+  console.error('Failed to start @rhea/backend:', err);
   process.exit(1);
 });

@@ -15,7 +15,7 @@ How to set up, change, commit, release and maintain this repo, and how AI agents
 | Docker (deploy testing only) | Docker Desktop / Engine with Compose v2 |
 
 ```bash
-git clone <repo> && cd utilix
+git clone <repo> && cd rhea
 pnpm install
 pnpm dev          # http://localhost:5173
 pnpm check        # should be green on a fresh clone

@@ -1,4 +1,4 @@
-import type { AudioTargetFormat, MediaDownloaderHealth, MediaInfo, SubtitleOutputFormat } from '@utilix/shared';
+import type { AudioTargetFormat, MediaDownloaderHealth, MediaInfo, SubtitleOutputFormat } from '@rhea/shared';
 import { AlertTriangle, CloudDownload, ExternalLink, Film, Loader2, Search } from 'lucide-react';
 import { type FormEvent, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { SelectOption } from '@/components/tool-kit/SelectOption';

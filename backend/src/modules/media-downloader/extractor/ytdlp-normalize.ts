@@ -1,4 +1,4 @@
-import type { MediaDownloadOption, MediaErrorCode, MediaFormat, SubtitleTrack } from '@utilix/shared';
+import type { MediaDownloadOption, MediaErrorCode, MediaFormat, SubtitleTrack } from '@rhea/shared';
 import { MediaError } from '../errors';
 import { isGenericExtractor, platformFromExtractor } from '../platforms';
 import type { InspectedMedia } from './types';

@@ -8,12 +8,12 @@ import type { DownloadProgress } from './types';
 import { YtDlpExtractor } from './ytdlp';
 
 const base = { ytDlpPath: '/opt/yt-dlp/bin/yt-dlp', ffmpegPath: '/usr/bin/ffmpeg', denoPath: null, proxyUrl: 'http://127.0.0.1:1', maxDurationSeconds: 14_400 };
-const progress = (status: string, done: number, total: number, fmt: string) => `UTILIX_PROGRESS|${status}|${done}|${total}|NA|1000|1|${fmt}`;
+const progress = (status: string, done: number, total: number, fmt: string) => `RHEA_PROGRESS|${status}|${done}|${total}|NA|1000|1|${fmt}`;
 
 describe('YtDlpExtractor', () => {
   let workDir: string;
   beforeEach(async () => {
-    workDir = await mkdtemp(path.join(os.tmpdir(), 'utilix-ytdlp-'));
+    workDir = await mkdtemp(path.join(os.tmpdir(), 'rhea-ytdlp-'));
   });
   afterEach(async () => {
     await rm(workDir, { recursive: true, force: true });
@@ -57,7 +57,7 @@ describe('YtDlpExtractor', () => {
         progress('finished', 800, 800, '137'),
         progress('downloading', 100, 200, '140'),
         progress('finished', 200, 200, '140'),
-        'UTILIX_POSTPROCESS|started|Merger',
+        'RHEA_POSTPROCESS|started|Merger',
       ],
       files: { 'media.mp4': 'x'.repeat(1000), 'media.f137.mp4.part': 'partial' },
     }));

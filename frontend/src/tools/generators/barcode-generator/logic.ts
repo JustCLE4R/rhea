@@ -21,7 +21,7 @@ export const DEFAULT_BARCODE_OPTIONS: BarcodeOptions = {
 };
 
 export const BARCODE_SAMPLES: Record<BarcodeFormat, string> = {
-  CODE128: 'UTILIX-2026-A1',
+  CODE128: 'RHEA-2026-A1',
   EAN13: '590123412345',
   UPC: '03600029145',
   CODE39: 'ORDER-4829',

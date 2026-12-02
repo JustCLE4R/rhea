@@ -9,7 +9,7 @@ import { Redis } from 'ioredis';
  */
 export function createRedis(redisUrl: string, name: string, mode: 'blocking' | 'fail-fast' = 'blocking'): Redis {
   return new Redis(redisUrl, {
-    connectionName: `utilix-${name}`,
+    connectionName: `rhea-${name}`,
     maxRetriesPerRequest: mode === 'blocking' ? null : 1,
     enableOfflineQueue: mode === 'blocking',
     connectTimeout: 5_000,

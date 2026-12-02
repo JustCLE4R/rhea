@@ -5,8 +5,8 @@ import { build } from 'esbuild';
 const backendRoot = path.resolve(import.meta.dirname, '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(backendRoot, 'package.json'), 'utf8'));
 
-// Bundle workspace TypeScript packages (`@utilix/shared`) inline while keeping npm deps external.
-const externalDeps = Object.keys(pkg.dependencies ?? {}).filter((dep) => dep !== '@utilix/shared');
+// Bundle workspace TypeScript packages (`@rhea/shared`) inline while keeping npm deps external.
+const externalDeps = Object.keys(pkg.dependencies ?? {}).filter((dep) => dep !== '@rhea/shared');
 
 await build({
   absWorkingDir: backendRoot,

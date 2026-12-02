@@ -1,4 +1,4 @@
-import type { MediaErrorCode } from '@utilix/shared';
+import type { MediaErrorCode } from '@rhea/shared';
 import { HttpProblem } from '../../plugins/error-handler';
 
 const DEFAULTS: Readonly<Record<MediaErrorCode, readonly [status: number, message: string]>> = {

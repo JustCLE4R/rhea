@@ -1,4 +1,4 @@
-import { mediaInfoSchema } from '@utilix/shared';
+import { mediaInfoSchema } from '@rhea/shared';
 import { describe, expect, it } from 'vitest';
 import * as fx from './fixtures';
 import { normalizeYtDlpInfo } from './ytdlp-normalize';

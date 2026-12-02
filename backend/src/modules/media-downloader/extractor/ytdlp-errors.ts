@@ -1,4 +1,4 @@
-import type { MediaErrorCode } from '@utilix/shared';
+import type { MediaErrorCode } from '@rhea/shared';
 import { MediaError } from '../errors';
 
 /**

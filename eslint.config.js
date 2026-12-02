@@ -54,8 +54,8 @@ export default defineConfig([
         {
           patterns: [
             {
-              group: ['react', 'react-dom', 'react/*', '@/*', '@utilix/frontend', '@utilix/backend'],
-              message: '@utilix/shared must stay framework-agnostic and must not depend on apps.',
+              group: ['react', 'react-dom', 'react/*', '@/*', '@rhea/frontend', '@rhea/backend'],
+              message: '@rhea/shared must stay framework-agnostic and must not depend on apps.',
             },
           ],
         },
@@ -80,13 +80,13 @@ export default defineConfig([
                 'react-dom',
                 'react/*',
                 '@/*',
-                '@utilix/frontend',
+                '@rhea/frontend',
                 '../frontend/*',
                 '../../frontend/*',
                 '../../../frontend/*',
               ],
               message:
-                '@utilix/backend must never import React or frontend code. Share contracts through @utilix/shared.',
+                '@rhea/backend must never import React or frontend code. Share contracts through @rhea/shared.',
             },
           ],
         },
@@ -125,9 +125,9 @@ export default defineConfig([
                 'Never import tool modules via @/tools. Tools are auto-registered by src/registry/index.ts and must stay isolated.',
             },
             {
-              group: ['@utilix/backend', '../backend/*', '../../backend/*', '../../../backend/*'],
+              group: ['@rhea/backend', '../backend/*', '../../backend/*', '../../../backend/*'],
               message:
-                '@utilix/frontend must never import backend code. Share contracts through @utilix/shared.',
+                '@rhea/frontend must never import backend code. Share contracts through @rhea/shared.',
             },
           ],
         },

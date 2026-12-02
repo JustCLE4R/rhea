@@ -75,7 +75,7 @@ describe('parseEnvelope', () => {
 
   it.each([
     ['', 'Paste the encrypted text.'],
-    ['not base64 !!!', 'This is not a Utilix AES envelope'],
+    ['not base64 !!!', 'This is not a Rhea AES envelope'],
     ['{"v":2}', 'Unsupported envelope'],
     [JSON.stringify({ ...valid, iter: 50_000_000 }), 'Iteration count must be between'],
     [JSON.stringify({ ...valid, iv: bytesToBase64(new Uint8Array(8)) }), 'The IV must be 12 bytes.'],

@@ -1,4 +1,4 @@
-import type { MediaJobStatus } from '@utilix/shared';
+import type { MediaJobStatus } from '@rhea/shared';
 
 /**
  * Download job state machine.

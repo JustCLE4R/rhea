@@ -1,4 +1,4 @@
-import type { MediaJob } from '@utilix/shared';
+import type { MediaJob } from '@rhea/shared';
 import { Ban, CheckCircle2, Clock, Download, Loader2, Trash2, XCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';

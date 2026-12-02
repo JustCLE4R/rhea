@@ -1,29 +1,29 @@
 ---
-name: utilix-backend-dev
+name: rhea-backend-dev
 description: >-
-  Develop and test @utilix/backend (Fastify 5), @utilix/shared Zod contracts,
-  Vite /api dev proxying, and Phase 4+ MySQL/upload endpoints in Utilix. Use
+  Develop and test @rhea/backend (Fastify 5), @rhea/shared Zod contracts,
+  Vite /api dev proxying, and Phase 4+ MySQL/upload endpoints in Rhea. Use
   when adding backend routes, modifying shared schemas, wiring server-sync or
   server-async tools, or integrating Prisma 7 with tools_db.
 ---
 
-# Utilix Backend Developer
+# Rhea Backend Developer
 
-Workflow distilled from bootstrapping `@utilix/backend`, wiring `@utilix/shared`, and preserving strict monorepo and host database boundaries.
+Workflow distilled from bootstrapping `@rhea/backend`, wiring `@rhea/shared`, and preserving strict monorepo and host database boundaries.
 
 ## Core Architecture & Constraints
 
 1. **Same-origin API only**:
-   - All routes mount under `API_BASE_PATH` (`'/api/v1'`) exported by `@utilix/shared`.
+   - All routes mount under `API_BASE_PATH` (`'/api/v1'`) exported by `@rhea/shared`.
    - Local dev (`pnpm.cmd dev`): Vite proxies `/api/*` from `http://localhost:5173` → `http://127.0.0.1:3000` (`frontend/vite.config.ts`).
    - Production: Nginx proxies `/api/*` → `http://backend:3000` over `tools_net`. Never add CORS for a separate subdomain or create `backend.tools.yudistira.dev`.
 2. **Strict monorepo boundaries** (`eslint.config.js`):
-   - `@utilix/shared` stays framework-agnostic (Zod + pure TS only — no React, no Node-only APIs).
+   - `@rhea/shared` stays framework-agnostic (Zod + pure TS only — no React, no Node-only APIs).
    - `backend/` never imports React or `frontend/`.
    - `frontend/` never imports `backend/`, and server tools call APIs via `apiFetch()` in `frontend/src/lib/api-client.ts` with `executionMode: 'server-sync' | 'server-async'`.
 3. **TypeScript compatibility**:
    - Extend `../tsconfig.base.json` (`erasableSyntaxOnly: true` — no TS `enum` or constructor parameter properties).
-   - Note that `@utilix/shared` exports raw `.ts` source with extensionless relative imports; `backend/scripts/build.mjs` bundles `@utilix/shared` inline into `backend/dist/server.js` using `esbuild` while keeping npm packages external.
+   - Note that `@rhea/shared` exports raw `.ts` source with extensionless relative imports; `backend/scripts/build.mjs` bundles `@rhea/shared` inline into `backend/dist/server.js` using `esbuild` while keeping npm packages external.
 4. **aaPanel MySQL 8 safety (Phase 4+)**:
    - **Never** touch the host `minecraft` database. Connect only to `tools_db` as `tools_user` via `host.docker.internal` (`@prisma/adapter-mariadb` + Prisma 7).
 5. **Reuse the hardened infra (`backend/src/infra/`)** instead of re-implementing it:
@@ -40,7 +40,7 @@ Workflow distilled from bootstrapping `@utilix/backend`, wiring `@utilix/shared`
    - Validate request params/query/body and env (`backend/src/config/env.ts`) with Zod; format client/server errors with RFC 9457 `application/problem+json` via `backend/src/plugins/error-handler.ts` (never leak filesystem paths or CLI stderr).
    - Invoke native binaries strictly via `execFile`/`spawn(..., { shell: false })` with argument arrays, enforce SSRF IP checks, validate magic bytes (`file-type`), and store files using UUID filenames only (`docs/agent/04-backend-and-database.md` §4).
 3. **Add dependencies safely on Windows**:
-   - Use `pnpm.cmd --filter @utilix/backend add <pkg>` with `BypassSandbox: true` (root holds TypeScript & ESLint — never add them inside `backend/`).
+   - Use `pnpm.cmd --filter @rhea/backend add <pkg>` with `BypassSandbox: true` (root holds TypeScript & ESLint — never add them inside `backend/`).
    - Preserve `allowBuilds: { esbuild: false }` in `pnpm-workspace.yaml`; do not blanket-approve install scripts.
 4. **Write Vitest tests using Fastify injection**:
    - Add route/config specs using `const app = await buildApp()` + `app.inject(...)` (runs under `environment: 'node'` without binding a host port, working cleanly even inside Windows sandboxes).
@@ -49,7 +49,7 @@ Workflow distilled from bootstrapping `@utilix/backend`, wiring `@utilix/shared`
 
 Run from repo root:
 ```powershell
-pnpm.cmd --filter @utilix/backend test
+pnpm.cmd --filter @rhea/backend test
 pnpm.cmd check
 ```
 Update `AGENTS.md` §1 and `docs/agent/06-roadmap-and-tasks.md` when completing backend milestones.

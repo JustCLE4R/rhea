@@ -1,4 +1,4 @@
-import type { MediaErrorCode } from '@utilix/shared';
+import type { MediaErrorCode } from '@rhea/shared';
 import { Queue, QueueEvents } from 'bullmq';
 import type { Redis } from 'ioredis';
 import { MediaError } from './errors';

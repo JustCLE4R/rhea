@@ -62,11 +62,11 @@ describe('favicon-generator logic', () => {
   it('builds valid site.webmanifest JSON and HTML <link> snippets', () => {
     const manifestRaw = buildSiteWebmanifest({
       ...DEFAULT_FAVICON_OPTIONS,
-      appName: 'Utilix Tools',
-      shortName: 'Utilix',
+      appName: 'Rhea Tools',
+      shortName: 'Rhea',
     });
     const parsed = JSON.parse(manifestRaw) as { name: string; icons: { sizes: string }[] };
-    expect(parsed.name).toBe('Utilix Tools');
+    expect(parsed.name).toBe('Rhea Tools');
     expect(parsed.icons.map((i) => i.sizes)).toEqual(['192x192', '512x512']);
 
     const links = buildFaviconHtmlLinks('#0f172a');

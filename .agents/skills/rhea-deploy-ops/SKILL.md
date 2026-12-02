@@ -1,16 +1,14 @@
 ---
-name: utilix-deploy-ops
+name: rhea-deploy-ops
 description: >-
-  Maintain, validate, and verify Utilix production deployment on
+  Maintain, validate, and verify Rhea production deployment on
   tools.yudistira.dev (Dockerfiles, Docker Compose default and --profile worker,
   deploy/nginx.conf reverse proxy, Content-Security-Policy SHA-256 hashes,
   .dockerignore, and GitHub Actions CI). Use whenever editing deployment files,
   frontend/index.html inline scripts, or preparing a server release.
 ---
 
-> Claude Code mirror of `.agents/skills/utilix-deploy-ops/SKILL.md` (shared with Cursor/Codex/Gemini/Antigravity). When you change one, apply the same change to the other.
-
-# Utilix Deployment & Release Operations
+# Rhea Deployment & Release Operations
 
 Operational checklist distilled from finalizing container builds, Nginx security hardening, CI workflows, and domain configuration for `tools.yudistira.dev`.
 

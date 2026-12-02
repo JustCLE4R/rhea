@@ -106,7 +106,7 @@ changes whenever the inline theme script in `frontend/index.html` changes: regen
   `connect-src 'none'` and no `unsafe-eval`; the runner enforces a time limit and output caps (`10` D28).
 - The API Request Builder sends requests the user composes directly to the target API from
   `/sandbox/http-client.html` (opaque origin, `credentials: omit`, no referrer). This is the tool's purpose and is
-  disclosed in its UI; nothing passes through Utilix servers. Browsers still enforce CORS.
+  disclosed in its UI; nothing passes through Rhea servers. Browsers still enforce CORS.
 - Secret Scanner and PII Detector run fully locally; findings are masked and nothing is stored.
 - Test fixtures containing credential-shaped strings are assembled at runtime (string concatenation) so the
   repository never contains token-shaped literals that trip push protection.

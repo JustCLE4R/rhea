@@ -8,7 +8,7 @@ import { YtDlpExtractor } from './extractor/ytdlp';
 /**
  * OPTIONAL live smoke test against real public media. Skipped unless MEDIA_DOWNLOADER_SMOKE=1.
  * Needs yt-dlp (+ ffmpeg, Deno) on PATH or via MEDIA_DOWNLOADER_*_PATH:
- *   MEDIA_DOWNLOADER_SMOKE=1 pnpm --filter @utilix/backend test:smoke
+ *   MEDIA_DOWNLOADER_SMOKE=1 pnpm --filter @rhea/backend test:smoke
  * The production images ship without dev dependencies, so on the server use the end-to-end
  * curl smoke check in docs/agent/05-deployment-and-infra.md (§ Media Downloader) instead.
  * Platforms change often; a failure here means "update yt-dlp", not necessarily a code bug.
@@ -23,7 +23,7 @@ describe.skipIf(!enabled)('media downloader live smoke test', () => {
 
   beforeAll(async () => {
     proxy = await startEgressProxy();
-    workDir = await mkdtemp(path.join(os.tmpdir(), 'utilix-smoke-'));
+    workDir = await mkdtemp(path.join(os.tmpdir(), 'rhea-smoke-'));
     extractor = new YtDlpExtractor({
       ytDlpPath: process.env.MEDIA_DOWNLOADER_YTDLP_PATH ?? 'yt-dlp',
       ffmpegPath: process.env.MEDIA_DOWNLOADER_FFMPEG_PATH ?? 'ffmpeg',

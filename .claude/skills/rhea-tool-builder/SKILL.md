@@ -1,15 +1,15 @@
 ---
-name: utilix-tool-builder
+name: rhea-tool-builder
 description: >-
-  Scaffold, implement, test, and verify isolated frontend mini-tools in Utilix
+  Scaffold, implement, test, and verify isolated frontend mini-tools in Rhea
   (tools.yudistira.dev). Use when adding a new tool, updating an existing tool
   UI/logic, adding static reference datasets, or debugging bundle/ESLint/layout
   issues inside frontend/src/tools/.
 ---
 
-> Claude Code mirror of `.agents/skills/utilix-tool-builder/SKILL.md` (shared with Cursor/Codex/Gemini/Antigravity). When you change one, apply the same change to the other.
+> Claude Code mirror of `.agents/skills/rhea-tool-builder/SKILL.md` (shared with Cursor/Codex/Gemini/Antigravity). When you change one, apply the same change to the other.
 
-# Utilix Tool Builder
+# Rhea Tool Builder
 
 Procedural workflow distilled from building 72 isolated browser utilities across six categories in `frontend/src/tools/`.
 
@@ -38,7 +38,7 @@ Procedural workflow distilled from building 72 isolated browser utilities across
    - Use `Object.fromEntries` / `Object.create(null)` / `Map` for user-supplied keys.
    - Use `crypto.getRandomValues` / `crypto.subtle` with rejection sampling (`Uint32Array<ArrayBuffer>`) for randomness/crypto — never `Math.random()`.
    - When handling large static catalogs (100+ items), extract data to `*.json` beside `logic.ts` and `await import('./data.json')` on demand when bulky (>50 KB).
-   - When adding a tool-specific npm dependency on Windows, run `pnpm.cmd --filter @utilix/frontend add <pkg>` outside the sandbox (Bash/PowerShell `dangerouslyDisableSandbox: true`). Never run blanket `pnpm approve`.
+   - When adding a tool-specific npm dependency on Windows, run `pnpm.cmd --filter @rhea/frontend add <pkg>` outside the sandbox (Bash/PowerShell `dangerouslyDisableSandbox: true`). Never run blanket `pnpm approve`.
 4. **Build accessible, layout-clean UI in `index.tsx`**:
    - Wrap with `ToolPageShell` (`onReset` must restore all inputs & options).
    - Use lazy `@/components/tool-kit/CodeEditor` for JSON, SQL, XML, HTML, YAML, TOML, CSV, TS, JS, Markdown, `.env`, or CSS; keep `CodeTextarea` strictly for plain text.

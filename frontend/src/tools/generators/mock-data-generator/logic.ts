@@ -110,7 +110,7 @@ const LAST_NAMES = [
   'Lovelace', 'Turing', 'Hopper', 'Torvalds', 'Hamilton', 'Thompson', 'Liskov', 'Knuth',
   'Perlman', 'Berners', 'Reyes', 'Chen', 'Patel', 'Silva', 'Kim', 'Novak', 'Kowalski', 'Okafor',
 ];
-const DOMAINS = ['example.com', 'acme.dev', 'northwind.io', 'globex.org', 'utilix.test'];
+const DOMAINS = ['example.com', 'acme.dev', 'northwind.io', 'globex.org', 'rhea.test'];
 const ROLES = ['Engineer', 'Designer', 'Product Manager', 'Analyst', 'Admin', 'Security Lead'];
 const COUNTRIES = ['US', 'DE', 'JP', 'GB', 'CA', 'ID', 'SG', 'NL', 'SE', 'AU'];
 

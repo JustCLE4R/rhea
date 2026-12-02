@@ -1,4 +1,4 @@
-import type { HealthResponse, HelloResponse } from '@utilix/shared';
+import type { HealthResponse, HelloResponse } from '@rhea/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 
@@ -9,7 +9,7 @@ const helloQuerySchema = z.object({
 export const healthRoutes: FastifyPluginAsync = async (app) => {
   app.get('/health', async (): Promise<HealthResponse> => ({
     status: 'ok',
-    service: '@utilix/backend',
+    service: '@rhea/backend',
     timestamp: new Date().toISOString(),
   }));
 
@@ -30,8 +30,8 @@ export const healthRoutes: FastifyPluginAsync = async (app) => {
 
     const target = parsed.data.name ?? 'World';
     return {
-      message: `Hello, ${target}! Utilix backend is running.`,
-      service: '@utilix/backend',
+      message: `Hello, ${target}! Rhea backend is running.`,
+      service: '@rhea/backend',
       timestamp: new Date().toISOString(),
     };
   });

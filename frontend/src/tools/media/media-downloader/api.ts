@@ -11,11 +11,11 @@ import {
   mediaInfoSchema,
   type MediaJob,
   mediaJobSchema,
-} from '@utilix/shared';
+} from '@rhea/shared';
 import { apiFetch, ApiError } from '@/lib/api-client';
 import { type FriendlyError, friendlyError } from './logic';
 
-/** Thin client for `/api/v1/media-downloader/*` (same origin; schemas from @utilix/shared). */
+/** Thin client for `/api/v1/media-downloader/*` (same origin; schemas from @rhea/shared). */
 
 const base = MEDIA_DOWNLOADER_BASE;
 const json = (body: unknown): RequestInit => ({

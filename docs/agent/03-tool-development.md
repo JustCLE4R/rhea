@@ -159,13 +159,13 @@ Configured in the root `eslint.config.js` as `'local/tool-boundaries': ['error',
 | --- | --- | --- |
 | Tool imports another tool (relative or alias) | ❌ | `Tool 'a' must not import from tool 'b'` |
 | Tool uses a relative import that leaves its folder (e.g. `../../lib/x`) | ❌ | `Relative imports must stay inside the tool folder` |
-| Tool imports `@/store/*`, `@/pages/*`, `@/app/*`, `@/registry` (index) | ❌ | `Tools may only import '@/components/*', '@/lib/*', '@/registry/types', '@utilix/shared', or npm packages` |
+| Tool imports `@/store/*`, `@/pages/*`, `@/app/*`, `@/registry` (index) | ❌ | `Tools may only import '@/components/*', '@/lib/*', '@/registry/types', '@rhea/shared', or npm packages` |
 | `meta.ts` imports anything but `react`, `lucide-react`, `@/registry/types` | ❌ | `meta.ts must stay lightweight` |
 | `meta.ts` lazy-imports anything but `./index` | ❌ | `meta.ts may only lazy-load './index'` |
 | `logic.ts` imports `react`, `react-dom`, `@/components/*` | ❌ | `logic.ts must be pure TypeScript` |
 | App code imports a tool module | ❌ | `App code must not import tool modules directly` |
 | Anything imports `@/tools/*` (except `registry/index.ts`) | ❌ | `no-restricted-imports`: `Never import tool modules via @/tools` |
-| Tool imports `@/components/*`, `@/lib/*`, `@/registry/types`, `@utilix/shared`, npm | ✅ | n/a |
+| Tool imports `@/components/*`, `@/lib/*`, `@/registry/types`, `@rhea/shared`, npm | ✅ | n/a |
 
 If a tool needs something from `@/store` (e.g. favorites), use a tool-kit component that wraps it
 (like `FavoriteButton`) rather than importing the store in the tool.

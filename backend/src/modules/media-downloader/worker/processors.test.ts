@@ -70,7 +70,7 @@ describe('worker processors', () => {
   };
 
   beforeEach(async () => {
-    root = await mkdtemp(path.join(os.tmpdir(), 'utilix-proc-'));
+    root = await mkdtemp(path.join(os.tmpdir(), 'rhea-proc-'));
     repo = new InMemoryMediaJobRepository();
     storage = new LocalMediaStorage(root);
   });

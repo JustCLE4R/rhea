@@ -58,7 +58,7 @@ describe('RFC 6238 TOTP & Base32 decoding', () => {
     expect(parsed.error).toBeNull();
     expect(parsed.params).toMatchObject({
       secret: RFC_SHA1_BASE32,
-      issuer: 'Utilix',
+      issuer: 'Rhea',
       account: 'demo@example.com',
       algorithm: 'SHA-1',
       digits: 6,

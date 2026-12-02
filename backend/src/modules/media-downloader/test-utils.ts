@@ -9,7 +9,7 @@ import type { MediaDownloaderConfig } from './config';
 /** Test helpers (not used in production code). */
 
 export const testConfig = (overrides: Partial<MediaDownloaderConfig> = {}): MediaDownloaderConfig => ({
-  storagePath: '/tmp/utilix-test',
+  storagePath: '/tmp/rhea-test',
   ytDlpPath: '/opt/yt-dlp/bin/yt-dlp',
   ffmpegPath: '/usr/bin/ffmpeg',
   denoPath: null,

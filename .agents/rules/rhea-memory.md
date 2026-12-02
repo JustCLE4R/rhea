@@ -1,11 +1,11 @@
-# Utilix Session Memory (`tools.yudistira.dev`)
+# Rhea Session Memory (`tools.yudistira.dev`)
 
 Distilled facts, user preferences, architectural decisions, and environment gotchas carried over from prior development sessions so a new agent can resume immediately without re-discovering them. Read `AGENTS.md` first for golden rules; use `.agents/skills/` for step-by-step procedures and `.agents/HANDOFF.md` for the full session narrative and ready-to-paste context packet.
 
 ---
 
 ## 1. Current Verified Baseline
-- **Domain & Brand:** Product name is `Utilix` (`frontend/src/lib/site.ts` → `SITE_NAME`). Production domain/subdomain is reserved at **`tools.yudistira.dev`** (`yudistira.dev`). Never revert to `mydomain.dev`, and never create `backend.tools.yudistira.dev` (Cloudflare Free Universal SSL only covers one level: `*.yudistira.dev`).
+- **Domain & Brand:** Product name is `Rhea` (`frontend/src/lib/site.ts` → `SITE_NAME`). Production domain/subdomain is reserved at **`tools.yudistira.dev`** (`yudistira.dev`). Never revert to `mydomain.dev`, and never create `backend.tools.yudistira.dev` (Cloudflare Free Universal SSL only covers one level: `*.yudistira.dev`).
 - **Frontend (`frontend/`, 85 browser tools + 1 server tool `media/media-downloader`):**
   - Tools are grouped by category under `frontend/src/tools/<category>/<slug>/` (Decision D20):
     `developer` (24), `generators` (15), `image` (13), `network` (7), `pdf` (10), `productivity` (16), `media` (1); `ai` (0) is registered in `frontend/src/registry/categories.ts` and ready for future tools.
@@ -15,7 +15,7 @@ Distilled facts, user preferences, architectural decisions, and environment gotc
   - Public routes stay flat (`/tools/<slug>`), resolved by `import.meta.glob('../tools/*/*/meta.ts', { eager: true })` in `frontend/src/registry/index.ts`.
   - App shell includes `BrandLogo` (Modular Nexus mark matching `frontend/public/favicon.svg`), `Footer` (`Quick jump` + tool count + local-privacy note), `CommandSearch` (`Cmd/Ctrl+K`, `/` shortcut), and `DashboardPage` URL filters (`?q=&category=&mode=local|server`).
 - **Backend (`backend/`, Fastify 5 API + BullMQ worker):**
-  - Workspace package `@utilix/backend` (`pnpm-workspace.yaml`: `frontend`, `shared`, `backend`), wired via ESLint boundaries (`eslint.config.js`) and Vite `/api` dev proxy → `http://127.0.0.1:3000`.
+  - Workspace package `@rhea/backend` (`pnpm-workspace.yaml`: `frontend`, `shared`, `backend`), wired via ESLint boundaries (`eslint.config.js`) and Vite `/api` dev proxy → `http://127.0.0.1:3000`.
   - Live routes: `GET /api/v1/hello` (`?name=` Zod-validated) and `GET /api/v1/health`, plus RFC 9457 `application/problem+json` error/404 handlers (with `code` via `HttpProblem`), `trustProxy: true`, `esbuild` bundler (`backend/scripts/build.mjs`, entrypoints `server` + `worker`).
   - **Media Downloader backend (2026-12-01, `docs/agent/17-media-downloader.md`, D22–D26):** user chose Redis + BullMQ worker, Prisma 7 + `tools_db` now, and Deno for YouTube. yt-dlp runs only in the `worker` container behind an in-process SSRF egress proxy; off by default (`MEDIA_DOWNLOADER_ENABLED`). Frontend page `/tools/media-downloader` (tokens in memory only, no remote thumbnails because of CSP). Verified end-to-end locally in Docker; server deploy + Cloudflare Access still pending.
   - **Local dev = `deploy/docker-compose.dev.yml` (D32, replaced `docker-compose.local.yml`):** Vite HMR on `127.0.0.1:5173`, `tsx watch` API + `worker-dev` worker, throwaway MySQL/Redis, Compose Watch sync (`up --build --watch`). Git Bash gotcha: from a lowercase `/c/...` cwd buildx bake fails with `--allow=fs.read=...`; use `(cd "$(pwd -W)" && docker compose ...)` (`09` #24b).
@@ -48,7 +48,7 @@ Distilled facts, user preferences, architectural decisions, and environment gotc
 - **Windows / pnpm 12 / Tailwind v4 / Docker environment:**
   - Invoke `pnpm.cmd` in Windows PowerShell; run `pnpm.cmd install` / `pnpm.cmd add` outside sandbox; keep `allowBuilds: { esbuild: false }` in `pnpm-workspace.yaml` (never blanket-approve optional scripts).
   - `@source "./**/*.{ts,tsx}";` in `frontend/src/index.css` ensures Tailwind v4 scans newly added `<category>/<slug>/` folders during `pnpm dev`.
-  - `@utilix/shared` exports raw TS source (`./src/index.ts`), so `backend/scripts/build.mjs` bundles `@utilix/shared` inline with `esbuild` while marking npm dependencies external.
+  - `@rhea/shared` exports raw TS source (`./src/index.ts`), so `backend/scripts/build.mjs` bundles `@rhea/shared` inline with `esbuild` while marking npm dependencies external.
   - Modifying the inline theme script in `frontend/index.html` invalidates `deploy/nginx.conf`'s CSP `'sha256-...'` hash — recompute with LF line endings and update every `add_header Content-Security-Policy` line in `deploy/nginx.conf`.
   - Validate Compose on Windows via `"C:\Program Files\Docker\Docker\resources\cli-plugins\docker-compose.exe" -f deploy/docker-compose.yml config --quiet` if `docker compose` CLI shim isn't wired; runtime container checks (`05` §6) are still pending on the Linux VPS.
 

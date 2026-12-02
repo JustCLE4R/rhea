@@ -3,14 +3,14 @@
 Read and strictly follow AGENTS.md and the persistent session memory, both imported below (auto-loaded):
 
 @AGENTS.md
-@.agents/rules/utilix-memory.md
+@.agents/rules/rhea-memory.md
 
 ## Claude Code skills (`.claude/skills/`)
-Project skills are auto-discovered and invocable as `/utilix-tool-builder`, `/utilix-backend-dev`,
-`/utilix-deploy-ops`. Load the matching one before starting that kind of task:
-- `utilix-tool-builder`: add or change a browser tool under `frontend/src/tools/<category>/<slug>/`
-- `utilix-backend-dev`: `backend/`, `shared/` contracts, `/api` proxy, Phase 4+ Prisma/MySQL
-- `utilix-deploy-ops`: Dockerfiles, Compose, `deploy/nginx.conf`, CSP hash, `.dockerignore`, CI
+Project skills are auto-discovered and invocable as `/rhea-tool-builder`, `/rhea-backend-dev`,
+`/rhea-deploy-ops`. Load the matching one before starting that kind of task:
+- `rhea-tool-builder`: add or change a browser tool under `frontend/src/tools/<category>/<slug>/`
+- `rhea-backend-dev`: `backend/`, `shared/` contracts, `/api` proxy, Phase 4+ Prisma/MySQL
+- `rhea-deploy-ops`: Dockerfiles, Compose, `deploy/nginx.conf`, CSP hash, `.dockerignore`, CI
 
 They mirror `.agents/skills/` (used by Cursor/Codex/Gemini/Antigravity). When you change a skill,
 update both copies. The handoff prompt for other agents is in `.agents/HANDOFF.md`.

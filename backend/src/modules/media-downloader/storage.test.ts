@@ -9,7 +9,7 @@ describe('LocalMediaStorage', () => {
   let root: string;
   let storage: LocalMediaStorage;
   beforeEach(async () => {
-    root = await mkdtemp(path.join(os.tmpdir(), 'utilix-storage-'));
+    root = await mkdtemp(path.join(os.tmpdir(), 'rhea-storage-'));
     storage = new LocalMediaStorage(root);
   });
   afterEach(async () => {

@@ -42,7 +42,7 @@ NODE_ENV=development
 PORT=8080
 
 # Database credentials
-DATABASE_URL="postgresql://app_user:s3cr3t_p4ss@localhost:5432/utilix_db"
+DATABASE_URL="postgresql://app_user:s3cr3t_p4ss@localhost:5432/rhea_db"
 REDIS_URL=redis://localhost:6379/0
 
 # Third-party API keys

@@ -1,6 +1,6 @@
 # 02 — Frontend Guide: Stack, Configuration, Shell & Conventions
 
-Describes `frontend/` (`@utilix/frontend`) **as built**. For exact function and prop signatures,
+Describes `frontend/` (`@rhea/frontend`) **as built**. For exact function and prop signatures,
 see `07-codebase-reference.md`. For step-by-step changes, see `08-recipes.md`.
 
 ---
@@ -22,7 +22,7 @@ see `07-codebase-reference.md`. For step-by-step changes, see `08-recipes.md`.
 | Toasts | `sonner` (via shadcn `sonner`) | Themed from our store, not `next-themes` |
 | Routing | `@tanstack/react-router` (code-based) | No file-based router plugin |
 | Global state | `zustand` 5 + `persist` | Preferences only |
-| Validation | `zod` **4** | Also used by `@utilix/shared` (single deduped copy) |
+| Validation | `zod` **4** | Also used by `@rhea/shared` (single deduped copy) |
 | Tests | Vitest 5, Testing Library (react, dom, user-event, jest-dom 8), jsdom | Config lives in `vite.config.ts` |
 | Lint | ESLint 10 flat config (root), typescript-eslint strict + stylistic, react-hooks 7 | React Compiler rules are on |
 
@@ -63,7 +63,7 @@ see `07-codebase-reference.md`. For step-by-step changes, see `08-recipes.md`.
 | Tool host | `pages/ToolHostPage.tsx` | See `01-architecture.md` §5. |
 | Settings | `layout/SettingsDialog.tsx` | Theme radio group; Export JSON (`tools-preferences-YYYY-MM-DD.json`); Import JSON (≤256 KB, Zod-validated, toasts errors); Clear recently used. |
 | 404 | `pages/NotFoundPage.tsx` | Router `notFoundComponent`; also reused for unknown tools/categories with custom title/description. |
-| Document titles | `ToolPageShell` → `"<Tool> · Tools"`; Dashboard → `SITE_NAME`; Category → `"<Category> tools · Utilix"` |
+| Document titles | `ToolPageShell` → `"<Tool> · Tools"`; Dashboard → `SITE_NAME`; Category → `"<Category> tools · Rhea"` |
 
 ### Routes (`src/app/router.tsx`)
 
@@ -162,7 +162,7 @@ Every tool composes these so UX stays uniform. Prop details: `07-codebase-refere
 > Full testing patterns (browser APIs, timers, files, integration): `11-testing-guide.md`.
 > UX archetypes and the accessibility checklist: `12-ui-ux-and-accessibility.md`.
 
-- Runner: Vitest (`pnpm test`, or `pnpm --filter @utilix/frontend test:watch`).
+- Runner: Vitest (`pnpm test`, or `pnpm --filter @rhea/frontend test:watch`).
 - `src/test/setup.ts`: jest-dom matchers, RTL `cleanup`, `localStorage.clear()` after each test,
   and jsdom polyfills (`matchMedia`, `ResizeObserver`, `scrollTo`, `scrollIntoView`). Add new
   polyfills here, not in individual tests.

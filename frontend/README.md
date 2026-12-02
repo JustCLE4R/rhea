@@ -1,6 +1,6 @@
-# @utilix/frontend
+# @rhea/frontend
 
-Vite + React 19 SPA in the Utilix pnpm monorepo. Every Phase 1 tool runs entirely in the browser.
+Vite + React 19 SPA in the Rhea pnpm monorepo. Every Phase 1 tool runs entirely in the browser.
 
 **Stack:** TypeScript (strict) · React 19 + Vite 8 · Tailwind CSS v4 · shadcn/ui (Radix) ·
 TanStack Router · Zustand (preferences only) · Zod · Vitest + Testing Library
@@ -14,7 +14,7 @@ root README). The scripts this package contributes:
 | --- | --- |
 | `dev` | Vite dev server at http://localhost:5173 |
 | `build` | Production build to `frontend/dist/` |
-| `preview` | Serve the production build (`pnpm --filter @utilix/frontend preview`) |
+| `preview` | Serve the production build (`pnpm --filter @rhea/frontend preview`) |
 | `typecheck` | `tsc -b` |
 | `test` / `test:watch` | Vitest unit, component, and integration tests |
 
@@ -38,7 +38,7 @@ on the dashboard, in the sidebar category counts, in `Ctrl/⌘+K` search, and in
 | `index.tsx` | Default-exported UI, composed from `@/components/tool-kit`. Loaded on demand. |
 
 ESLint enforces the boundaries: a tool may import only its own files, `@/components/*`, `@/lib/*`,
-`@/registry/types`, `@utilix/shared`, and npm packages. `meta.ts` may import only `react`, `lucide-react`,
+`@/registry/types`, `@rhea/shared`, and npm packages. `meta.ts` may import only `react`, `lucide-react`,
 and types. `logic.ts` may not import React. App code may never import tool modules. See
 [`../eslint-rules/tool-boundaries.js`](../eslint-rules/tool-boundaries.js) and the full contract in
 [`../docs/agent/03-tool-development.md`](../docs/agent/03-tool-development.md).

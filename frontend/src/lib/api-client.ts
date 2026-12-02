@@ -1,4 +1,4 @@
-import { API_BASE_PATH, problemDetailsSchema, type ProblemDetails } from '@utilix/shared';
+import { API_BASE_PATH, problemDetailsSchema, type ProblemDetails } from '@rhea/shared';
 import type { z } from 'zod';
 
 /**

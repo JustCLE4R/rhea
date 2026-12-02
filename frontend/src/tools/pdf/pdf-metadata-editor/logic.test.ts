@@ -15,7 +15,7 @@ async function createSampleAnnotatedPdf(): Promise<Uint8Array> {
   doc.setAuthor('Alice Example');
   doc.setSubject('Finance');
   doc.setKeywords(['q4', 'audit', '2026']);
-  doc.setCreator('Utilix Test Suite');
+  doc.setCreator('Rhea Test Suite');
   doc.setProducer('Custom Producer 1.0');
   doc.setCreationDate(new Date('2026-01-15T00:00:00.000Z'));
   return new Uint8Array(await doc.save());
@@ -56,8 +56,8 @@ describe('pdf-metadata-editor logic', () => {
       author: 'Engineering',
       subject: 'Spec',
       keywords: 'api, v2',
-      creator: 'Utilix',
-      producer: 'Utilix PDF',
+      creator: 'Rhea',
+      producer: 'Rhea PDF',
     });
     expect(updated.error).toBeNull();
     if (!updated.pdfBytes) throw new Error('Expected updated pdfBytes');
@@ -65,7 +65,7 @@ describe('pdf-metadata-editor logic', () => {
     const reread = await readPdfMetadata(updated.pdfBytes);
     expect(reread.metadata?.fields.title).toBe('Public Release');
     expect(reread.metadata?.fields.author).toBe('Engineering');
-    expect(reread.metadata?.fields.producer).toBe('Utilix PDF');
+    expect(reread.metadata?.fields.producer).toBe('Rhea PDF');
 
     const stripped = await writePdfMetadata(updated.pdfBytes, EMPTY_EDITABLE_METADATA, {
       stripDatesAndXmp: true,

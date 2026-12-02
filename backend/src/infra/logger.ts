@@ -8,7 +8,7 @@ import { pino, stdSerializers, type Logger } from 'pino';
 export function createLogger(level: string, service: 'api' | 'worker'): Logger {
   return pino({
     level,
-    base: { service: `utilix-${service}` },
+    base: { service: `rhea-${service}` },
     redact: {
       paths: ['req.headers["x-job-token"]', 'req.headers.authorization', 'req.headers.cookie', 'accessToken', '*.accessToken'],
       remove: true,

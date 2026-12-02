@@ -1,12 +1,12 @@
 ---
-description: Core architecture, tool-isolation, and verification rules for the Utilix (tools.yudistira.dev) utility platform
+description: Core architecture, tool-isolation, and verification rules for the Rhea (tools.yudistira.dev) utility platform
 globs:
 alwaysApply: true
 ---
 
-# Project Rules (Utilix / tools.yudistira.dev)
+# Project Rules (Rhea / tools.yudistira.dev)
 
-Always read and follow `AGENTS.md` and `.agents/rules/utilix-memory.md` (distilled session memory, user preferences, and solved gotchas) first, check `.agents/skills/` (`utilix-tool-builder`, `utilix-backend-dev`, `utilix-deploy-ops`) or `.agents/HANDOFF.md` when starting a task, and open the doc it routes you to in `docs/agent/`:
+Always read and follow `AGENTS.md` and `.agents/rules/rhea-memory.md` (distilled session memory, user preferences, and solved gotchas) first, check `.agents/skills/` (`rhea-tool-builder`, `rhea-backend-dev`, `rhea-deploy-ops`) or `.agents/HANDOFF.md` when starting a task, and open the doc it routes you to in `docs/agent/`:
 - `01-architecture.md`: tiers, state layers, repo tree, dependency direction
 - `02-frontend-guide.md`: stack/config, app shell, UI conventions, bundle and testing rules
 - `03-tool-development.md`: tool contract, registry, lint boundaries, scaffolder
@@ -25,7 +25,7 @@ Always read and follow `AGENTS.md` and `.agents/rules/utilix-memory.md` (distill
 - `16-glossary.md`: shared vocabulary
 
 ## Critical guardrails
-1. **Follow Phase 4–5 boundaries (`04-backend-and-database.md`):** `@utilix/backend` is live for API work (`GET /api/v1/hello`, `GET /api/v1/health`); never touch the host `minecraft` MySQL DB (`tools_db` only) or enable `--profile worker` without Cloudflare Access.
+1. **Follow Phase 4–5 boundaries (`04-backend-and-database.md`):** `@rhea/backend` is live for API work (`GET /api/v1/hello`, `GET /api/v1/health`); never touch the host `minecraft` MySQL DB (`tools_db` only) or enable `--profile worker` without Cloudflare Access.
 2. **Every tool lives in `frontend/src/tools/<category>/<slug>/`** with `meta.ts` (lightweight metadata + `lazy(() => import('./index'))`), `logic.ts` (pure TS), `logic.test.ts` (Vitest), and `index.tsx` (UI wrapped in `ToolPageShell`).
 3. **Never import across tools**, and never import tools from app code.
 4. **Never manually register tools** in routes, sidebar, or search: rely on `import.meta.glob` in `frontend/src/registry/index.ts`.

@@ -10,7 +10,7 @@ import {
   type MediaJobStatus,
   type SubtitleOutputFormat,
   type SubtitleTrack,
-} from '@utilix/shared';
+} from '@rhea/shared';
 import { z } from 'zod';
 import { formatBytes } from '@/lib/format';
 
@@ -285,7 +285,7 @@ export interface FriendlyError {
 /** Turns an RFC 9457 problem (or a network failure) into UI text. Server `detail` is already client-safe. */
 export function friendlyError(problem: { code?: string; detail?: string; title?: string; status?: number } | null): FriendlyError {
   if (!problem) {
-    return { message: 'Could not reach the Utilix server.', hint: 'Check your connection and try again.' };
+    return { message: 'Could not reach the Rhea server.', hint: 'Check your connection and try again.' };
   }
   const code = problem.code as MediaErrorCode | undefined;
   const message = problem.detail ?? problem.title ?? 'Something went wrong.';

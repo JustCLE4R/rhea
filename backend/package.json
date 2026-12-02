@@ -1,5 +1,5 @@
 {
-  "name": "@utilix/backend",
+  "name": "@rhea/backend",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -20,7 +20,7 @@
     "@fastify/rate-limit": "11.3.0",
     "@prisma/adapter-mariadb": "7.10.1",
     "@prisma/client": "7.10.1",
-    "@utilix/shared": "workspace:*",
+    "@rhea/shared": "workspace:*",
     "bullmq": "6.7.10",
     "fastify": "^5.12.8",
     "ioredis": "6.1.0",

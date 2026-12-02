@@ -101,7 +101,7 @@ describe('yt-dlp error mapping', () => {
 
 describe('progress parsing', () => {
   it('parses download and postprocess template lines, treating NA as null', () => {
-    expect(parseProgressLine('UTILIX_PROGRESS|downloading|1024|4096|NA|512.5|6|137')).toEqual({
+    expect(parseProgressLine('RHEA_PROGRESS|downloading|1024|4096|NA|512.5|6|137')).toEqual({
       type: 'download',
       status: 'downloading',
       downloadedBytes: 1024,
@@ -111,7 +111,7 @@ describe('progress parsing', () => {
       eta: 6,
       formatId: '137',
     });
-    expect(parseProgressLine('UTILIX_POSTPROCESS|started|Merger')).toEqual({ type: 'postprocess', status: 'started', postprocessor: 'Merger' });
+    expect(parseProgressLine('RHEA_POSTPROCESS|started|Merger')).toEqual({ type: 'postprocess', status: 'started', postprocessor: 'Merger' });
     expect(parseProgressLine('[youtube] abc: Downloading webpage')).toBeNull();
   });
 

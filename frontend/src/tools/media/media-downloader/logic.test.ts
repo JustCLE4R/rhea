@@ -1,4 +1,4 @@
-import type { MediaDownloadOption, MediaJob, SubtitleTrack } from '@utilix/shared';
+import type { MediaDownloadOption, MediaJob, SubtitleTrack } from '@rhea/shared';
 import { describe, expect, it } from 'vitest';
 import {
   buildJobRequest,
@@ -203,7 +203,7 @@ describe('errors', () => {
   });
 
   it('explains network failures', () => {
-    expect(friendlyError(null).message).toBe('Could not reach the Utilix server.');
+    expect(friendlyError(null).message).toBe('Could not reach the Rhea server.');
   });
 
   it('explains why inspected media is not downloadable', () => {

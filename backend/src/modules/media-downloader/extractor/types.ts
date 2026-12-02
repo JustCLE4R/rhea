@@ -1,4 +1,4 @@
-import type { AudioTargetFormat, MediaInfo, SubtitleOutputFormat } from '@utilix/shared';
+import type { AudioTargetFormat, MediaInfo, SubtitleOutputFormat } from '@rhea/shared';
 
 /** Normalized inspection result produced by an extractor (the API adds `mediaId`/`expiresAt`). */
 export type InspectedMedia = Omit<MediaInfo, 'mediaId' | 'expiresAt'>;

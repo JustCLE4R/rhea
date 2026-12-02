@@ -1,11 +1,11 @@
-# `@utilix/backend` — Fastify 5 API + BullMQ worker
+# `@rhea/backend` — Fastify 5 API + BullMQ worker
 
-Modular-monolith backend for Utilix (`tools.yudistira.dev`), sharing Zod API contracts via `@utilix/shared`.
+Modular-monolith backend for Rhea (`tools.yudistira.dev`), sharing Zod API contracts via `@rhea/shared`.
 Two entrypoints from one codebase: `dist/server.js` (HTTP API) and `dist/worker.js` (background worker).
 
 ## Endpoints
 
-- `GET /api/v1/hello` — Starter greeting endpoint (`?name=Utilix` optional)
+- `GET /api/v1/hello` — Starter greeting endpoint (`?name=Rhea` optional)
 - `GET /api/v1/health` — Liveness health check
 - `/api/v1/media-downloader/*` — Media Downloader (`platforms`, `health`, `inspect`, `jobs`, `jobs/:id`, `jobs/:id/file`);
   off unless `MEDIA_DOWNLOADER_ENABLED=true`. Full reference: [`docs/agent/17-media-downloader.md`](../docs/agent/17-media-downloader.md)
@@ -15,13 +15,13 @@ Two entrypoints from one codebase: `dist/server.js` (HTTP API) and `dist/worker.
 
 ```bash
 pnpm dev                                         # Frontend (:5173, proxying /api) + backend API (127.0.0.1:3000)
-pnpm --filter @utilix/backend dev                # API watch server alone
-pnpm --filter @utilix/backend dev:worker         # Worker watch process (needs Redis, MySQL, yt-dlp locally)
-pnpm --filter @utilix/backend test               # Vitest suite (mocked; no network, Redis, MySQL or yt-dlp needed)
-pnpm --filter @utilix/backend test:smoke         # Optional live yt-dlp smoke test (MEDIA_DOWNLOADER_SMOKE=1)
-pnpm --filter @utilix/backend db:generate        # Generate the Prisma client (git-ignored src/generated/)
-pnpm --filter @utilix/backend db:migrate:deploy  # Apply migrations (DATABASE_URL → tools_db only)
-pnpm --filter @utilix/backend build              # prisma generate + bundle dist/server.js and dist/worker.js
+pnpm --filter @rhea/backend dev                # API watch server alone
+pnpm --filter @rhea/backend dev:worker         # Worker watch process (needs Redis, MySQL, yt-dlp locally)
+pnpm --filter @rhea/backend test               # Vitest suite (mocked; no network, Redis, MySQL or yt-dlp needed)
+pnpm --filter @rhea/backend test:smoke         # Optional live yt-dlp smoke test (MEDIA_DOWNLOADER_SMOKE=1)
+pnpm --filter @rhea/backend db:generate        # Generate the Prisma client (git-ignored src/generated/)
+pnpm --filter @rhea/backend db:migrate:deploy  # Apply migrations (DATABASE_URL → tools_db only)
+pnpm --filter @rhea/backend build              # prisma generate + bundle dist/server.js and dist/worker.js
 pnpm check                                       # Full monorepo typecheck + lint + test + build
 ```
 

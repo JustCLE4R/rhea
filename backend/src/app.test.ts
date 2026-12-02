@@ -3,12 +3,12 @@ import {
   healthResponseSchema,
   helloResponseSchema,
   problemDetailsSchema,
-} from '@utilix/shared';
+} from '@rhea/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from './app';
 import { parseEnv } from './config/env';
 
-describe('@utilix/backend starter API', () => {
+describe('@rhea/backend starter API', () => {
   let app: Awaited<ReturnType<typeof buildApp>>;
 
   beforeAll(async () => {
@@ -27,16 +27,16 @@ describe('@utilix/backend starter API', () => {
     });
     expect(res.statusCode).toBe(200);
     const body = helloResponseSchema.parse(res.json());
-    expect(body.message).toBe('Hello, World! Utilix backend is running.');
-    expect(body.service).toBe('@utilix/backend');
+    expect(body.message).toBe('Hello, World! Rhea backend is running.');
+    expect(body.service).toBe('@rhea/backend');
 
     const custom = await app.inject({
       method: 'GET',
-      url: `${API_BASE_PATH}/hello?name=Utilix`,
+      url: `${API_BASE_PATH}/hello?name=Rhea`,
     });
     expect(custom.statusCode).toBe(200);
     expect(helloResponseSchema.parse(custom.json()).message).toBe(
-      'Hello, Utilix! Utilix backend is running.',
+      'Hello, Rhea! Rhea backend is running.',
     );
   });
 

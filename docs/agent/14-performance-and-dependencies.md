@@ -80,7 +80,7 @@ After adding a library, confirm a distinctive symbol from it appears **only** in
 **Before adding a package, answer:**
 1. Can it be done in <~30 lines with platform APIs (`Intl`, `TextEncoder`, `crypto.subtle`,
    `URL`, `DOMParser`, `structuredClone`)? Then don't add a package.
-2. Who needs it? **One tool** → `pnpm --filter @utilix/frontend add <pkg>`, imported only inside
+2. Who needs it? **One tool** → `pnpm --filter @rhea/frontend add <pkg>`, imported only inside
    that tool. **Shell** → justify the eager-bundle cost (§2). **Backend** → Phase 4 package.
 3. Size (check bundlephobia/pkg-size or measure with §3), ESM support, tree-shakeability,
    maintenance activity, license (MIT/Apache/BSD/ISC preferred), install scripts.

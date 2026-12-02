@@ -5,7 +5,7 @@ import {
   MEDIA_JOB_TOKEN_HEADER,
   type MediaDownloaderHealth,
   type MediaPlatformsResponse,
-} from '@utilix/shared';
+} from '@rhea/shared';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { MediaError } from './errors';

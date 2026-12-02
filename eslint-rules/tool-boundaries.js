@@ -4,7 +4,7 @@
  * `srcDir` (absolute path of the app's `src/`, i.e. what `@/` maps to) is a required option.
  *
  * - Relative imports must stay inside the tool's own folder (no `../other-tool` or `../../other-cat/other-tool`).
- * - `@/...` imports are limited to `@/components/*`, `@/lib/*`, and `@/registry/types` (plus npm/workspace packages such as `@utilix/shared`).
+ * - `@/...` imports are limited to `@/components/*`, `@/lib/*`, and `@/registry/types` (plus npm/workspace packages such as `@rhea/shared`).
  * - `meta.ts` may only import `react`, `lucide-react`, and `@/registry/types`, and may only
  *   dynamically import `./index` (keeps the eagerly-loaded registry tiny).
  * - `logic.ts` must stay framework-agnostic: no React or UI imports.
@@ -62,7 +62,7 @@ const toolBoundaries = {
       escapeTool:
         "Relative imports must stay inside the tool folder. Use an '@/components/...' or '@/lib/...' alias for shared code.",
       forbiddenAlias:
-        "Tools may only import '@/components/*', '@/lib/*', '@/registry/types', '@utilix/shared', or npm packages (got '{{source}}').",
+        "Tools may only import '@/components/*', '@/lib/*', '@/registry/types', '@rhea/shared', or npm packages (got '{{source}}').",
       metaImport:
         "meta.ts must stay lightweight: only 'react', 'lucide-react', and '@/registry/types' are allowed (got '{{source}}').",
       metaDynamic: "meta.ts may only lazy-load './index' (got '{{source}}').",

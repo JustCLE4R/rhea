@@ -24,4 +24,4 @@ COPY shared ./shared
 COPY frontend ./frontend
 COPY backend ./backend
 # Generate the Prisma client into the image (git-ignored backend/src/generated is excluded from the context).
-RUN pnpm --filter @utilix/backend db:generate
+RUN pnpm --filter @rhea/backend db:generate

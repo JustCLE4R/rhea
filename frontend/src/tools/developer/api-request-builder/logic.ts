@@ -58,10 +58,10 @@ export function createSampleDraft(): RequestDraft {
   return {
     method: 'POST',
     url: 'https://jsonplaceholder.typicode.com/posts',
-    params: [newRow('source', 'utilix'), newRow()],
+    params: [newRow('source', 'rhea'), newRow()],
     headers: [newRow('Accept', 'application/json'), newRow()],
     bodyMode: 'json',
-    body: '{\n  "title": "Hello from Utilix",\n  "body": "Sent from the browser",\n  "userId": 1\n}',
+    body: '{\n  "title": "Hello from Rhea",\n  "body": "Sent from the browser",\n  "userId": 1\n}',
     formRows: [newRow()],
   };
 }
