@@ -62,6 +62,13 @@ The home server already runs **MySQL 8 via aaPanel**, storing an active 3.08 GB 
 3. **ORM Pinning:**
    - Pin **Prisma 7** (`prisma@^7`, `@prisma/client@^7`, `@prisma/adapter-mariadb`) for production stability until Prisma 8 reaches GA and stabilizes.
    - Persist only data that truly requires a database: `Job` tracking (`id`, `toolId`, `status`, `progress`, `inputPath`, `outputPath`, `errorMessage`, `createdAt`, `expiresAt`), `UploadSession`, and optional future user/preset records.
+4. **Migrations stay backward-compatible with the previous release (D41).** Every deploy runs `prisma migrate deploy`
+   (the `migrate` service) with **no database backup**, and an automatic rollback puts the previous *code* back but
+   cannot undo a migration. So the code of release N-1 must keep working on the schema of release N:
+   - **Expand first, contract later.** Add tables, columns (nullable or with a default) and indexes in one deploy;
+     remove or rename a column, change its type or make it required in a *later* deploy, once no running code uses the old shape.
+   - Never drop or rename something the previous release reads or writes in the same deploy that stops using it.
+   - Never edit a migration that has shipped (new migration instead). Data-destroying statements need the owner's explicit OK.
 
 ---
 

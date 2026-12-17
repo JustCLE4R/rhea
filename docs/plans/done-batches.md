@@ -246,3 +246,21 @@ Spec: `docs/design/backend-and-database.md`. Integration steps: `docs/design/bac
 - [x] Media Downloader verified end-to-end locally in Docker (then `docker-compose.local.yml`; now `docker-compose.dev.yml`, D32).
 
 The server check (`docs/design/deployment.md` §8) and Cloudflare Access moved to Batch 4.5 in [`docs/plan.md`](../plan.md).
+
+### Batch 4.4
+
+**Batch 4.4 — URL Shortener: server-sync tool with public `/s/:code` redirects ([deployment.md](../design/deployment.md) §9, D33)** *(built 2026-12-02)*
+  - [x] `url-shortener` · network — **built 2026-12-02** (D33; backend `backend/src/modules/url-shortener/`, nginx `location /s/`, `URL_SHORTENER_ENABLED`). Follow-ups: put `/api/v1/url-shortener/*` behind Cloudflare Access on the server before enabling; optional purge of long-expired rows. Original spec: `short_links` table (code, target, created/expiry, click count, owner token hash); create via API, redirect via a **server-side** route (e.g. `/s/:code` → new nginx `location` to the backend, 302, `Referrer-Policy`). Only `http(s)` targets, no self-referencing loops, optional expiry. Abuse risk: a public shortener on your domain attracts phishing/spam — keep creation behind Cloudflare Access, rate-limit, allow owner deletion.
+  - Its follow-ups: Cloudflare Access is in Batch 4.5; the purge of long-expired rows is under "Later".
+
+### Batch 4.4.5
+
+**Batch 4.4.5 — PDF tools work through the production gateway: serve `.mjs` as JavaScript ([audit 2026-12-17](../audits/2026-12-17-batch-3.6.md) finding 1, [deployment.md](../design/deployment.md) §3, §6)** *(small; must land before Batch 4.5)*
+  - **Files:** `deploy/nginx.conf`; `docs/design/deployment.md` §3 and §6; `deploy/deploy.sh` (its post-deploy checks) and `.github/workflows/ci.yml` (a gateway smoke step), both already changed in the tree by Batch P.5 Group A.
+  - **Tasks:**
+    - **The MIME type:** the gateway serves `.mjs` with a JavaScript `Content-Type`, and every other file type keeps the type it has today.
+    - **Guards so it can't come back:** the `deployment.md` §6 list, the `deploy.sh` post-deploy checks and a CI step that runs the built gateway image each assert the `.mjs` `Content-Type`.
+  - **Verify:**
+    - **User path, through the gateway** (production image + `deploy/nginx.conf`): `/tools/pdf-to-image` shows page previews and `/tools/ocr` reads a PDF, with no module-script error in the console; before and after.
+    - A `Content-Type` table for one file of every extension the gateway serves, before and after, identical except `.mjs`.
+    - `pnpm check` green; `docker compose -f deploy/docker-compose.yml config --quiet` exit 0.

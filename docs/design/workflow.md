@@ -66,22 +66,30 @@ phantom TS errors, see `troubleshooting.md` §2.
 
 ## 4. CI (`.github/workflows/ci.yml`)
 
-GitHub Actions runs `.github/workflows/ci.yml` on pushes to `main` and all pull requests, mirroring
-the local quality gate and validating all deployment artifacts:
-1. `corepack enable`, then `pnpm install --frozen-lockfile`
+GitHub Actions runs `.github/workflows/ci.yml` (the workflow is named `ci`; `deploy.yml` keys on that name, so never rename it)
+on pushes to `main` and all pull requests, mirroring the local quality gate and validating all deployment artifacts.
+Job `check`:
+1. `corepack enable`, then `setup-node` (Node 24, pnpm store cached), then `pnpm install --frozen-lockfile`
 2. `pnpm check` (`typecheck` + `lint` + `test` + `build` across `shared`, `backend`, `frontend`)
 3. `docker compose -f deploy/docker-compose.yml config --quiet` (default + `--profile worker`)
-4. `docker build -f frontend/Dockerfile -t tools-gateway .`
-5. `docker build -f backend/Dockerfile --target <t>` for `runner` (`tools-backend`), `worker` (`tools-worker`) and `migrate` (`tools-migrate`)
-6. Smoke-checks the worker image: `yt-dlp --version`, `deno --version`, `ffmpeg -version`
+4. Builds `frontend/Dockerfile` (`tools-gateway`) and `backend/Dockerfile` targets `runner` (`tools-backend`), `worker` (`tools-worker`) and `migrate` (`tools-migrate`) with `docker/build-push-action` and the GitHub Actions layer cache (one cache scope per image)
+5. Smoke-checks the worker image: `yt-dlp --version`, `deno --version`, `ffmpeg -version`
+
+Job `lint-scripts-and-workflows`: `shellcheck deploy/*.sh` and `actionlint` (pinned release, checked against its sha256; the custom runner label is declared in `.github/actionlint.yaml`).
+
+Hardening: `permissions: contents: read`; every action is pinned to a full commit sha with its version in a comment (bump them deliberately, never to a floating tag);
+a superseded **pull-request** run is cancelled, while a run on `main` is never cancelled (each green `main` run triggers a deploy). Not in CI yet: the eager JS budget (it fails at 228.8 kB until Batch P.1).
 
 ---
 
 ## 5. Releases & deployment
 
 - There is no versioning or changelog: `main` is what runs. Package versions stay `0.0.0` (private).
-- Deploy = on the server: `git pull && docker compose -f deploy/docker-compose.yml up -d --build`
-  (procedures, verification and rollback: `deployment.md` §5–6).
+- **Deploy is automatic once the server is set up (D41, Batch P.5):** a green `ci` run on `main` triggers `.github/workflows/deploy.yml`,
+  which runs `deploy/deploy.sh <sha>` on the self-hosted runner: build, wait for healthy, post-deploy checks, automatic rollback to the last good commit.
+  Merging to `main` therefore **is** deploying, so a red CI or a failing check is the only gate. Setup, manual rollback, pausing and
+  reading a red deploy run: `deployment.md` §10. Until the server is set up (Group B), deploy by hand: `git pull && docker compose -f deploy/docker-compose.yml up -d --build` (`deployment.md` §5–6).
+- Migrations must stay backward-compatible with the previous release (`backend-and-database.md` §2 rule 4): a rollback does not undo them.
 - Config-only changes to `deploy/nginx.conf` need only a container restart.
 - Optional: tag deployed commits (`git tag deploy-YYYY-MM-DD`) to make rollbacks easy.
 

@@ -70,14 +70,14 @@ Browser ──HTTPS──► Cloudflare edge ──tunnel──► host systemd 
 
 | Location | Behaviour | Why |
 | --- | --- | --- |
-| `server` level | `server_tokens off`, `resolver 127.0.0.11 valid=10s ipv6=off`, `client_max_body_size 25m`, gzip (including `text/javascript` for `.mjs`/`.js` & `application/wasm`), security headers + `Content-Security-Policy`, `real_ip_header CF-Connecting-IP` trusted only from `127.0.0.1` and `172.16.0.0/12` (D26) | Baseline hardening + dynamic Docker DNS + `.mjs` worker compression + the real visitor IP for rate limits |
+| `server` level | `server_tokens off`, **`include /etc/nginx/mime.types` + `types { text/javascript mjs; }`** (the stock map has no `mjs`, so pdf.js's module worker `assets/pdf.worker.min-*.mjs` was `application/octet-stream` and refused under `nosniff`; a `types {}` block replaces the whole map, hence the `include`; Batch 4.4.5), `resolver 127.0.0.11 valid=10s ipv6=off`, `client_max_body_size 25m`, gzip (including `text/javascript` for `.mjs`/`.js` & `application/wasm`), security headers + `Content-Security-Policy`, `real_ip_header CF-Connecting-IP` trusted only from `127.0.0.1` and `172.16.0.0/12` (D26) | Baseline hardening + dynamic Docker DNS + `.mjs` worker compression + the real visitor IP for rate limits |
 | `= /healthz` | `return 200 "ok"`, no access log | Compose healthcheck |
-| `/assets/` | `try_files $uri =404`, `Cache-Control: public, max-age=31536000, immutable` | Vite assets are content-hashed. A missing chunk must 404, **not** fall back to HTML |
+| `/assets/` | `try_files $uri =404`; ONE `Cache-Control` from `map $status $hashed_asset_cache_control`: `public, max-age=31536000, immutable` for 200/206/304, **`no-store` for everything else (404 included)**; security headers repeated | Vite assets are content-hashed. A missing chunk must 404, **not** fall back to HTML, and a 404 must never be cached (a half-finished deploy would otherwise leave a year-long 404 in browsers or Cloudflare; Batch 4.4.6, D46) |
 | `= /index.html` | `Cache-Control: no-cache` | New deploys are picked up immediately |
 | `= /sandbox/js-runner.html` · `= /sandbox/http-client.html` · `/sandbox/` | `try_files $uri =404`, `no-cache`, each page with its **own narrow CSP** (js-runner: no network; http-client: `connect-src http: https:`) | Code execution and cross-origin requests stay out of the app's origin policy (D28, §8 "Sandbox pages") |
 | `/api/` | `set $backend_upstream http://backend:3000; proxy_pass $backend_upstream;`, `X-Forwarded-For` overwritten (never appended), `proxy_buffering off`, 300 s read timeout | Same-origin API over `tools_net`; variable forces runtime DNS resolution via `127.0.0.11` |
 | `/s/` | Proxied to the backend, 15 s read timeout; security headers repeated **without** a second CSP or `Referrer-Policy` (the backend sends those) | URL Shortener public redirects and its themed 404/410 page (D33, §9) |
-| `/ocr/` | `try_files $uri =404`, `expires 1y` + `Cache-Control: public, max-age=31536000, immutable`; security headers repeated, own CSP: `default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' data: blob:; worker-src 'self'` | tesseract.js worker, WASM core and `eng`/`ind` data under `/ocr/<id>/`, where `<id>` hashes the package versions (`frontend/vite.config.ts`), so a year of caching is safe across upgrades. Only this path may run WASM (D36, D37) |
+| `/ocr/` | `try_files $uri =404`, the same single `Cache-Control` map as `/assets/` (immutable for found files, `no-store` for a 404; no `expires`, so no second header); security headers repeated, own CSP: `default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' data: blob:; worker-src 'self'` | tesseract.js worker, WASM core and `eng`/`ind` data under `/ocr/<id>/`, where `<id>` hashes the package versions (`frontend/vite.config.ts`), so a year of caching is safe across upgrades. Only this path may run WASM (D36, D37) |
 | `/` | `try_files $uri $uri/ /index.html` | SPA fallback for `/tools/*`, `/category/*` deep links |
 
 **Nginx gotcha:** a `location` that declares any `add_header` does **not** inherit the server-level
@@ -114,6 +114,8 @@ Opt-in services (`--profile worker`, used by the Media Downloader today; Phase 5
 
 ## 5. Operating procedures (on the server)
 
+> By hand. Once Continuous deployment (§10) is set up, a push to `main` does this for you, with checks and rollback.
+
 ```bash
 # First deploy / redeploy after pulling new code
 git pull
@@ -146,9 +148,10 @@ pnpm --filter @rhea/frontend preview    # serves frontend/dist with SPA fallback
 4. `curl -s http://127.0.0.1:2222/api/v1/health` → `200 OK` JSON `{"status":"ok","service":"@rhea/backend",...}`.
 5. `curl -s http://127.0.0.1:2222/api/v1/hello?name=Rhea` → `200 OK` JSON greeting.
 6. `curl -s http://127.0.0.1:2222/tools/json-formatter | head -n 5` → returns `index.html` (SPA fallback).
-7. `curl -I http://127.0.0.1:2222/assets/does-not-exist.js` → `404` (not HTML).
-8. `curl -I http://127.0.0.1:2222/assets/<real-file>.js` → `Cache-Control: public, max-age=31536000, immutable`.
-9. `curl -I https://tools.yudistira.dev` → `HTTP/2 200` through the tunnel.
+7. `curl -I http://127.0.0.1:2222/assets/does-not-exist.js` → `404` (not HTML) **with `Cache-Control: no-store`**. The same for `/ocr/<id>/does-not-exist.js`. A 404 that carries a year-long `max-age` would outlive a half-finished deploy.
+8. `curl -I http://127.0.0.1:2222/assets/<real-file>.js` → **exactly one** `Cache-Control: public, max-age=31536000, immutable` line (count them: `curl -sI … | grep -ic '^cache-control'` is `1`). The same for `/ocr/<id>/worker.min.js`.
+9. `curl -I http://127.0.0.1:2222/assets/pdf.worker.min-<hash>.mjs` → `200` with `Content-Type: text/javascript` (the hashed name: `docker compose -f deploy/docker-compose.yml exec -T tools-gateway sh -c 'ls /usr/share/nginx/html/assets' | grep worker`). If it says `application/octet-stream`, every PDF tool and OCR of PDFs is broken in the browser although `pnpm dev` works. Also open `/tools/pdf-to-image` with a PDF: previews appear, no "Failed to load module script" in the console.
+10. `curl -I https://tools.yudistira.dev` → `HTTP/2 200` through the tunnel.
 
 ---
 
@@ -272,3 +275,112 @@ curl -s -H 'accept: text/html' -D - http://127.0.0.1:2222/s/<code> | grep -iE '^
   `tools_user` on `tools_db` (never the `minecraft` DB). Redirects are `no-store`, so it stops at once.
 - **Disable quickly:** `URL_SHORTENER_ENABLED=false` → `docker compose … up -d backend`. `/s/*` then answers 503.
 - Expired links stay in the table (owners can still see stats; `/s/` answers 410). Purging old rows is a follow-up.
+
+
+---
+
+## 10. Continuous deployment (D41, Batch P.5)
+
+Push to `main`; when `ci` is green, the server deploys that commit by itself, checks the site and puts the last good commit back if a check fails. Design: [`docs/plans/batch-p.5-design.md`](../plans/batch-p.5-design.md).
+
+### How it works
+```text
+push to main -> ci.yml (GitHub-hosted) -- success --> deploy.yml (workflow_run, or workflow_dispatch)
+   runs-on [self-hosted, rhea-deploy], environment production, queued (never cancelled)
+   -> runner-guard.sh (job-started hook, root-owned) refuses any job that is not deploy.yml@main
+   -> /opt/rhea: git fetch, the sha must be on origin/main, run deploy/deploy.sh <sha> (taken from that commit)
+        checkout --detach -> docker compose up -d --build -> every service healthy (180 s) -> post-deploy checks
+        pass: record the sha in /var/lib/rhea-deploy/last-good, prune dangling images
+        fail: print the failing check and log tail, check out last-good, rebuild, re-check, exit 1
+```
+- **Post-deploy checks** (`127.0.0.1:2222`): `/healthz` 200; `/` 200 with a CSP that has no `wasm-unsafe-eval`; `/api/v1/health` `"status":"ok"`; `/tools/json-formatter` is `index.html`; `/assets/does-not-exist.js` is 404; an `/ocr/<id>/` file has its own CSP with `'wasm-unsafe-eval'` (D36).
+- **Only the tip of `main` deploys automatically.** If an older commit's CI finishes after a newer commit is pushed, its deploy is skipped (the summary says so) and the newer commit deploys itself. A manual run may deploy any commit of `main`.
+- **`deploy.sh` comes from the commit being deployed**, read with `git show <sha>:deploy/deploy.sh`, so a new check ships with the code it checks. If that script is itself broken the run fails before any container changes; fix it with a new commit, or run an older sha by hand.
+- **A rollback does not undo migrations.** There is no backup (D41); every migration must work with the release before it (`backend-and-database.md` §2 rule 4).
+- **Accepted risk (D41):** `rhea-deploy` is in the `docker` group, which is root-equivalent. The guards keep untrusted code off the runner: only `deploy.yml` uses the label, its condition accepts a successful *push* run of `ci` on `main` from this repository (or a manual run on `main`), the hook refuses everything else on the machine itself, the `production` environment only accepts `main`, fork pull requests need approval, `deploy.yml` has no third-party actions, no secrets and `permissions: {}`, and `deploy.sh` deploys only commits of `origin/main` and refuses a modified tree.
+
+### Group B: one-time server setup (the owner)
+Run as root (or with `sudo`) on the server unless noted. Replace nothing except where marked.
+
+**1. User and deploy directory.** If the stack already runs from another clone, stop it first (`docker compose -f deploy/docker-compose.yml down` there) and copy its `backend/.env` and `deploy/.env` over.
+```bash
+useradd --create-home --shell /bin/bash rhea-deploy
+usermod -aG docker rhea-deploy
+apt-get install -y util-linux curl git     # flock, curl, git (usually already present)
+install -d -o rhea-deploy -g rhea-deploy -m 0755 /opt/rhea
+install -d -o rhea-deploy -g rhea-deploy -m 0750 /var/lib/rhea-deploy
+sudo -u rhea-deploy git clone https://github.com/JustCLE4R/rhea.git /opt/rhea
+# secrets stay untracked and only readable by rhea-deploy:
+install -o rhea-deploy -g rhea-deploy -m 0600 /path/to/old/backend/.env /opt/rhea/backend/.env
+install -o rhea-deploy -g rhea-deploy -m 0600 /path/to/old/deploy/.env  /opt/rhea/deploy/.env   # e.g. COMPOSE_PROFILES=worker
+```
+The compose profiles come from `deploy/.env` (`COMPOSE_PROFILES=worker` on a server that runs the worker); `deploy.sh` never hard-codes them.
+
+**2. Install the guard (root-owned, outside the repo and the runner directory).**
+```bash
+install -d -o root -g root -m 0755 /etc/rhea
+install -o root -g root -m 0755 /opt/rhea/deploy/runner-guard.sh /etc/rhea/runner-guard.sh
+```
+Reinstall it the same way whenever `deploy/runner-guard.sh` changes in the repo (review the diff first; the copy on the server is what protects the machine, so a deploy never updates it).
+
+**3. Install the runner** (GitHub: repository → Settings → Actions → Runners → New self-hosted runner → Linux x64 shows the exact download and the one-time `--token`). As `rhea-deploy`:
+```bash
+sudo -iu rhea-deploy
+mkdir -p ~/actions-runner && cd ~/actions-runner
+# download + extract the runner exactly as the GitHub page shows, then:
+./config.sh --url https://github.com/JustCLE4R/rhea --token <TOKEN-FROM-THE-PAGE> --labels rhea-deploy --name rhea-home --unattended
+echo 'ACTIONS_RUNNER_HOOK_JOB_STARTED=/etc/rhea/runner-guard.sh' >> .env
+exit
+```
+Then as root install it as a service that runs as `rhea-deploy`:
+```bash
+cd /home/rhea-deploy/actions-runner
+./svc.sh install rhea-deploy
+./svc.sh start
+./svc.sh status
+```
+The hook is read from the runner's `.env` when the service starts; after any change there, `./svc.sh stop && ./svc.sh start`.
+
+**4. GitHub settings** (repository → Settings):
+- **Environments → New environment → `production`** → Deployment branches and tags → *Selected branches and tags* → add `main` only.
+- **Actions → General → Fork pull request workflows from outside collaborators** → **Require approval for all outside collaborators**. Never approve a fork run without reading it.
+- Keep **Workflow permissions** on *Read repository contents permission*.
+
+**5. First run.**
+1. Actions → **deploy** → *Run workflow* on `main` (leave `sha` empty). It must finish green, and its summary lists every check.
+2. On the server: `docker compose -f /opt/rhea/deploy/docker-compose.yml ps` shows `(healthy)`, `ss -tlnp | grep -E '2222|3000'` shows only `0.0.0.0:2222`, and `cat /var/lib/rhea-deploy/last-good` is that sha.
+3. Push a docs-only commit to `main`; watch `ci` and then `deploy` run by themselves.
+4. **Guard test:** push a throwaway branch with a workflow whose job has `runs-on: [self-hosted, rhea-deploy]` and trigger it. The job must fail at *Set up runner* with `runner-guard: REFUSED`. Delete the branch afterwards.
+5. Report the run links, the job summary, the `docker compose ps` output and the guard-test result.
+
+> **If the guard test does not refuse** (or every job is refused, including `deploy`), the hook is not seeing the `GITHUB_*` variables you expect: stop the runner (`./svc.sh stop`) and report it. Do not remove the hook.
+
+### Roll back by hand
+Fastest, from GitHub: Actions → **deploy** → *Run workflow* → `sha` = an earlier commit of `main` (any commit on `main` works). On the server, as `rhea-deploy`:
+```bash
+cd /opt/rhea
+git fetch origin main
+deploy/deploy.sh <full-40-char-sha>        # checks, rolls back to last-good if it fails; add --dry-run to preview
+```
+A rollback never undoes a migration. If the database change is the problem, fix forward with a new commit.
+
+### Pause deploys
+- **Pause:** Actions → **deploy** → ⋯ → *Disable workflow*. `ci` keeps running; nothing deploys until you enable it again. (A deploy already running is not interrupted.)
+- **Hard stop:** on the server, `cd ~rhea-deploy/actions-runner && sudo ./svc.sh stop`. Queued deploys wait until the runner is back.
+- Deploying by hand on the server still works while paused (`deploy/deploy.sh`, or §5), and takes the same lock.
+
+### A red deploy run
+Open the run's **summary** first: it names the commit, the failed check and whether the rollback passed.
+
+| What you see | Meaning | What to do |
+| --- | --- | --- |
+| `Deploy FAILED` + `Rollback passed every check` | The new commit failed; the site is on the previous good commit | Read the log tail in the job log, fix forward with a new commit |
+| `Rollback also failed` | Neither commit passes: the site may be down | On the server read `docker compose -f deploy/docker-compose.yml ps` and `logs`, then redeploy a known-good sha by hand (above) |
+| `No rollback: there is no earlier good commit on record` | The first deploy failed; nothing was put back | Read the failure, fix, run the deploy again |
+| `Refused: … is not on origin/main` / `tracked files … are modified` | Safety refusal; nothing was changed | Use a sha from `main`; or `git status` in `/opt/rhea` and discard the hand edit (`git checkout -- <file>`) |
+| `Refused: another deploy is running` | A manual and an automatic deploy overlapped | Wait and re-run |
+| Job fails at *Set up runner* with `runner-guard: REFUSED` | The guard did its job, or its variables are wrong | Expected for any job that is not `deploy.yml` on `main`; for `deploy` itself see the Group B note above |
+| Run is *Waiting* for a runner | The runner service is down | `./svc.sh status` / `start` on the server |
+| Green run that says *Skipped … no longer the tip of main* | A newer commit exists and deploys itself | Nothing |
+
+State lives outside the repository: `/var/lib/rhea-deploy/last-good` (the last commit that passed every check) and `deploy.lock`. `deploy.sh` never prints `.env` contents.

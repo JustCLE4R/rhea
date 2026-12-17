@@ -1,6 +1,6 @@
 # Rhea — Implementation Plan
 
-> **Status:** Phases 1–3 done (86 browser tools, incl. Batch 3.6 OCR; its gateway CSP check for `/ocr/` still needs the server, see Batch 4.5); Phase 4 in progress: Batches 4.1–4.4 done (Fastify API, Prisma + `tools_db`, Media Downloader, URL Shortener). Open: Batch 4.5 (server check, **owner runs it on the server**), Batch 4.6 (chunked uploads), Batch 4.7 (fast server-sync tools), and the platform follow-ups P.1 (eager JS budget), P.2 (`RuleTester`), P.3 (URL search params), P.4 (flaky app-shell tests; `pnpm check` fails under load until it lands, so it is the natural next batch). The order is the owner's call; nothing is scheduled until the owner says "next" or names a batch.
+> **Status:** Phases 1–3 done (87 browser tools, incl. Batch 3.6 OCR and Batch 3.7 Text to Image, built; only its gateway run is left; its `/ocr/` gateway CSP was checked on Docker Desktop on 2026-12-17; the real-server run stays in Batch 4.5); open: Batch 3.7 gateway check only (Docker Desktop hung, see its Verify note); Phase 4 in progress: Batches 4.1–4.4 done (Fastify API, Prisma + `tools_db`, Media Downloader, URL Shortener). Batch 4.4.5 done (`.mjs` MIME fix, PDF tools work through the gateway); Batch 4.4.6 done (one `Cache-Control`, 404s never cached); open: Batch 4.5 (server check, **owner runs it on the server**), Batch 4.6 (chunked uploads), Batch 4.7 (fast server-sync tools), and the platform follow-ups P.1 (eager JS budget), P.2 (`RuleTester`), P.3 (URL search params), P.4 (flaky app-shell tests; `pnpm check` fails under load until it lands, so it is the natural next batch), P.5 (continuous deployment, D41; blocked until 4.5 and P.4). The order is the owner's call; nothing is scheduled until the owner says "next" or names a batch.
 > **Source of truth:** [`docs/design/README.md`](design/README.md) and the files it lists. Where anything here disagrees with `docs/design/` or [`docs/decisions.md`](decisions.md), those win.
 > **Tracking:** each batch is ticked (`[x]`) with its commit hash once it is verified on the real user path and `pnpm check` is green, so any fresh session can pick up where the last one stopped.
 > **Retention:** this file keeps one line per finished batch and the **most recent finished batch in full**. When a batch is ticked, the previous one's full text moves to [`docs/plans/done-batches.md`](plans/done-batches.md) and leaves a one-line entry with a `details` link here (`node .claude/skills/rhea-plan/scripts/archive-done.mjs`).
@@ -76,6 +76,21 @@ What audits look for first, from `AGENTS.md` §7 and past drift:
 - [x] **Batch 3.4 — Light PDF tools** · [details](plans/done-batches.md#batch-34)
 - [x] **Batch 3.5 — The 14 browser tools requested 2026-12-01 (D28–D31)** · [details](plans/done-batches.md#batch-35)
 - [x] **Batch 3.6 — OCR: text and code from images and PDFs, in the browser ([tools.md](design/tools.md), [security-and-privacy.md](design/security-and-privacy.md) §8, [deployment.md](design/deployment.md) §3, D35, D36)** *(owner request 2026-12-17; touches `deploy/nginx.conf`, so the CSP check needs the production compose file)* · [details](plans/done-batches.md#batch-36)
+- [ ] **Batch 3.7 (built 2026-12-17; the gateway check is not run) — Text to Image: a mini editor that turns styled text into a downloadable picture ([tools.md](design/tools.md), [ui-ux-and-accessibility.md](design/ui-ux-and-accessibility.md), [security-and-privacy.md](design/security-and-privacy.md) §8, D16, D47)** *(owner request 2026-12-17)*
+  - **Files:** `frontend/src/tools/image/text-to-image/` (including the font files and their licences, or a font package added with `pnpm --filter @rhea/frontend add`); `frontend/package.json` + `pnpm-lock.yaml` if a font package is used; README catalog, `AGENTS.md` §1, this plan.
+  - **Tasks:**
+    - **Editor (D47):** several text layers on one canvas; select, drag and arrow-key nudge (Shift for bigger steps), centre snapping guides, X/Y fields; a layer list (reorder, hide, duplicate, delete); undo/redo with buttons and `Ctrl+Z` / `Ctrl+Shift+Z` / `Ctrl+Y`.
+    - **Text styling, per layer:** multi-line text and emoji, font, size, weight, letter spacing, line height, alignment; solid or gradient fill; outline; shadow or glow; opacity; rotation.
+    - **Background and canvas:** solid, gradient, transparent (checkerboard in the preview) or a local image (fit / fill); padding and corner radius; size presets (fit to text, 1080×1080, 1080×1920, 1200×630, 1500×500) and a custom size.
+    - **Themes:** 8–10 one-click presets that restyle the selected layer and the background; every setting stays editable afterwards.
+    - **Fonts (D47):** 6–8 OFL / Apache 2.0 fonts with Latin and Latin Extended (Indonesian), self-hosted, loaded only by this tool, ready before any draw or export; system font stacks stay available.
+    - **Export:** PNG, JPEG (with quality), WebP at 1×/2×/3×; copy PNG to the clipboard; the file name follows the first line of text; pixel limits like D38 with a plain message.
+  - **Verify:**
+    - **User path:** `/tools/text-to-image` in `pnpm dev`: type "YOLO", apply three themes, add a second layer and drag it, undo and redo, export each format at 3× and open the files (fonts correct, transparent PNG really transparent); a local background image; copy to the clipboard; light and dark mode; a narrow viewport; keyboard only.
+    - **Through the gateway** (production image + `deploy/nginx.conf`): fonts load and export without a CSP violation; no request leaves the origin.
+    - **Tests:** `logic.test.ts` covers layout (line breaking, measuring stubs, fit-to-text sizes), the size and pixel caps, the history stack (undo past the start, redo after a new edit), theme application, file-name cleanup, and layer operations, each with empty and malformed input.
+    - The tool's chunk exists, font files load only on `/tools/text-to-image`, eager JS grows only by the meta, `pnpm check` green.
+    - **Left open:** the gateway run. Docker Desktop stopped starting containers (even `alpine`) on 2026-12-17; the image `tti-gw-test` and a never-started container `tti-gw` may still exist. Run `docs/design/deployment.md` §6 plus a Text to Image export through `deploy/nginx.conf`, then tick this batch and archive it.
 
 ### Phase 4: Backend API + aaPanel MySQL 8 (`backend/`)
 
@@ -84,10 +99,20 @@ What audits look for first, from `AGENTS.md` §7 and past drift:
 - [x] **Batch 4.1 — Fastify 5 starter, production Docker and the `/api/` gateway** · [details](plans/done-batches.md#batch-41)
 - [x] **Batch 4.2 — Prisma 7 + `tools_db` and rate limiting** · [details](plans/done-batches.md#batch-42)
 - [x] **Batch 4.3 — Media Downloader (D22–D26)** · [details](plans/done-batches.md#batch-43)
-- [x] **Batch 4.4 — URL Shortener: server-sync tool with public `/s/:code` redirects ([deployment.md](design/deployment.md) §9, D33)** *(built 2026-12-02)*
-  - [x] `url-shortener` · network — **built 2026-12-02** (D33; backend `backend/src/modules/url-shortener/`, nginx `location /s/`, `URL_SHORTENER_ENABLED`). Follow-ups: put `/api/v1/url-shortener/*` behind Cloudflare Access on the server before enabling; optional purge of long-expired rows. Original spec: `short_links` table (code, target, created/expiry, click count, owner token hash); create via API, redirect via a **server-side** route (e.g. `/s/:code` → new nginx `location` to the backend, 302, `Referrer-Policy`). Only `http(s)` targets, no self-referencing loops, optional expiry. Abuse risk: a public shortener on your domain attracts phishing/spam — keep creation behind Cloudflare Access, rate-limit, allow owner deletion.
-  - Its follow-ups: Cloudflare Access is in Batch 4.5; the purge of long-expired rows is under "Later".
-- [ ] **Batch 4.5 — The live server check: gateway, backend, worker, CSP, real client IP, Cloudflare Access ([deployment.md](design/deployment.md) §6, §8, §9)** *(the **owner runs this on the Linux server**; an agent prepares the commands and records the results)*
+- [x] **Batch 4.4 — URL Shortener: server-sync tool with public `/s/:code` redirects ([deployment.md](design/deployment.md) §9, D33)** *(built 2026-12-02)* · [details](plans/done-batches.md#batch-44)
+- [x] **Batch 4.4.5 — PDF tools work through the production gateway: serve `.mjs` as JavaScript ([audit 2026-12-17](audits/2026-12-17-batch-3.6.md) finding 1, [deployment.md](design/deployment.md) §3, §6)** *(small; must land before Batch 4.5)* · [details](plans/done-batches.md#batch-445)
+- [x] **Batch 4.4.6 — Missing assets are never cached long: one `Cache-Control` per response ([audit 2026-12-17](audits/2026-12-17-batch-3.6.md) finding 2, [deployment.md](design/deployment.md) §3, §6)** *(small; land before Batch 4.5 so Cloudflare and browsers never see a year-long 404 from the first deploy on)*
+  - **Files:** `deploy/nginx.conf` (`location /assets/` and `location /ocr/`); `docs/design/deployment.md` §3 and §6; `deploy/deploy.sh` (post-deploy checks) and `.github/workflows/ci.yml` (the gateway smoke step from Batch 4.4.5).
+  - **Tasks:**
+    - **Found files:** a 200 (and a 304) under `/assets/` and `/ocr/` carries exactly one `Cache-Control: public, max-age=31536000, immutable`.
+    - **Missing files:** a 404 under `/assets/` and `/ocr/` carries an explicit `Cache-Control` that forbids caching it (for example `no-store`), not a year and not nothing.
+    - **Nothing else changes:** the security headers and CSPs on both locations, the `.mjs` type (Batch 4.4.5), and every other location.
+    - **Guards:** `deployment.md` §6 checks 7–8, `deploy.sh` and the CI gateway step assert both rules.
+  - **Verify:**
+    - `curl -I` table through the production gateway image, before and after: a real and a missing file under `/assets/` and `/ocr/<id>/`, a `304` (`If-None-Match` or `If-Modified-Since`), `/`, `/index.html`, `/sandbox/js-runner.html`; every `Cache-Control` line shown.
+    - **User path:** the dashboard, one tool and `/tools/ocr` on an image still load through the gateway; the second load of a tool comes from cache (DevTools).
+    - `pnpm check` green; `shellcheck`, `actionlint` clean; compose config exit 0.
+- [ ] **Batch 4.5 — The live server check: gateway, backend, worker, CSP, real client IP, Cloudflare Access ([deployment.md](design/deployment.md) §6, §8, §9)** *(the **owner runs this on the Linux server**; an agent prepares the commands and records the results; **blocked until** Batch 4.4.6)*
   - **Files:** none expected. If a check fails, the fix goes in `deploy/`, `backend/Dockerfile` or `frontend/Dockerfile`, as its own batch.
   - **Tasks:**
     - **The Docker stack (from the Phase 1 follow-ups):** build and run the stack on a machine with a running Docker daemon and pass every [`deployment.md`](design/deployment.md) §6 check: gateway, backend, `migrate` (needs `tools_db` + `DATABASE_URL`), CSP header, real client IP from `CF-Connecting-IP`, the Cloudflare Tunnel.
@@ -148,6 +173,18 @@ What audits look for first, from `AGENTS.md` §7 and past drift:
     - **Tests:** `pnpm check` green **three runs in a row** from the repo root (paste the frontend `Tests` line of each); `app.test.tsx` still 9/9 alone.
     - **Failure still caught:** break the JSON Formatter heading or the trailing-comma message on purpose once and show that the test still fails, then revert.
     - No file outside the two listed changed.
+- [ ] **Batch P.5 — Every green push to `main` deploys itself, with automatic rollback ([batch-p.5-design.md](plans/batch-p.5-design.md), [deployment.md](design/deployment.md) §10, D13, D41)** *(**Group A done 2026-12-17** (repo files, D42–D44); **Group B open: the owner, on the server**, from `deployment.md` §10; blocked until Batch 4.5 and Batch P.4 for the live run)*
+  - **Files:** Group A: `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`, `deploy/deploy.sh`, `deploy/runner-guard.sh`, `docs/design/deployment.md` (new §10), `docs/design/workflow.md` §4–§5, `docs/design/backend-and-database.md` (migration rule). Group B: none in the repo.
+  - **Tasks:**
+    - **Group A, deploy workflow (design §5):** runs only after a successful CI push run on `main`, or by hand on `main`; on the `rhea-deploy` self-hosted runner; queued, never cancelled; no third-party actions, no permissions, no secrets.
+    - **Group A, `deploy.sh` (design §4):** deploys one `main` commit in `/opt/rhea`, waits for health, runs the post-deploy checks, rolls back to the last good commit on failure; dry-run mode; `shellcheck` clean.
+    - **Group A, the runner guard (design §3, guard 3):** the job-started hook refuses every job except `deploy.yml@refs/heads/main` from this repo.
+    - **Group A, CI hardening (design §6):** least permissions, concurrency, caches, actions pinned to shas, `shellcheck` + `actionlint`.
+    - **Group A, docs:** `deployment.md` §10 has the Group B commands, manual rollback and how to pause deploys; migrations must stay backward-compatible with the previous release (D41).
+    - **Group B (the owner):** the `rhea-deploy` user, `/opt/rhea`, the runner service with the hook, the `production` environment rule and the fork-approval setting (design §8).
+  - **Verify:**
+    - **Group A:** design §7 Verify: lint clean, the dry-run cases, a real deploy plus a forced rollback on Docker Desktop (or "needs Docker"), the guard's allow/refuse table; `pnpm check` green.
+    - **User path (Group B):** push a docs-only commit to `main`; within minutes the deploy run is green, its summary names that sha, and `https://tools.yudistira.dev` serves it. A test job from another branch naming the label is refused by the guard.
 
 ## Later (planned, not scheduled)
 
