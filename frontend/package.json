@@ -60,6 +60,14 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@fontsource/anton": "^5.3.1",
+    "@fontsource/caveat": "^5.3.1",
+    "@fontsource/inter": "^5.3.2",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/lilita-one": "^5.3.1",
+    "@fontsource/nunito": "^5.3.1",
+    "@fontsource/pacifico": "^5.3.1",
+    "@fontsource/playfair-display": "^5.3.1",
     "@tailwindcss/vite": "^4.3.5",
     "@tesseract.js-data/eng": "1.0.0",
     "@tesseract.js-data/ind": "1.0.0",

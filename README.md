@@ -13,7 +13,7 @@
 <br>
 
 [![CI](https://img.shields.io/github/actions/workflow/status/JustCLE4R/rhea/ci.yml?branch=main&style=flat-square&label=CI&logo=githubactions&logoColor=white&labelColor=18181b)](.github/workflows/ci.yml)
-![Tools](https://img.shields.io/badge/tools-88-7c3aed?style=flat-square&labelColor=18181b)
+![Tools](https://img.shields.io/badge/tools-89-7c3aed?style=flat-square&labelColor=18181b)
 ![Local-first](https://img.shields.io/badge/privacy-local--first-10b981?style=flat-square&labelColor=18181b)
 ![Self-hosted](https://img.shields.io/badge/self--hosted-Docker-7c3aed?style=flat-square&logo=docker&logoColor=white&labelColor=18181b)
 <br>
@@ -28,7 +28,7 @@
 
 A self-hosted collection of fast, private mini-tools at **`tools.yudistira.dev`**, built to grow to
 100+ tools without turning into a tightly coupled monolith.<br>
-**86 tools run entirely in your browser**; two server tools (Media Downloader, URL Shortener) use a same-origin Fastify 5 API.
+**87 tools run entirely in your browser**; two server tools (Media Downloader, URL Shortener) use a same-origin Fastify 5 API.
 
 </div>
 
@@ -44,7 +44,7 @@ A self-hosted collection of fast, private mini-tools at **`tools.yudistira.dev`*
 <td width="50%" valign="top">
 
 ### 🔒 Local-first privacy
-**86 of 88 tools never send your data anywhere.** They run in the browser with Web Crypto,
+**87 of 89 tools never send your data anywhere.** They run in the browser with Web Crypto,
 Canvas, Web Workers, `pdf-lib` and `pdfjs-dist` (bundled locally, no CDN). Code execution and
 cross-origin requests go through opaque-origin `/sandbox/*` iframes.
 
@@ -88,7 +88,7 @@ Backend, worker and Redis publish **zero** host ports.
   <img alt="Developer: 24" src="https://img.shields.io/badge/Developer-24-7c3aed?style=flat-square&labelColor=18181b">
   <img alt="Productivity: 16" src="https://img.shields.io/badge/Productivity-16-7c3aed?style=flat-square&labelColor=18181b">
   <img alt="Generators & Security: 15" src="https://img.shields.io/badge/Generators%20%26%20Security-15-7c3aed?style=flat-square&labelColor=18181b">
-  <img alt="Image: 14" src="https://img.shields.io/badge/Image-14-7c3aed?style=flat-square&labelColor=18181b">
+  <img alt="Image: 15" src="https://img.shields.io/badge/Image-15-7c3aed?style=flat-square&labelColor=18181b">
   <img alt="PDF: 10" src="https://img.shields.io/badge/PDF-10-7c3aed?style=flat-square&labelColor=18181b">
   <img alt="Network & Sysadmin: 8" src="https://img.shields.io/badge/Network%20%26%20Sysadmin-8-7c3aed?style=flat-square&labelColor=18181b">
   <img alt="Media: 1" src="https://img.shields.io/badge/Media-1-10b981?style=flat-square&labelColor=18181b">
@@ -176,7 +176,7 @@ Backend, worker and Redis publish **zero** host ports.
 </details>
 
 <details>
-<summary><b>🖼️ Image</b> · 14 tools</summary>
+<summary><b>🖼️ Image</b> · 15 tools</summary>
 
 | Tool | Runs | What it does |
 | --- | --- | --- |
@@ -194,6 +194,7 @@ Backend, worker and Redis publish **zero** host ports.
 | **Image Watermark Tool**<br><sub><code>image-watermark</code></sub> | `Browser` | Overlay custom text or a logo watermark onto photos with corner, center, or tiled grid layouts. |
 | **OCR (Image & PDF to Text)**<br><sub><code>ocr</code></sub> | `Browser` | Read text and code from images, screenshots and PDFs. English and Indonesian, fully offline. |
 | **SVG Optimizer & Viewer**<br><sub><code>svg-optimizer</code></sub> | `Browser` | Clean, round coordinates, and minify SVG markup with byte-savings stats and safe preview. |
+| **Text to Image**<br><sub><code>text-to-image</code></sub> | `Browser` | Turn styled text into a downloadable picture: quotes, banners, meme text and logo text. |
 
 </details>
 
@@ -253,7 +254,7 @@ flowchart LR
 
   subgraph gateway["tools-gateway · Nginx :2222"]
     gw{{"Single origin<br/>CSP + security headers"}}
-    spa["Static SPA<br/>86 browser tools"]
+    spa["Static SPA<br/>87 browser tools"]
     sbx["/sandbox/* pages<br/>own CSP · sandboxed iframes"]
   end
 
