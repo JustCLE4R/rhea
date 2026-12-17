@@ -7,7 +7,7 @@
 #   docker build -f backend/Dockerfile --target migrate -t tools-migrate .   # one-shot `prisma migrate deploy`
 # Building without --target produces the API image (`runner` is the last stage).
 
-# Pinned media toolchain. Update strategy: bump, rebuild, run the smoke checks in docs/agent/05 §8.
+# Pinned media toolchain. Update strategy: bump, rebuild, run the smoke checks in docs/design/deployment.md §8.
 ARG YTDLP_VERSION=2026.10.26
 ARG DENO_VERSION=2.9.6
 

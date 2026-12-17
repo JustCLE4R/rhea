@@ -1,4 +1,6 @@
-# 05 — Deployment & Network Architecture
+# Deployment & Network Architecture
+
+> **Related:** [backend-and-database.md](backend-and-database.md) · [media-downloader.md](media-downloader.md) · [security-and-privacy.md](security-and-privacy.md) · [troubleshooting.md](troubleshooting.md). Index: [README.md](README.md).
 
 **Source of truth:** the files themselves (`frontend/Dockerfile`, `backend/Dockerfile`,
 `deploy/nginx.conf`, `deploy/docker-compose.yml`, `.dockerignore`, `.github/workflows/ci.yml`).
@@ -20,7 +22,12 @@ Browser ──HTTPS──► Cloudflare edge ──tunnel──► host systemd 
                                     tools-gateway (nginx, Docker, 0.0.0.0:2222 → :80)
                                        ├── /            → static SPA (frontend/dist baked into image)
                                        ├── /healthz     → 200 "ok"
-                                       └── /api/*       → http://backend:3000   (Phase 4, over tools_net)
+                                       ├── /sandbox/*   → static sandbox pages, each with its own CSP (D28)
+                                       ├── /api/*       → http://backend:3000   (over tools_net)
+                                       └── /s/*         → http://backend:3000   (URL Shortener public redirects, D33)
+
+        backend (Fastify, no host ports) ──► aaPanel MySQL `tools_db` via host.docker.internal
+        --profile worker: redis + worker (yt-dlp/ffmpeg/Deno, outbound only through its SSRF egress proxy)
 ```
 
 - **Host:** Linux home server with **aaPanel** (manages Docker Compose and MySQL 8) and
@@ -43,15 +50,19 @@ Browser ──HTTPS──► Cloudflare edge ──tunnel──► host systemd 
     cache mount `/pnpm/store`) → copy `shared/` and `frontend/` → `pnpm --filter @rhea/frontend build`.
   - **Stage 2 (`nginx:stable-alpine`):** copies only `frontend/dist`. **No nginx config is baked in**:
     compose mounts `deploy/nginx.conf` read-only.
-- **`backend/Dockerfile` (`tools-backend`):**
-  - **Stage 1 (`builder` — `node:24-alpine`):** installs `@rhea/backend...` workspace deps and runs
-    `pnpm --filter @rhea/backend build` (`esbuild` bundles `@rhea/shared` inline into `dist/server.js`).
-  - **Stage 2 (`prod-deps` — `node:24-alpine`):** runs `pnpm install --prod --frozen-lockfile --filter "@rhea/backend..."`
+- **`backend/Dockerfile`** (one file, several targets; Compose picks the target):
+  - **`builder` (`node:24-alpine`):** installs `@rhea/backend...` workspace deps and runs
+    `pnpm --filter @rhea/backend build` (`esbuild` bundles `@rhea/shared` inline into `dist/server.js` and `dist/worker.js`).
+  - **`prod-deps` (`node:24-alpine`):** runs `pnpm install --prod --frozen-lockfile --filter "@rhea/backend..."`
     using the cached `/pnpm/store` mount so devDependencies (`vitest`, `tsx`, `esbuild`) never enter runtime.
-  - **Stage 3 (`runner` — `node:24-alpine`):** non-root `USER node`, pre-creates `/data/tmp` owned by
+  - **`migrate` (from `builder`, non-root):** `prisma migrate deploy`, skipped when `DATABASE_URL` is unset (the `migrate` service).
+  - **`runner` (`node:24-alpine`, image `tools-backend`):** non-root `USER node`, pre-creates `/data/tmp` owned by
     `node:node`, defaults `HOST=0.0.0.0` / `PORT=3000`, and runs `node dist/server.js`.
-- `.dockerignore` (root) excludes `node_modules`, `dist`, `.git`, `.github`, `.vscode`, `.cursor`,
-  `.gemini`, `docs`, `deploy`, and all `.env` / `.env.*` files.
+  - **`media-tools` (`node:24-trixie-slim`)** with the pinned yt-dlp, ffmpeg and the Deno binary (from `deno-bin`), the base of:
+    **`worker`** (image `tools-worker`, `node dist/worker.js`) and **`worker-dev`** (`tsx watch`, used only by the dev stack, D32).
+- `.dockerignore` (root) excludes `node_modules`, `dist`, `coverage`, `*.tsbuildinfo`, logs, `.git`, `.github`,
+  `.vscode`, `.cursor`, `.gemini`, `.agents`, `.claude`, `docs`, `deploy`, `backend/src/generated`, and all
+  `.env` / `.env.*` files.
 
 ---
 
@@ -59,16 +70,19 @@ Browser ──HTTPS──► Cloudflare edge ──tunnel──► host systemd 
 
 | Location | Behaviour | Why |
 | --- | --- | --- |
-| `server` level | `server_tokens off`, `resolver 127.0.0.11 valid=10s ipv6=off`, `client_max_body_size 25m`, gzip (including `text/javascript` for `.mjs`/`.js` & `application/wasm`), security headers + `Content-Security-Policy` | Baseline hardening + dynamic Docker DNS + `.mjs` worker compression |
+| `server` level | `server_tokens off`, `resolver 127.0.0.11 valid=10s ipv6=off`, `client_max_body_size 25m`, gzip (including `text/javascript` for `.mjs`/`.js` & `application/wasm`), security headers + `Content-Security-Policy`, `real_ip_header CF-Connecting-IP` trusted only from `127.0.0.1` and `172.16.0.0/12` (D26) | Baseline hardening + dynamic Docker DNS + `.mjs` worker compression + the real visitor IP for rate limits |
 | `= /healthz` | `return 200 "ok"`, no access log | Compose healthcheck |
 | `/assets/` | `try_files $uri =404`, `Cache-Control: public, max-age=31536000, immutable` | Vite assets are content-hashed. A missing chunk must 404, **not** fall back to HTML |
 | `= /index.html` | `Cache-Control: no-cache` | New deploys are picked up immediately |
-| `/api/` | `set $backend_upstream http://backend:3000; proxy_pass $backend_upstream;`, `proxy_buffering off`, 300 s read timeout | Same-origin API over `tools_net`; variable forces runtime DNS resolution via `127.0.0.11` |
+| `= /sandbox/js-runner.html` · `= /sandbox/http-client.html` · `/sandbox/` | `try_files $uri =404`, `no-cache`, each page with its **own narrow CSP** (js-runner: no network; http-client: `connect-src http: https:`) | Code execution and cross-origin requests stay out of the app's origin policy (D28, §8 "Sandbox pages") |
+| `/api/` | `set $backend_upstream http://backend:3000; proxy_pass $backend_upstream;`, `X-Forwarded-For` overwritten (never appended), `proxy_buffering off`, 300 s read timeout | Same-origin API over `tools_net`; variable forces runtime DNS resolution via `127.0.0.11` |
+| `/s/` | Proxied to the backend, 15 s read timeout; security headers repeated **without** a second CSP or `Referrer-Policy` (the backend sends those) | URL Shortener public redirects and its themed 404/410 page (D33, §9) |
+| `/ocr/` | `try_files $uri =404`, `expires 1y` + `Cache-Control: public, max-age=31536000, immutable`; security headers repeated, own CSP: `default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' data: blob:; worker-src 'self'` | tesseract.js worker, WASM core and `eng`/`ind` data under `/ocr/<id>/`, where `<id>` hashes the package versions (`frontend/vite.config.ts`), so a year of caching is safe across upgrades. Only this path may run WASM (D36, D37) |
 | `/` | `try_files $uri $uri/ /index.html` | SPA fallback for `/tools/*`, `/category/*` deep links |
 
 **Nginx gotcha:** a `location` that declares any `add_header` does **not** inherit the server-level
-`add_header`s. That's why the security headers (including `Content-Security-Policy`) are repeated
-inside `/assets/` and `= /index.html`, while `/` and `/api/` inherit them automatically.
+`add_header`s. That's why the security headers are repeated inside `/assets/`, `= /index.html`, the
+`/sandbox/*` locations, `/s/` and `/ocr/`, while `/` and `/api/` inherit them automatically.
 
 **Content-Security-Policy:** pins `'sha256-7YgFRz8iddKjPXyS74wL1M3+wHbSWaCb0iXrg965xhU='` for the
 Zero-FOUC inline theme script in `frontend/index.html`. Recompute the hash (command in `deploy/nginx.conf`
@@ -79,17 +93,22 @@ header comment) whenever any character inside that `<script>` tag changes.
 ## 4. Compose: `deploy/docker-compose.yml`
 
 Default services (`docker compose -f deploy/docker-compose.yml up -d --build`):
+- **`migrate`** (`backend/Dockerfile` target `migrate`, image `tools-migrate`): runs once per deploy,
+  runs `prisma migrate deploy` against `tools_db`, then exits; without `DATABASE_URL` in `../backend/.env` it skips cleanly, so a first deploy still starts.
 - **`tools-gateway`:** `0.0.0.0:2222:80`, `depends_on: backend (service_healthy)`,
   `read_only: true` + `tmpfs`, `no-new-privileges:true`, bounded logs (`10m` × `3`).
-- **`backend`:** zero host `ports:`, optional `../backend/.env` (`required: false`) + explicit
-  `HOST=0.0.0.0` / `PORT=3000` on `tools_net`, `extra_hosts: ["host.docker.internal:host-gateway"]`
-  for aaPanel MySQL 8 (`tools_db`), `cpus: "1.0"`, `mem_limit: 512m`, `tmp_files:/data/tmp`,
-  healthcheck `GET http://127.0.0.1:3000/api/v1/health`, `read_only: true` + `tmpfs: ["/tmp"]`.
+- **`backend`:** `depends_on: migrate (service_completed_successfully)`, zero host `ports:`, optional
+  `../backend/.env` (`required: false`) + explicit `NODE_ENV=production`, `HOST=0.0.0.0` / `PORT=3000`,
+  `REDIS_URL=redis://redis:6379` and `MEDIA_DOWNLOADER_STORAGE_PATH=/data/tmp/media-downloader` on
+  `tools_net`, `extra_hosts: ["host.docker.internal:host-gateway"]` for aaPanel MySQL 8 (`tools_db`),
+  `cpus: "1.0"`, `mem_limit: 512m`, `tmp_files:/data/tmp`, healthcheck `GET http://127.0.0.1:3000/api/v1/health`,
+  `read_only: true` + `tmpfs: ["/tmp"]`. Media Downloader and URL Shortener stay **off** until their
+  `*_ENABLED` flags are set.
 
-Phase 5 opt-in services (`--profile worker`):
-- **`redis` (`redis:7-alpine`)** and **`worker` (`node dist/worker.js`, `cpus: "2.0"`, `mem_limit: 2g`)**
-  stay stopped on default deploys and publish zero host ports. Protect `/api/v1/jobs` with
-  **Cloudflare Access** before enabling heavy workers in Phase 5.
+Opt-in services (`--profile worker`, used by the Media Downloader today; Phase 5 adds more queues):
+- **`redis` (`redis:7-alpine`)** and **`worker`** (target `worker`, `node dist/worker.js`, `init: true`,
+  `stop_grace_period: 30s`, `cpus: "2.0"`, `mem_limit: 2g`) stay stopped on default deploys and publish
+  zero host ports. Protect `/api/v1/media-downloader/*` with **Cloudflare Access** before enabling it (§8, Batch 4.5).
 
 ---
 
@@ -135,12 +154,12 @@ pnpm --filter @rhea/frontend preview    # serves frontend/dist with SPA fallback
 
 ## 8. Media Downloader (`--profile worker`)
 
-Reference: `17-media-downloader.md`. Images: `backend/Dockerfile` targets `runner` (API), `worker`
+Reference: `media-downloader.md`. Images: `backend/Dockerfile` targets `runner` (API), `worker`
 (yt-dlp + ffmpeg + Deno, Debian slim), `migrate` (one-shot `prisma migrate deploy`).
 
 ### First-time setup on the server
 1. **aaPanel → Databases → Add DB:** `tools_db`, user `tools_user`, strong password, permission
-   **Specified IP `172.%`**. Firewall: TCP 3306 only from `172.16.0.0/12` (`04` §2). Never touch `minecraft`.
+   **Specified IP `172.%`**. Firewall: TCP 3306 only from `172.16.0.0/12` (`backend-and-database.md` §2). Never touch `minecraft`.
 2. **`backend/.env`** (git-ignored, see `backend/.env.example`):
    ```env
    DATABASE_URL="mysql://tools_user:<password>@host.docker.internal:3306/tools_db"
@@ -148,7 +167,7 @@ Reference: `17-media-downloader.md`. Images: `backend/Dockerfile` targets `runne
    ```
    `REDIS_URL`, storage and binary paths are set by Compose / the worker image.
 3. **Cloudflare Access:** protect `tools.yudistira.dev/api/v1/media-downloader/*` (and the future tool
-   page) with an Access application before enabling (`13` §9).
+   page) with an Access application before enabling (`security-and-privacy.md` §9).
 4. Deploy (the `migrate` container applies the schema, then exits 0):
    ```bash
    git pull && docker compose -f deploy/docker-compose.yml --profile worker up -d --build
@@ -185,7 +204,7 @@ curl -s -X POST $B/inspect -H 'content-type: application/json' -d '{"url":"http:
   ```
   Test carefully: host-specific, and it does not cover `172.16.0.0/12` itself (Docker's own range).
 
-### Sandbox pages (`/sandbox/*`, `10` D28)
+### Sandbox pages (`/sandbox/*`, D28)
 `deploy/nginx.conf` serves `frontend/public/sandbox/` with dedicated locations: `= /sandbox/js-runner.html`
 (CSP `connect-src 'none'`, blob: workers, no eval), `= /sandbox/http-client.html` (CSP `connect-src http: https:`), and
 `/sandbox/` for their scripts (`try_files $uri =404`, never the SPA fallback). They are only ever framed with
@@ -204,7 +223,7 @@ Compose Watch syncs `frontend/`, `shared/src`, `backend/src` into the containers
 `sync+restart`; `package.json` / lockfile / `backend/Dockerfile` trigger a rebuild. There is no Nginx gateway,
 so CSP and `/sandbox/*` headers are not applied in dev; verify those with the production file.
 ```bash
-# Git Bash / UCRT64 (the user's main shell). `pwd -W` avoids the buildx "--allow=fs.read" error (09 #24b).
+# Git Bash / UCRT64 (the user's main shell). `pwd -W` avoids the buildx "--allow=fs.read" error (troubleshooting.md #24b).
 # PowerShell: function dcd { docker compose -f deploy/docker-compose.dev.yml @args }
 dcd() { (cd "$(pwd -W 2>/dev/null || pwd)" && docker compose -f deploy/docker-compose.dev.yml "$@"); }
 dcd up --build --watch     # start + sync edits (Ctrl+C stops); or: dcd up -d --build && dcd watch --no-up
@@ -215,7 +234,7 @@ dcd down                   # stop (add -v to wipe MySQL data + downloaded files)
 Open http://localhost:5173 (stop any host `pnpm dev` first, same port). Verified 2026-12-02: API, `/api` proxy,
 `/sandbox/*` pages, worker engines (yt-dlp/ffmpeg/Deno), and watch sync → Vite/tsx reload for frontend, backend and shared.
 
-## 9. URL Shortener (`/api/v1/url-shortener/*` + public `/s/<code>`, `10` D33)
+## 9. URL Shortener (`/api/v1/url-shortener/*` + public `/s/<code>`, D33)
 
 Links live in `short_links` (`tools_db`); the one-shot `migrate` container applies
 `20261202000000_url_shortener`. Off by default. Needs `DATABASE_URL`; `REDIS_URL` (set by Compose) is

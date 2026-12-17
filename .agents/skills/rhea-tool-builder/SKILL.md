@@ -9,11 +9,13 @@ description: >-
 
 # Rhea Tool Builder
 
-Procedural workflow distilled from building 72 isolated browser utilities across six categories in `frontend/src/tools/`.
+> **Part of a batch from `docs/plan.md`?** The `rhea-batch` skill is the workflow (orient, ask once, prove the user path, verify, record, report); this skill is the how-to for its area.
+
+Procedural workflow distilled from building the isolated tools in `frontend/src/tools/` (87 today across seven categories; current counts in `AGENTS.md` §1).
 
 ## Before Editing
 
-1. Read `AGENTS.md`, `docs/agent/03-tool-development.md`, `docs/agent/12-ui-ux-and-accessibility.md`, and `docs/agent/14-performance-and-dependencies.md`.
+1. Read `AGENTS.md`, `docs/design/tools.md`, `docs/design/ui-ux-and-accessibility.md`, and `docs/design/performance-and-dependencies.md`.
 2. Inspect the closest canonical reference tool without ever importing from it:
    - Live text / code transform: `frontend/src/tools/developer/json-formatter/`
    - Mode tabs + `OptionsBar`: `frontend/src/tools/developer/base64-codec/`
@@ -49,7 +51,7 @@ Procedural workflow distilled from building 72 isolated browser utilities across
    - No `!` non-null assertions (even in `*.test.ts`); narrow explicitly with `if (!val) throw new Error(...)`.
    - No inferrable explicit type annotations on primitives (`const n: number = 0`).
    - Do not modify unrelated files (`router.tsx`, `SidebarNav.tsx`, `registry/index.ts`, extra icons in `frontend/public/`).
-6. **Tick `docs/agent/06-roadmap-and-tasks.md`** if completing a backlog item.
+6. **Tick `docs/plan.md`** if completing a backlog item.
 
 ## Validation
 
@@ -61,4 +63,4 @@ Get-ChildItem frontend/dist/assets -Filter "<slug>-*.js"
 Confirm:
 - `pnpm.cmd check` exits `0` with zero ESLint warnings.
 - `frontend/dist/assets/<slug>-*.js` exists (tool split into its own lazy chunk).
-- Eager JS in `frontend/dist/index.html` stays `<= 220 KB` gzip and no `@codemirror/*`, `pdf-lib`, or `pdfjs-dist` module is in eager chunks (`docs/agent/14-performance-and-dependencies.md`).
+- Eager JS in `frontend/dist/index.html` stays `<= 220 KB` gzip and no `@codemirror/*`, `pdf-lib`, or `pdfjs-dist` module is in eager chunks (`docs/design/performance-and-dependencies.md`).

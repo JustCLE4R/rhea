@@ -12,12 +12,14 @@ description: >-
 
 # Rhea Deployment & Release Operations
 
+> **Part of a batch from `docs/plan.md`?** The `rhea-batch` skill is the workflow (orient, ask once, prove the user path, verify, record, report); this skill is the how-to for its area.
+
 Operational checklist distilled from finalizing container builds, Nginx security hardening, CI workflows, and domain configuration for `tools.yudistira.dev`.
 
 ## Non-Negotiable Infrastructure Invariants
 
 1. **Single host port**: ONLY `tools-gateway` exposes `"0.0.0.0:2222:80"`. Never publish ports on `backend`, `redis`, or `worker`.
-2. **Same-origin routing**: `/` → static SPA, `/api/*` → `http://backend:3000` over `tools_net`. Never add a `backend.tools.yudistira.dev` DNS route.
+2. **Same-origin routing**: `/` → static SPA, `/api/*` and the public `/s/*` short-link redirects → `http://backend:3000` over `tools_net`, `/sandbox/*` → static sandbox pages with their own CSP (D28). Never add a `backend.tools.yudistira.dev` DNS route.
 3. **Keep `frontend/index.html` script CSP hash in sync**: `deploy/nginx.conf` enforces a hashed `Content-Security-Policy` matching the inline theme `<script>` inside `frontend/index.html` (LF line endings).
 
 ## Common Maintenance Procedures
@@ -28,7 +30,7 @@ Operational checklist distilled from finalizing container builds, Nginx security
    ```powershell
    node --input-type=module -e "import fs from 'node:fs'; import crypto from 'node:crypto'; const m = fs.readFileSync('frontend/index.html','utf8').match(/<script>([\s\S]*?)<\/script>/); console.log('sha256-' + crypto.createHash('sha256').update(m[1].replace(/\r\n/g,'\n'),'utf8').digest('base64'));"
    ```
-3. Update **every** `Content-Security-Policy` directive in `deploy/nginx.conf` (server block, `location /assets/`, and `location = /index.html` — Nginx does NOT inherit server-level `add_header` into locations that declare their own `add_header`).
+3. Update **every** app `Content-Security-Policy` directive in `deploy/nginx.conf` (server block, `location /assets/`, and `location = /index.html`; the `/sandbox/*` pages have their own policies and the backend computes the `/s/*` error-page CSP itself in `url-shortener/error-page.ts` — Nginx does NOT inherit server-level `add_header` into locations that declare their own `add_header`).
 4. Build and verify against `frontend/dist/index.html` too!
 
 ### B. Modifying Dockerfiles, `.dockerignore`, or Compose
@@ -50,7 +52,7 @@ pnpm.cmd check
 & "C:\Program Files\Docker\Docker\resources\cli-plugins\docker-compose.exe" -f deploy/docker-compose.yml --profile worker config --quiet
 ```
 
-### Live Linux Server Deploy & Smoke Checks (`docs/agent/05-deployment-and-infra.md` §6)
+### Live Linux Server Deploy & Smoke Checks (`docs/design/deployment.md` §6)
 ```bash
 git pull && docker compose -f deploy/docker-compose.yml up -d --build
 docker compose -f deploy/docker-compose.yml ps            # tools-gateway & tools-backend (healthy)

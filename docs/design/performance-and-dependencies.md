@@ -1,8 +1,10 @@
-# 14 — Performance Budgets & Dependency Policy
+# Performance Budgets & Dependency Policy
+
+> **Related:** [frontend.md](frontend.md) · [recipes.md](recipes.md) · [security-and-privacy.md](security-and-privacy.md). Index: [README.md](README.md).
 
 The platform's core promise: **the dashboard stays fast no matter how many tools exist.** This doc
 sets the budgets, explains how to measure them, and sets rules for adding libraries. Bundle mechanics
-are in `02-frontend-guide.md` §7; the bundle gotcha is in `09-troubleshooting.md` §11.
+are in `frontend.md` §7; the bundle gotcha is in `troubleshooting.md` §11.
 
 ---
 
@@ -28,7 +30,13 @@ commit `0551b27` (73 tools) **222.8 kB**; after the 14-tool batch (87 tools) **2
 `vendor-react` 67.4 kB, shared `FavoriteButton-*.js` 32.2 kB, `vendor-router` 25.9 kB, `preload-helper-*.js` 9.8 kB.
 The **220 kB budget was already exceeded before that batch**; growth per tool is ~0.3 kB (meta + icon), as planned.
 Follow-up: investigate the eager shared chunks (`FavoriteButton-*.js`, `preload-helper-*.js`) or split tool metadata
-so the dashboard budget holds at 100+ tools.
+so the dashboard budget holds at 100+ tools (planned as Batch P.1 in `docs/plan.md`).
+
+**Re-measured 2026-12-17** at `f3b8588` (87 tools, same method, now scripted:
+`node .claude/skills/rhea-batch/scripts/eager-size.mjs --budget 220`): **228.4 kB**, 7 files —
+`index-*.js` 90.3 kB, `vendor-react` 67.4 kB, `FavoriteButton-*.js` 32.4 kB, `vendor-router` 25.9 kB,
+`preload-helper-*.js` 9.8 kB, a small shared `dist-*.js` 1.8 kB, `rolldown-runtime` 0.6 kB. Since 2026-12-02 the
+total grew 0.8 kB while `index-*.js` grew 3.7 kB, so the other eager chunks were reshuffled; no tools were added in between.
 
 ---
 
@@ -63,7 +71,7 @@ After adding a library, confirm a distinctive symbol from it appears **only** in
 - **Live transforms:** `useDeferredValue(input)` + `useMemo` (json-formatter). Avoid recomputing on unrelated renders.
 - **Large inputs:** cap sizes with a clear message; prefer streaming or chunked processing for files;
   never hold multiple copies of big strings in state.
-- **CPU-heavy work** (>~100 ms): move it to a Web Worker inside the tool folder (`08` §9). Keep
+- **CPU-heavy work** (>~100 ms): move it to a Web Worker inside the tool folder (`recipes.md` §9). Keep
   `logic.ts` DOM-free so it can run there.
 - **Lists:** render at most what's useful (e.g. 20 passwords). Virtualise only if a tool genuinely
   needs thousands of rows (add the library inside that tool).
@@ -87,18 +95,18 @@ After adding a library, confirm a distinctive symbol from it appears **only** in
 4. Does it duplicate something we already have (zod, lucide, radix, sonner, cmdk)? Reuse instead.
 
 **Rules**
-- No new UI component library: use shadcn/ui + Radix (`08` §2).
+- No new UI component library: use shadcn/ui + Radix (`recipes.md` §2).
 - No moment.js/lodash-style mega-dependencies. Use `Intl` / native methods or small focused packages.
 - No CSS-in-JS: Tailwind tokens only.
 - `react-query` only in Phase 4+; no other state libraries.
-- Record notable additions (new heavy library, new shell dependency) in `10-decisions.md`.
+- Record notable additions (new heavy library, new shell dependency) in `docs/decisions.md`.
 
 ---
 
 ## 6. Version policy & upgrades
 
-- Ranges are caret (`^`) except **TypeScript `~6.0.3`** (blocked by typescript-eslint, `10` D5).
+- Ranges are caret (`^`) except **TypeScript `~6.0.3`** (blocked by typescript-eslint, D5).
 - Upgrade in a dedicated change: `pnpm outdated`, `pnpm up -r <pkg>@<version>`, then `pnpm check`,
   the bundle checks (§3), and a manual smoke test (`pnpm dev`).
 - Major upgrades (React, Vite, Tailwind, TanStack Router, Zod, ESLint) need the changelog read
-  first. Update `02` §1, `10` D19, and `09` if new gotchas appear.
+  first. Update `frontend.md` §1, D19, and `troubleshooting.md` if new gotchas appear.

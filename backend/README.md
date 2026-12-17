@@ -8,7 +8,7 @@ Two entrypoints from one codebase: `dist/server.js` (HTTP API) and `dist/worker.
 - `GET /api/v1/hello` — Starter greeting endpoint (`?name=Rhea` optional)
 - `GET /api/v1/health` — Liveness health check
 - `/api/v1/media-downloader/*` — Media Downloader (`platforms`, `health`, `inspect`, `jobs`, `jobs/:id`, `jobs/:id/file`);
-  off unless `MEDIA_DOWNLOADER_ENABLED=true`. Full reference: [`docs/agent/17-media-downloader.md`](../docs/agent/17-media-downloader.md)
+  off unless `MEDIA_DOWNLOADER_ENABLED=true`. Full reference: [`docs/design/media-downloader.md`](../docs/design/media-downloader.md)
 - Unknown routes & errors return RFC 9457 `application/problem+json` payloads (with a machine-readable `code` where applicable)
 
 ## Commands (run from repo root)

@@ -13,7 +13,7 @@
 <br>
 
 [![CI](https://img.shields.io/github/actions/workflow/status/JustCLE4R/rhea/ci.yml?branch=main&style=flat-square&label=CI&logo=githubactions&logoColor=white&labelColor=18181b)](.github/workflows/ci.yml)
-![Tools](https://img.shields.io/badge/tools-87-7c3aed?style=flat-square&labelColor=18181b)
+![Tools](https://img.shields.io/badge/tools-88-7c3aed?style=flat-square&labelColor=18181b)
 ![Local-first](https://img.shields.io/badge/privacy-local--first-10b981?style=flat-square&labelColor=18181b)
 ![Self-hosted](https://img.shields.io/badge/self--hosted-Docker-7c3aed?style=flat-square&logo=docker&logoColor=white&labelColor=18181b)
 <br>
@@ -28,12 +28,12 @@
 
 A self-hosted collection of fast, private mini-tools at **`tools.yudistira.dev`**, built to grow to
 100+ tools without turning into a tightly coupled monolith.<br>
-**85 tools run entirely in your browser**; two server tools (Media Downloader, URL Shortener) use a same-origin Fastify 5 API.
+**86 tools run entirely in your browser**; two server tools (Media Downloader, URL Shortener) use a same-origin Fastify 5 API.
 
 </div>
 
 > [!TIP]
-> Working on this repo with an AI agent? Start with [`AGENTS.md`](AGENTS.md) and [`docs/agent/`](docs/agent/).
+> Working on this repo with an AI agent? Start with [`AGENTS.md`](AGENTS.md) and [`docs/design/README.md`](docs/design/README.md).
 
 <img src="docs/assets/divider.svg" width="100%" alt="">
 
@@ -44,7 +44,7 @@ A self-hosted collection of fast, private mini-tools at **`tools.yudistira.dev`*
 <td width="50%" valign="top">
 
 ### 🔒 Local-first privacy
-**85 of 87 tools never send your data anywhere.** They run in the browser with Web Crypto,
+**86 of 88 tools never send your data anywhere.** They run in the browser with Web Crypto,
 Canvas, Web Workers, `pdf-lib` and `pdfjs-dist` (bundled locally, no CDN). Code execution and
 cross-origin requests go through opaque-origin `/sandbox/*` iframes.
 
@@ -88,7 +88,7 @@ Backend, worker and Redis publish **zero** host ports.
   <img alt="Developer: 24" src="https://img.shields.io/badge/Developer-24-7c3aed?style=flat-square&labelColor=18181b">
   <img alt="Productivity: 16" src="https://img.shields.io/badge/Productivity-16-7c3aed?style=flat-square&labelColor=18181b">
   <img alt="Generators & Security: 15" src="https://img.shields.io/badge/Generators%20%26%20Security-15-7c3aed?style=flat-square&labelColor=18181b">
-  <img alt="Image: 13" src="https://img.shields.io/badge/Image-13-7c3aed?style=flat-square&labelColor=18181b">
+  <img alt="Image: 14" src="https://img.shields.io/badge/Image-14-7c3aed?style=flat-square&labelColor=18181b">
   <img alt="PDF: 10" src="https://img.shields.io/badge/PDF-10-7c3aed?style=flat-square&labelColor=18181b">
   <img alt="Network & Sysadmin: 8" src="https://img.shields.io/badge/Network%20%26%20Sysadmin-8-7c3aed?style=flat-square&labelColor=18181b">
   <img alt="Media: 1" src="https://img.shields.io/badge/Media-1-10b981?style=flat-square&labelColor=18181b">
@@ -176,7 +176,7 @@ Backend, worker and Redis publish **zero** host ports.
 </details>
 
 <details>
-<summary><b>🖼️ Image</b> · 13 tools</summary>
+<summary><b>🖼️ Image</b> · 14 tools</summary>
 
 | Tool | Runs | What it does |
 | --- | --- | --- |
@@ -192,6 +192,7 @@ Backend, worker and Redis publish **zero** host ports.
 | **Image to Base64 Converter**<br><sub><code>image-to-base64</code></sub> | `Browser` | Convert images to Base64 Data URIs, HTML, and CSS snippets — or decode Base64 back to an image. |
 | **Image to SVG**<br><sub><code>image-to-svg</code></sub> | `Browser` | Vectorize PNG/JPEG logos and illustrations into scalable SVG paths with color and detail controls. |
 | **Image Watermark Tool**<br><sub><code>image-watermark</code></sub> | `Browser` | Overlay custom text or a logo watermark onto photos with corner, center, or tiled grid layouts. |
+| **OCR (Image & PDF to Text)**<br><sub><code>ocr</code></sub> | `Browser` | Read text and code from images, screenshots and PDFs. English and Indonesian, fully offline. |
 | **SVG Optimizer & Viewer**<br><sub><code>svg-optimizer</code></sub> | `Browser` | Clean, round coordinates, and minify SVG markup with byte-savings stats and safe preview. |
 
 </details>
@@ -252,7 +253,7 @@ flowchart LR
 
   subgraph gateway["tools-gateway · Nginx :2222"]
     gw{{"Single origin<br/>CSP + security headers"}}
-    spa["Static SPA<br/>85 browser tools"]
+    spa["Static SPA<br/>86 browser tools"]
     sbx["/sandbox/* pages<br/>own CSP · sandboxed iframes"]
   end
 
@@ -395,7 +396,7 @@ curl -s http://127.0.0.1:2222/tools/json-formatter | head -n 5   # SPA fallback 
 Both `frontend/Dockerfile` and `backend/Dockerfile` build from the repo root (both consume `shared/`).
 `deploy/nginx.conf` is mounted read-only by compose, giving hashed `/assets/` an immutable cache,
 keeping `index.html` uncached, enforcing `Content-Security-Policy`, and proxying `/api/` and the URL Shortener's
-`/s/` redirects to `http://backend:3000`. See [`docs/agent/05-deployment-and-infra.md`](docs/agent/05-deployment-and-infra.md).
+`/s/` redirects to `http://backend:3000`. See [`docs/design/deployment.md`](docs/design/deployment.md).
 
 </details>
 
@@ -421,7 +422,7 @@ The `redis` and `worker` services are opt-in behind `--profile worker` and publi
    docker compose -f deploy/docker-compose.yml logs worker | head
    ```
 
-Smoke checks, yt-dlp updates and operations: [`docs/agent/05-deployment-and-infra.md` §8](docs/agent/05-deployment-and-infra.md#8-media-downloader---profile-worker) and [`docs/agent/17-media-downloader.md`](docs/agent/17-media-downloader.md).
+Smoke checks, yt-dlp updates and operations: [`docs/design/deployment.md` §8](docs/design/deployment.md#8-media-downloader---profile-worker) and [`docs/design/media-downloader.md`](docs/design/media-downloader.md).
 
 </details>
 
@@ -437,7 +438,7 @@ Links are stored in `short_links` (`tools_db`, applied by the `migrate` containe
 2. Set `URL_SHORTENER_ENABLED=true` in `backend/.env` (next to the existing `DATABASE_URL`).
 3. `docker compose -f deploy/docker-compose.yml up -d --build` (rebuilds the gateway for `location /s/`).
 
-Rate limits, smoke checks and revoking abusive links: [`docs/agent/05-deployment-and-infra.md` §9](docs/agent/05-deployment-and-infra.md#9-url-shortener-apiv1url-shortener--public-scode-10-d33).
+Rate limits, smoke checks and revoking abusive links: [`docs/design/deployment.md` §9](docs/design/deployment.md#9-url-shortener-apiv1url-shortener--public-scode-d33).
 
 </details>
 
@@ -448,19 +449,18 @@ Rate limits, smoke checks and revoking abusive links: [`docs/agent/05-deployment
 | Read | For |
 | --- | --- |
 | [`AGENTS.md`](AGENTS.md) | **Start here:** current state, rules, commands, task router (written for AI agents, useful for humans) |
-| [`01-architecture`](docs/agent/01-architecture.md) · [`02-frontend-guide`](docs/agent/02-frontend-guide.md) | Architecture, state layers, repo tree · frontend stack, shell, UI conventions |
-| [`03-tool-development`](docs/agent/03-tool-development.md) · [`08-recipes`](docs/agent/08-recipes.md) | How tools work and how to build one · step-by-step how-tos |
-| [`04-backend-and-database`](docs/agent/04-backend-and-database.md) · [`17-media-downloader`](docs/agent/17-media-downloader.md) | Fastify, Prisma, MySQL, BullMQ · Media Downloader API and security model |
-| [`05-deployment-and-infra`](docs/agent/05-deployment-and-infra.md) | Docker, Nginx, Compose, Cloudflare, server procedures |
-| [`06-roadmap-and-tasks`](docs/agent/06-roadmap-and-tasks.md) · [`10-decisions`](docs/agent/10-decisions.md) | Roadmap and backlog · why things are the way they are |
-| [`07-codebase-reference`](docs/agent/07-codebase-reference.md) · [`16-glossary`](docs/agent/16-glossary.md) | API reference (registry, store, tool-kit, lib, shared) · terminology |
-| [`09-troubleshooting`](docs/agent/09-troubleshooting.md) · [`11-testing-guide`](docs/agent/11-testing-guide.md) | Known problems and fixes · what to test and how |
-| [`12-ui-ux-and-accessibility`](docs/agent/12-ui-ux-and-accessibility.md) · [`13-security-and-privacy`](docs/agent/13-security-and-privacy.md) | Tool layouts, UX states, a11y · privacy promise and security rules |
-| [`14-performance-and-dependencies`](docs/agent/14-performance-and-dependencies.md) · [`15-workflow-and-maintenance`](docs/agent/15-workflow-and-maintenance.md) | Bundle budgets, dependency policy · setup, git conventions, CI |
-| [`docs/prompts/`](docs/prompts/) | Copy-paste prompts for AI agents (add a tool, start Phase 2 / 4) |
+| [`docs/design/README.md`](docs/design/README.md) | **The design index:** every spec file and when to open it, the rules that apply everywhere, the glossary |
+| [`architecture`](docs/design/architecture.md) · [`frontend`](docs/design/frontend.md) | Architecture, state layers, repo tree · frontend stack, shell, UI conventions |
+| [`tools`](docs/design/tools.md) · [`recipes`](docs/design/recipes.md) | How tools work and how to build one · step-by-step how-tos |
+| [`backend-and-database`](docs/design/backend-and-database.md) · [`media-downloader`](docs/design/media-downloader.md) | Fastify, Prisma, MySQL, BullMQ · Media Downloader API and security model |
+| [`deployment`](docs/design/deployment.md) | Docker, Nginx, Compose, Cloudflare, server procedures |
+| [`codebase-reference`](docs/design/codebase-reference.md) · [`troubleshooting`](docs/design/troubleshooting.md) · [`testing`](docs/design/testing.md) | API reference (registry, store, tool-kit, lib, shared) · known problems and fixes · what to test and how |
+| [`ui-ux-and-accessibility`](docs/design/ui-ux-and-accessibility.md) · [`security-and-privacy`](docs/design/security-and-privacy.md) | Tool layouts, UX states, a11y · privacy promise and security rules |
+| [`performance-and-dependencies`](docs/design/performance-and-dependencies.md) · [`workflow`](docs/design/workflow.md) | Bundle budgets, dependency policy · setup, git conventions, CI |
+| [`docs/plan.md`](docs/plan.md) · [`docs/decisions.md`](docs/decisions.md) · [`docs/known-issues.md`](docs/known-issues.md) | The batch plan and backlog · why things are the way they are · parked problems |
 
 **Roadmap:** Phases 1–3 (browser tools) are complete; Phase 4 (Fastify API, MySQL 8 via Prisma 7) and Phase 5
-(BullMQ workers for heavy jobs) are in progress. See [`docs/agent/06-roadmap-and-tasks.md`](docs/agent/06-roadmap-and-tasks.md).
+(BullMQ workers for heavy jobs) are in progress. See [`docs/plan.md`](docs/plan.md).
 
 <br>
 

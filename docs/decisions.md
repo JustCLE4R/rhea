@@ -1,16 +1,20 @@
-# 10 — Decision Log
+# Rhea — Decisions log
 
-Settled decisions and their reasons. **Don't reverse one without the user's explicit approval.**
-If a change is approved, add a new entry that supersedes the old one (keep the history).
-Format: decision · why · implications. Dates are when the decision was made.
+Settled decisions and their reasons. **Don't reverse one without the owner's explicit approval.**
+If a change is approved, add a new entry that supersedes the old one, and keep the history.
+Owner decisions, and every Builder's Call that changes behaviour, get the next number.
+
+- **D1–D33** keep the format they were written in: decision · why · implications ("Format: decision · why · implications. Dates are when the decision was made."). In them, "the user" means the owner.
+- **From D34 on,** entries use **Context / Decision / Rationale**, as in Vanth.
+- Numbers are stable: code, commits and docs cite them (`D28`). Never renumber.
 
 ---
 
-### D1 — Static SPA (Vite + React), no SSR (spec)
+## D1 — Static SPA (Vite + React), no SSR (spec)
 **Why:** tools work on ephemeral client-side input; SSR adds RAM/complexity on a home server for no
 benefit. **Implies:** no Next.js/Remix; backend features arrive as a separate API (Phase 4).
 
-### D2 — Repo layout: standard pnpm monorepo with top-level `frontend/`, `shared/`, `backend/` (2026-11-28, user decision)
+## D2 — Repo layout: standard pnpm monorepo with top-level `frontend/`, `shared/`, `backend/` (2026-11-28, user decision)
 **Why:** the user wanted frontend and backend clearly separated at the top level, with everything
 shared or repo-wide at the root "like a normal monorepo". **History:** started as `apps/web` →
 renamed to `frontend/` → briefly made fully standalone (no root package) → user asked to move shared
@@ -19,47 +23,47 @@ the lockfile, `tsconfig.base.json`, `eslint.config.js`, `eslint-rules/`, `script
 packages hold only their own build/dev/test config. Don't reintroduce `apps/*` or per-package
 lockfiles/ESLint configs.
 
-### D3 — Package names `@rhea/frontend`, `@rhea/shared` (later `@rhea/backend`) (2026-11-28)
+## D3 — Package names `@rhea/frontend`, `@rhea/shared` (later `@rhea/backend`) (2026-11-28)
 **Why:** one consistent scope. **Implies:** use `pnpm --filter @rhea/<name>`.
 
-### D4 — `@rhea/shared` ships TypeScript source, no build step (2026-11-28)
+## D4 — `@rhea/shared` ships TypeScript source, no build step (2026-11-28)
 **Why:** simplest setup; Vite and `tsc` compile it as part of the consumer. **Implies:**
 `exports: "./src/index.ts"`; only syntax every consumer can compile; zod is the only dependency
 (one deduped copy).
 
-### D5 — TypeScript pinned to `~6.0.3` (2026-11-28)
+## D5 — TypeScript pinned to `~6.0.3` (2026-11-28)
 **Why:** typescript-eslint 8.x requires `<6.1` (TS 7 was available but incompatible).
 **Implies:** no `baseUrl` (deprecated in 6.0); revisit when typescript-eslint supports 7.
 
-### D6 — Vite 8 (Rolldown) with only `vendor-react` + `vendor-router` manual groups (2026-11-28)
+## D6 — Vite 8 (Rolldown) with only `vendor-react` + `vendor-router` manual groups (2026-11-28)
 **Why:** a broader `vendor-ui` group was eagerly preloaded and contained tool-only Radix
 Slider/Select/Tabs, which violates "the dashboard never downloads tool code". Rolldown's default
 splitting keeps tool-only deps in lazy shared chunks. Measured eager JS dropped ~207 → ~197 KB gzip.
-**Implies:** add groups only for always-loaded shell libraries (`09` §11).
+**Implies:** add groups only for always-loaded shell libraries (`docs/design/troubleshooting.md` §11).
 
-### D7 — Tailwind v4 configured in CSS; shadcn/ui new-york + zinc (spec + 2026-11-28)
+## D7 — Tailwind v4 configured in CSS; shadcn/ui new-york + zinc (spec + 2026-11-28)
 **Implies:** no `tailwind.config.js`; tokens in `frontend/src/index.css`; added `--success` and
 `--warning` tokens; sonner is themed from our store (no `next-themes`).
 
-### D8 — Code-based TanStack Router with one generic `/tools/$slug` route (spec)
+## D8 — Code-based TanStack Router with one generic `/tools/$slug` route (spec)
 **Why:** zero-touch registration; no per-tool route edits. **Implies:** tools are resolved at
 runtime from the registry; `createAppRouter({ history })` exists for tests.
 
-### D9 — Custom ESLint rule `local/tool-boundaries` (2026-11-28)
+## D9 — Custom ESLint rule `local/tool-boundaries` (2026-11-28)
 **Why:** `no-restricted-imports` can't resolve relative paths per tool folder, enforce the
 `meta.ts` allowlist, or keep `logic.ts` pure. **Implies:** the rule takes `{ srcDir }`; it's still
 backed by a `no-restricted-imports` ban on `@/tools/*`; tested by planting violations (no
 RuleTester suite yet; adding one would be welcome).
 
-### D10 — Zustand only for shell preferences; Zod-validated persistence (spec + 2026-11-28)
+## D10 — Zustand only for shell preferences; Zod-validated persistence (spec + 2026-11-28)
 **Implies:** key `tools-preferences`, `version: 1`, custom `merge` ignores corrupt data,
 export format `{ format: 'tools-preferences', version: 1, … }`, import ≤256 KB.
 
-### D11 — Product name "Rhea" & domain `tools.yudistira.dev` (2026-11-28, updated 2026-11-29)
+## D11 — Product name "Rhea" & domain `tools.yudistira.dev` (2026-11-28, updated 2026-11-29)
 **Why:** taken from the repository folder name; production hostname reserved at `tools.yudistira.dev`. **Implies:**
-centralised in `SITE_NAME` + `index.html` `<title>`; easy to change (`08` §11).
+centralised in `SITE_NAME` + `index.html` `<title>`; easy to change (`docs/design/recipes.md` §11).
 
-### D12 — Starter-tool behaviours (2026-11-28)
+## D12 — Starter-tool behaviours (2026-11-28)
 - **json-formatter:** own strict JSON scanner for error locations (engines disagree; Safari has no
   positions). `sortKeys` uses `Object.fromEntries` so `"__proto__"` stays an own key. BOM stripped.
 - **base64-codec:** UTF-8 via `TextEncoder`/`TextDecoder(fatal)`. Decoding is lenient (accepts
@@ -70,34 +74,34 @@ centralised in `SITE_NAME` + `index.html` `<title>`; easy to change (`08` §11).
   (shell-friendly). Ambiguous set is exactly `0O1lI`. Strength thresholds: <30 very weak, <45 weak,
   <60 fair, <80 strong, otherwise very strong (bits = length × log2(pool)).
 
-### D13 — Docker: repo-root build context, nginx config mounted (not baked), hardened container (2026-11-28)
+## D13 — Docker: repo-root build context, nginx config mounted (not baked), hardened container (2026-11-28)
 **Why:** the frontend needs `shared/`; the gateway config is infrastructure that will gain the
 `/api/` proxy and should be editable without rebuilding. **Implies:** `node:24-alpine` builder,
 `nginx:stable-alpine` runtime, healthcheck in compose (`/healthz`), `read_only` + tmpfs,
 `no-new-privileges`, loopback-only port.
 
-### D14 — nginx: headers repeated per location; missing assets 404 (2026-11-28)
+## D14 — nginx: headers repeated per location; missing assets 404 (2026-11-28)
 **Why:** `add_header` inheritance gotcha; stale-chunk requests must not receive HTML.
 
-### D15 — No Content-Security-Policy yet (2026-11-28)
-**Why:** the inline theme script needs a hash/nonce. Tracked as a follow-up in `06`.
+## D15 — No Content-Security-Policy yet (2026-11-28)
+**Why:** the inline theme script needs a hash/nonce. Tracked as a follow-up in `docs/plan.md`.
 
-### D16 — No web fonts; system font fallbacks (2026-11-28)
+## D16 — No web fonts; system font fallbacks (2026-11-28)
 **Why:** zero network cost and no FOUT for a personal tool.
 
-### D17 — Tool-kit has no barrel file (2026-11-28)
+## D17 — Tool-kit has no barrel file (2026-11-28)
 **Why:** explicit per-file imports keep tool chunks minimal and dependencies obvious.
 
-### D18 — `.vscode/` settings are committed (2026-11-28)
+## D18 — `.vscode/` settings are committed (2026-11-28)
 **Why:** force the workspace TypeScript version (6.0.3) and the root ESLint flat config in the editor;
-prevents phantom editor errors (`09` §2).
+prevents phantom editor errors (`docs/design/troubleshooting.md` §2).
 
-### D19 — Toolchain versions at Phase 1 (2026-11-28)
+## D19 — Toolchain versions at Phase 1 (2026-11-28)
 pnpm 12.23, Node ≥22 (dev on 24), React 19.3, Vite 8.4, Vitest 5.1, Tailwind 4.3, TanStack Router 1.170,
 Zustand 5.1, Zod 4.6, ESLint 10.15, typescript-eslint 8.74, eslint-plugin-react-hooks 7.1, jsdom 31,
-jest-dom 8. Upgrade deliberately; re-run `pnpm check` and the bundle checks in `02` §7.
+jest-dom 8. Upgrade deliberately; re-run `pnpm check` and the bundle checks in `docs/design/frontend.md` §7.
 
-### D20 — Category-grouped tool folders (`frontend/src/tools/<category>/<slug>/`) (2026-11-29, user decision)
+## D20 — Category-grouped tool folders (`frontend/src/tools/<category>/<slug>/`) (2026-11-29, user decision)
 **Why:** once the platform passed 40+ tools, a flat `frontend/src/tools/<slug>/` directory became
 cluttered and slow to browse when looking for a tool to update. Grouping tools inside category
 subfolders (`developer/`, `generators/`, `image/`, `productivity/`, …) keeps the workspace tidy as
@@ -108,9 +112,9 @@ tools; `scripts/create-tool.mjs` writes to `frontend/src/tools/<category>/<slug>
 enforcing globally unique slugs; public URLs remain `/tools/<slug>` so bookmarks, favorites, and
 recent history never break.
 
-### D21 — Heavy PDF engines (`pdf-lib`, `pdfjs-dist`) loaded strictly on demand (2026-11-29)
+## D21 — Heavy PDF engines (`pdf-lib`, `pdfjs-dist`) loaded strictly on demand (2026-11-29)
 **Why:** `pdf-lib` (~178 KB gzip) and `pdfjs-dist` (~134 KB gzip + local worker) both exceed the
-100 KB gzip heavy-library threshold (`14` §2). **Implies:** PDF tools import `pdf-lib` (and `jszip`)
+100 KB gzip heavy-library threshold (`docs/design/performance-and-dependencies.md` §2). **Implies:** PDF tools import `pdf-lib` (and `jszip`)
 only via dynamic `await import(...)` inside async processing functions rather than top-level static
 imports, keeping each PDF tool's initial UI chunk at ~3–6 KB gzip; `pdfjs-dist` is loaded strictly on
 demand inside `@/lib/pdf-thumbnails` (for live PDF page/cover previews) and
@@ -118,44 +122,44 @@ demand inside `@/lib/pdf-thumbnails` (for live PDF page/cover previews) and
 (`new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url)`) with zero external CDN requests
 and zero eager bundle cost.
 
-### D22 — Media Downloader: yt-dlp subprocess + BullMQ/Redis worker + Prisma/MySQL (2026-12-01, user decision)
-**Why:** the user chose the spec's distributed design (`04` §1/§3) over an in-process queue, and to
+## D22 — Media Downloader: yt-dlp subprocess + BullMQ/Redis worker + Prisma/MySQL (2026-12-01, user decision)
+**Why:** the user chose the spec's distributed design (`docs/design/backend-and-database.md` §1/§3) over an in-process queue, and to
 bootstrap Prisma 7 + `tools_db` now. yt-dlp has unmatched site coverage and structured JSON output;
 Node wrappers lag releases, so yt-dlp is spawned directly. **Implies:** API (`dist/server.js`) stays
 binary-free; the `worker` container (`dist/worker.js`) owns yt-dlp/ffmpeg/Deno; inspection is a short
 BullMQ job the API awaits; downloads are BullMQ jobs keyed by the DB id with no automatic retries;
 inspections live in Redis (no metadata table); `migrate` runs `prisma migrate deploy` before the API.
-Full reference: `17-media-downloader.md`.
+Full reference: `docs/design/media-downloader.md`.
 
-### D23 — SSRF enforcement via an in-process egress proxy (2026-12-01)
+## D23 — SSRF enforcement via an in-process egress proxy (2026-12-01)
 **Why:** pre-validating the submitted URL cannot cover yt-dlp's own redirects, CDN hosts or DNS
 rebinding. **Implies:** yt-dlp always runs with `--proxy` to a loopback proxy in the worker that
 resolves, vets (public IPs, allowlisted ports) and connects to the exact vetted IP;
 `--downloader native` keeps ffmpeg off the network; the generic extractor is disabled.
 
-### D24 — Worker image on Debian slim with pinned pip yt-dlp + official Deno binary (2026-12-01, user chose Deno)
+## D24 — Worker image on Debian slim with pinned pip yt-dlp + official Deno binary (2026-12-01, user chose Deno)
 **Why:** YouTube needs an external JS runtime since yt-dlp 2025.11; Deno is yt-dlp's sandboxed default
 and ships glibc binaries. **Implies:** `backend/Dockerfile` targets `runner` (Alpine API), `worker`
 (`node:24-trixie-slim`), `migrate`; versions pinned by `YTDLP_VERSION`/`DENO_VERSION` build args.
 
-### D25 — Per-job bearer tokens instead of accounts (2026-12-01)
+## D25 — Per-job bearer tokens instead of accounts (2026-12-01)
 **Why:** Rhea has no authentication. **Implies:** job ids are UUIDs plus a 256-bit token returned once
 (SHA-256 stored); unknown id and wrong token are both 404; Cloudflare Access is the outer gate; no
 "list my jobs" endpoint until accounts exist.
 
-### D26 — nginx trusts `CF-Connecting-IP` and overwrites `X-Forwarded-For` (2026-12-01)
+## D26 — nginx trusts `CF-Connecting-IP` and overwrites `X-Forwarded-For` (2026-12-01)
 **Why:** behind cloudflared + the Docker bridge every request had the same `$remote_addr`, which would
 turn per-IP limits into one global limit, and appending to client-supplied `X-Forwarded-For` let
 clients spoof their IP to Fastify (`trustProxy: true`). **Implies:** `set_real_ip_from` loopback +
 `172.16.0.0/12`, `real_ip_header CF-Connecting-IP`, `proxy_set_header X-Forwarded-For $remote_addr`.
 
-### D27 — Thumbnails via a same-origin, SSRF-safe proxy instead of relaxing the CSP (2026-12-01)
+## D27 — Thumbnails via a same-origin, SSRF-safe proxy instead of relaxing the CSP (2026-12-01)
 **Why:** the user wanted real thumbnails; allowing remote `img-src` would weaken the CSP and send every
 visitor's IP to platform CDNs. **Implies:** `GET /api/v1/media-downloader/thumbnails/:mediaId` in the API
 fetches only the yt-dlp-reported URL of a cached inspection through `infra/safe-fetch.ts` (pinned vetted
 IP, re-validated redirects, size cap, image sniffing); the CSP stays `img-src 'self' data: blob:`.
 
-### D28 — Sandbox pages with their own CSP for code execution and cross-origin requests (2026-12-02)
+## D28 — Sandbox pages with their own CSP for code execution and cross-origin requests (2026-12-02)
 **Why:** the app CSP (`script-src 'self'`, `connect-src 'self'`) correctly blocks inline/eval code and requests to other
 origins, which the JavaScript/TypeScript playgrounds and the API Request Builder need. Relaxing the app CSP would weaken
 every page. **Implies:** static pages `frontend/public/sandbox/js-runner.{html,js}` and `http-client.{html,js}` are loaded
@@ -164,25 +168,25 @@ each page its own CSP: js-runner has `connect-src 'none'`, no eval, user code ru
 timeout); http-client may `connect-src http: https:` and sends no cookies/referrer. `$http_host` is listed beside
 `'self'` because `'self'` may not match for opaque-origin documents. The app CSP is unchanged.
 
-### D29 — New frontend dependencies, all loaded on demand (2026-12-02)
+## D29 — New frontend dependencies, all loaded on demand (2026-12-02)
 `@dagrejs/dagre` (MIT, ER-diagram layout, own chunk), `sucrase` (MIT, TypeScript → JavaScript in the browser, ~45 kB gzip
 chunk; strips types without type-checking), `imagetracerjs` (Unlicense, raster → SVG tracing inside a Web Worker; local
 `imagetracerjs.d.ts` since it ships no types). None is reachable from the eager bundle.
 
-### D30 — Shared DDL parser in `@/lib/sql-ddl` and three more CodeEditor languages (2026-12-02)
+## D30 — Shared DDL parser in `@/lib/sql-ddl` and three more CodeEditor languages (2026-12-02)
 **Why:** the SQL→Entity generator and the Schema Visualizer both parse `CREATE TABLE`, and tools may not import each other.
 **Implies:** `frontend/src/lib/sql-ddl.ts` (pure, tested; MySQL/PostgreSQL/SQLite/SQL Server subset, never throws) is
 the single parser. `CodeLanguage` gained `java`, `csharp` and `prisma`, implemented as zero-dependency stream tokenizers
 (`components/tool-kit/languages/clike.ts`, `prisma.ts`) like TOML/CSV/env. `useJsRunner` + `ConsoleOutput`
 (`tool-kit/JsRunner.tsx`) and `@/lib/sandbox-console` serve the playground(s) (see D31).
 
-### D31 — TypeScript Playground removed (2026-12-02, user decision)
+## D31 — TypeScript Playground removed (2026-12-02, user decision)
 **Why:** the user asked to remove it from the catalog. **Implies:** `frontend/src/tools/developer/typescript-playground/`
 and the `sucrase` dependency are gone (supersedes the sucrase part of D29). The shared sandbox runner (`useJsRunner`,
 `/sandbox/js-runner.*`) stays for the JavaScript Playground. Saved favorites/recents pointing at `typescript-playground`
 are dropped silently by `resolveToolIds`; the old URL shows the normal Not Found page. Don't re-add without asking.
 
-### D32 — Docker dev stack with hot reload replaces the local override (2026-12-02, user request)
+## D32 — Docker dev stack with hot reload replaces the local override (2026-12-02, user request)
 **Why:** the user wanted one Docker command for local work with hot reload for frontend and backend, instead of
 rebuilding production images (`docker-compose.local.yml`, now deleted). **Implies:** `deploy/docker-compose.dev.yml` +
 `deploy/dev.Dockerfile` + the `worker-dev` target in `backend/Dockerfile` (built on the shared `media-tools` stage, so
@@ -192,7 +196,7 @@ publishes `127.0.0.1:5173` (loopback only); backend, worker, MySQL and Redis pub
 publishes a host port" rule still holds for `deploy/docker-compose.yml`. Dev images run as root and use dummy
 credentials; never deploy them.
 
-### D33 — URL Shortener: server-sync tool with public `/s/:code` redirects (2026-12-02, user request)
+## D33 — URL Shortener: server-sync tool with public `/s/:code` redirects (2026-12-02, user request)
 **Why:** short links need a server-side redirect that works for anyone, so this is Rhea's first
 `server-sync` tool with persistent data. **Implies:**
 - **Routing:** redirects live at `/s/:code` (Fastify root route + nginx `location /s/` + Vite dev proxy `/s/`),
@@ -206,9 +210,52 @@ credentials; never deploy them.
 - **Data:** `short_links` (Prisma 7, `tools_db`), codes stored lowercase (case-insensitive; avoids MySQL `_ci`
   collation surprises), clicks incremented with an atomic SQL `increment`. No accounts: a one-time owner token
   (24 random bytes) is returned once and stored only as SHA-256; wrong token and unknown code are both 404.
-- **Abuse controls:** creation/management behind Cloudflare Access (infra, `05` §9) + per-IP rate limits
+- **Abuse controls:** creation/management behind Cloudflare Access (infra, `docs/design/deployment.md` §9) + per-IP rate limits
   (create/manage/redirect) + owner deletion; `clientKey` = SHA-256 of the creator IP for investigations.
 - **Targets:** http(s) only, no credentials, default ports only, public DNS answers only (reuses
   `infra/net-guard`), and no `/s/` URLs on this site's hosts (percent-decoded) to prevent redirect loops.
 - **Rate limiter:** `@fastify/rate-limit` is now registered once in `buildApp` for any module that needs it,
   with a generic `RATE_LIMITED` problem; `rateLimitRedis` moved to the top level of `AppDependencies`.
+
+## D34 — Docs follow the Vanth layout (2026-12-17, owner decision)
+- **Context:** the agent docs were 17 numbered files in `docs/agent/` (`01-architecture.md` … `17-media-downloader.md`), cited as "`05` §8". The roadmap mixed finished checklists with the backlog, and the current state was repeated in `AGENTS.md` §1, `.agents/rules/rhea-memory.md` and `.agents/HANDOFF.md`, which drifted apart (the handoff still said 72 tools when there were 87). The owner asked for the layout of the Vanth repo (`C:\Project\vanth`).
+- **Decision:**
+  1. Specs and references live in `docs/design/`, without number prefixes, indexed by `docs/design/README.md` (rules that apply everywhere, a file table, the glossary). Each file keeps its own section numbers; cite them as `deployment.md` §8.
+  2. `docs/plan.md` is the batch plan (Files / Tasks / Verify; one line per finished batch, the most recent in full). Finished batches move to `docs/plans/done-batches.md`; risky batches get `docs/plans/<batch>-design.md`.
+  3. Decisions live in `docs/decisions.md`, known issues in `docs/known-issues.md`, audits in `docs/audits/<date>-<topic>.md` (plus the other agent's `.review.md`). `docs/notes.md` is the owner's scratchpad.
+  4. The process skills `rhea-batch`, `rhea-plan` and `rhea-audit` join the domain skills, in both `.claude/skills/` and `.agents/skills/`.
+  5. Roles: Claude Code plans, audits and owns the docs (`plan.md`, `decisions.md`, `known-issues.md`, `docs/design/`, `AGENTS.md`). The building agent writes code and tests and, when it builds a batch, keeps the record (plan ticks, `AGENTS.md` §1, D-entries for its own Builder's Calls). The owner answers questions and says "next".
+  6. `AGENTS.md` §1 is the only place for the current state. `.agents/rules/rhea-memory.md` keeps the owner's preferences and environment gotchas, plus pointers. `.agents/HANDOFF.md` and the phase prompts (`docs/prompts/START-PHASE-*.md`) are removed (git keeps them); `docs/prompts/ADD-NEW-TOOL.md` became the one-tool build template in `rhea-audit`.
+  7. Docs call the user "the owner". Commit attribution is unchanged.
+- **Rationale:** one home per fact stops the state drifting between files; numbered file names made every rename a repo-wide edit; the batch format makes "done" checkable on the real user path.
+
+## D35 — A Content-Security-Policy is active; supersedes D15 (2026-12-17, recorded during the docs alignment)
+- **Context:** D15 (2026-11-28) said "No Content-Security-Policy yet". Batch 1.2 (`docs/plans/done-batches.md`) added one, and D28 added per-page policies, but no entry recorded that D15 no longer holds.
+- **Decision:** `deploy/nginx.conf` sends a CSP on every app response: `script-src 'self'` plus the SHA-256 hash of the inline theme script in `frontend/index.html` (no `unsafe-inline` for scripts), `img-src 'self' data: blob:` (D27), `connect-src 'self' data: blob:`, `object-src 'none'`, `frame-ancestors 'self'`. The `/sandbox/*` pages get their own stricter policies (D28). The backend sets its own CSP on the `/s/*` 404/410 page (D33). Changing the inline theme script means recomputing the hash (command at the top of `deploy/nginx.conf`) and updating every `add_header Content-Security-Policy` line.
+- **Rationale:** records what runs; D15 stays as history.
+
+## D36 — OCR runs in the browser with self-hosted tesseract.js, for images and PDFs (2026-12-17, owner decision)
+- **Context:** the owner picked the backlog `ocr` item, to be used mostly on screenshots and scans of code and scripts (bash, JavaScript, …) as well as ordinary text. tesseract.js loads its worker, WASM core and language data from a CDN by default, and its core needs `'wasm-unsafe-eval'`, which the app CSP (D35) does not allow.
+- **Decision:**
+  1. One browser tool, slug `ocr`, category `image`, `executionMode: 'browser'`, covering images **and PDFs**. PDF pages are rendered in the browser with the existing `pdfjs-dist` setup (`@/lib/pdf-thumbnails`); a page that already has a text layer can use it instead of OCR. Nothing is uploaded.
+  2. Languages: English and Indonesian. A **code mode** preserves indentation and line breaks, skips dictionary "corrections", and shows the result in `CodeEditor` with a language picker (`plain` for shell and other unsupported languages).
+  3. No CDN: the worker, the WASM core and the `eng` / `ind` data are served from the site under `/ocr/`, copied into `dist/ocr/` at build time from lockfile-pinned npm packages. No binaries in git.
+  4. Only `/ocr/` gets `'wasm-unsafe-eval'`, through its own `location /ocr/` CSP in `deploy/nginx.conf`; the worker is created from its same-origin URL (not a `blob:` URL), so the app CSP stays as D35 describes it (the same approach as D28).
+  5. Searchable-PDF output (a text layer written back into the PDF, `ocrmypdf`) stays in "Later" as a server job.
+- **Rationale:** privacy (images and documents never leave the device), the existing zero-CDN rule for PDF tools, and the narrowest CSP change that makes WASM work.
+
+## D37 — OCR assets: hashed `/ocr/<id>/` path, three LSTM cores, `best_int` data (2026-12-17, Builder's Call, Batch 3.6)
+- **Context:** D36 says to serve the worker, core and language data from `/ocr/` with long caching that is safe across upgrades.
+- **Decision:** `frontend/vite.config.ts` has a small plugin (`rhea:ocr-assets`) that copies a fixed whitelist from `node_modules` into `dist/ocr/<id>/` (and serves it in dev). `<id>` is the first 10 hex chars of sha256 over the versions of `tesseract.js`, `tesseract.js-core` and the two data packages, so a version bump changes the URL and `/ocr/` can be `immutable` for a year. Only the three LSTM cores (`lstm`, `simd-lstm`, `relaxedsimd-lstm`; the worker picks one by feature detection) and the `4.0.0_best_int` language data (LSTM-only: eng 2.95 MB, ind 1.19 MB) ship; `dist/ocr/` is 15.2 MB. The base is exposed to the app as `__OCR_BASE__`. The four packages are pinned exactly (`tesseract.js` 7.0.0 as a dependency, the core and data as devDependencies).
+- **Rationale:** the full data and all ten core variants would triple the size for engines the tool never uses.
+
+## D38 — OCR engine behaviour and limits (2026-12-17, Builder's Call, Batch 3.6)
+- **Decision:** one tesseract worker per run, created lazily and terminated at the end or on Cancel (every await is raced with the abort signal, because a terminated worker never settles its promises). `workerBlobURL: false` keeps the app CSP unchanged. Text mode uses page segmentation 3 with the dictionaries; Code mode uses 6 with `preserve_interword_spaces` and turns the six `load_*_dawg` dictionaries off. Tesseract drops leading whitespace, so Code mode rebuilds indentation from word boxes (left edge relative to the leftmost line, divided by the median character width, tolerant of ragged edges). Preprocessing defaults: grayscale, contrast stretch, auto-invert for dark images (mean luminance < 115 and at least 60% dark pixels), auto-upscale to about 2000 px on the long side (1–3×).
+- **Limits:** images 25 MiB and 50 MP (checked from the file header before decoding), PDFs 50 MiB and 50 pages per run, canvas 4096 px per side and 16 MP, PDF pages rendered at up to 2.5× (about 180 dpi, 2400 px). A page with at least 20 characters of text layer uses it unless "OCR every page" is on.
+- **Known limit:** indentation can be off by one column on deeply nested lines, and look-alike characters (`!`/`l`, `$`/`%`) are still sometimes misread, which is why the output is editable.
+
+## D39 — Workspace and shared-lib touches made for OCR (2026-12-17, Builder's Call, Batch 3.6)
+- **Decision:** (1) `pnpm-workspace.yaml` `allowBuilds` gets `tesseract.js: false`: its only postinstall prints a donation message and made `pnpm add` fail with `ERR_PNPM_IGNORED_BUILDS` (same per-package style as `esbuild`, no blanket approval). (2) `getPdfJs()` in `@/lib/pdf-thumbnails` is now exported so the new `@/lib/pdf-text` reuses the bundled worker setup instead of configuring pdf.js twice.
+
+## D40 — `/ocr/` CSP keeps `connect-src 'self' data: blob:` until a gateway run shows it can shrink (2026-12-17, Builder's Call, Batch 3.6)
+- **Decision:** the `/ocr/` policy is `default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' data: blob:; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'`. `data:` and `blob:` mirror the app CSP because the embedded-WASM core may read a data URL. The Docker gateway check could not run (daemon unresponsive), so whether they can be dropped is untested; the first server run should try without them.

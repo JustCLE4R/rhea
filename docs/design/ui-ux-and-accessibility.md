@@ -1,7 +1,9 @@
-# 12 — UI/UX Patterns & Accessibility
+# UI/UX Patterns & Accessibility
+
+> **Related:** [frontend.md](frontend.md) · [tools.md](tools.md) · [codebase-reference.md](codebase-reference.md). Index: [README.md](README.md).
 
 How tools should look, behave and read, so 100+ tools feel like one product. Visual tokens and
-shell behaviour are in `02-frontend-guide.md` §3 and §6; component props in `07-codebase-reference.md` §3.
+shell behaviour are in `frontend.md` §3 and §6; component props in `codebase-reference.md` §3.
 
 ---
 
@@ -50,7 +52,7 @@ function update(next: Options) { setOptions(next); setResult(generate(next)); }
 const [files, setFiles] = useState<File[]>([]);
 <FileDropzone accept="image/*" multiple maxSizeBytes={25 * 1024 * 1024} onFilesSelected={setFiles}
   hint="PNG, JPG or WebP" />
-// Process with async logic in an event handler (or a Web Worker for heavy work, 08 §9).
+// Process with async logic in an event handler (or a Web Worker for heavy work, recipes.md §9).
 // Show progress/disabled state while processing; offer downloadBlob() for results;
 // revoke object URLs you create for previews on cleanup.
 ```
@@ -99,7 +101,7 @@ Labelled inputs in `grid gap-4 sm:grid-cols-2`, parsed and validated in `logic.t
   Indent when Minify is on, URL-safe in decode mode, and add a short hint explaining why.
 - **Keyboard:** global shortcuts belong to the shell (⌘K, `/`). Tools shouldn't register global
   shortcuts. If one is ever needed, scope it to the tool and document it.
-- **Persistence:** tools don't persist inputs. Bookmarkable options go in the URL (`08` §8). Never use the global store.
+- **Persistence:** tools don't persist inputs. Bookmarkable options go in the URL (`recipes.md` §8). Never use the global store.
 
 ---
 

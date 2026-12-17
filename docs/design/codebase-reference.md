@@ -1,18 +1,20 @@
-# 07 — Codebase Reference (APIs you can use)
+# Codebase Reference (APIs you can use)
+
+> **Related:** [frontend.md](frontend.md) · [tools.md](tools.md) · [recipes.md](recipes.md). Index: [README.md](README.md).
 
 Exact exports and props of the shared frontend modules and `@rhea/shared`, so you don't have
 to open every file. **Keep this in sync when you change a public signature.** Paths are relative
 to `frontend/src/` unless noted. Import with the `@/` alias.
 
 Who may import what: tools → `@/components/*`, `@/lib/*`, `@/registry/types`, `@rhea/shared`, npm
-(see `03-tool-development.md` §5).
+(see `tools.md` §5).
 
 ---
 
 ## 1. Registry: `@/registry/*`
 
 ### `@/registry/types` (tools may import)
-`ToolCategory`, `ExecutionMode`, `ToolDefinition`, `CategoryMeta` (definitions in `03` §3).
+`ToolCategory`, `ExecutionMode`, `ToolDefinition`, `CategoryMeta` (definitions in `tools.md` §3).
 
 ### `@/registry/categories` (app code only)
 | Export | Signature |
@@ -135,6 +137,18 @@ On click: `navigator.clipboard.writeText` → checkmark for 1.5 s + `toast.succe
 ### `SplitPane`
 `{ children: ReactNode; className?: string }`: `grid grid-cols-1 gap-4 lg:grid-cols-2`.
 
+### `OptionsBar` / `SelectOption` / `ToggleOption` (one file each)
+```ts
+OptionsBar:   { children: ReactNode; className?: string }
+SelectOption: <T extends string>{ label: string; value: T; options: readonly { value: T; label: string }[];
+                onValueChange: (value: T) => void; disabled?: boolean; triggerClassName?: string /* e.g. 'w-36' */; className?: string }
+ToggleOption: { label: string; checked: boolean; onCheckedChange: (checked: boolean) => void;
+                disabled?: boolean; hint?: string /* tooltip (title) on the label */; className?: string }
+```
+`OptionsBar` is a wrapping row (`flex flex-wrap items-center gap-x-6 gap-y-3 rounded-lg border bg-card px-4 py-3`)
+that holds `SelectOption` (labelled shadcn `Select`) and `ToggleOption` (labelled `Switch`) controls.
+Tests: `option-controls.test.tsx`.
+
 ### `FileDropzone`
 ```ts
 {
@@ -210,8 +224,9 @@ variants: `default, destructive, outline, secondary, ghost, link`. `SelectTrigge
 | `@/lib/theme` | `ThemePreference`, `ResolvedTheme`, `systemPrefersDark()`, `resolveTheme(theme, prefersDark?)`, `applyTheme(resolved)`, `onSystemThemeChange(cb) → unsubscribe` |
 | `@/lib/platform` | `isApplePlatform()`: ⌘ vs Ctrl labels |
 | `@/lib/site` | `SITE_NAME` (`'Rhea'`), the single place to rebrand (plus `<title>` in `index.html`) |
-| `@/lib/pdf-thumbnails` | `renderPdfThumbnails(opts) → Promise<RenderPdfThumbnailsOutcome>`, `renderSinglePdfPage(bytes, pageNumber, opts?)`, `computePreviewScale(wPt, hPt, maxPx?)`, `revokePreviewUrls(urls)`, `DEFAULT_THUMBNAIL_MAX_PAGES` (dynamically imports `pdfjs-dist` + local Vite worker on demand; never imported by app shell) |
-| `@/lib/api-client` | `apiFetch<T>(path, schema: ZodType<T>, init?) → Promise<T>`: same-origin `/api/v1` + path, parses JSON with `schema`; non-2xx throws `ApiError` (`.problem: ProblemDetails`). Phase 4+ |
+| `@/lib/pdf-text` | `inspectPdf(bytes, signal?) → {totalPages, problem}`, `extractPdfPageTexts({pdfBytes, pageNumbers, signal?, onPage?})`, `classifyPdfError(err)`, `textItemsToText(items)` (text layer of PDF pages via the shared pdf.js setup; `problem.kind` is `encrypted` / `invalid` / `failed`) |
+| `@/lib/pdf-thumbnails` | `getPdfJs()` (configured pdfjs module, shared with `pdf-text`), `renderPdfThumbnails(opts) → Promise<RenderPdfThumbnailsOutcome>`, `renderSinglePdfPage(bytes, pageNumber, opts?)`, `computePreviewScale(wPt, hPt, maxPx?)`, `revokePreviewUrls(urls)`, `DEFAULT_THUMBNAIL_MAX_PAGES` (dynamically imports `pdfjs-dist` + local Vite worker on demand; never imported by app shell) |
+| `@/lib/api-client` | `apiFetch<T>(path, schema: ZodType<T>, init?) → Promise<T>`: same-origin `/api/v1` + path, parses JSON with `schema`; non-2xx throws `ApiError` (`.problem: ProblemDetails`). Used by the server tools through their own `api.ts` (`media-downloader`, `url-shortener`) |
 | `@/lib/sql-ddl` | `parseDdl(sql) → { tables: DdlTable[]; errors: { message, line }[] }` (CREATE TABLE + ALTER TABLE ADD FK/PK; MySQL/PostgreSQL/SQLite/SQL Server subset; never throws), `columnKind(column) → ColumnKind`, `stripSqlComments`, `SAMPLE_DDL`, `MAX_DDL_LENGTH` |
 | `@/lib/sandbox-console` | `formatSerialized(value)`, `formatConsoleArgs(args)`, `appendConsoleEntry(entries, entry)` (caps at `MAX_CONSOLE_ENTRIES`), types `SerializedValue`, `ConsoleEntry`, `ConsoleLevel` — formats values posted by `/sandbox/js-runner.js` |
 
@@ -245,9 +260,9 @@ expect(await screen.findByRole('heading', { level: 1, name: 'JSON Formatter & Va
 | `helloResponseSchema` / `HelloResponse` | `{ message, service, timestamp }` (`GET /api/v1/hello`) |
 | `jobStatusSchema` / `JobStatus` | `'queued' \| 'active' \| 'completed' \| 'failed' \| 'expired'` |
 | `jobSchema` / `Job` | `{ id, toolId, status, progress (0–100), errorMessage?, createdAt (ISO), expiresAt? }` |
-| `enqueueJobResponseSchema` / `EnqueueJobResponse` | `{ jobId }` (response of `POST /api/v1/jobs`, 202) |
+| `enqueueJobResponseSchema` / `EnqueueJobResponse` | `{ jobId }`, meant for a generic `POST /api/v1/jobs` (202). **No route uses `jobSchema` / `enqueueJobResponseSchema` yet**; the Media Downloader has its own job contracts below. The generic job/file flow is planned with Batch 4.6 |
 | `MEDIA_DOWNLOADER_BASE`, `MEDIA_JOB_TOKEN_HEADER` | `'/media-downloader'` (under `API_BASE_PATH`), `'x-job-token'` |
-| `mediaErrorCodeSchema` / `MediaErrorCode` | All Media Downloader error codes (`17` §4) |
+| `mediaErrorCodeSchema` / `MediaErrorCode` | All Media Downloader error codes (`media-downloader.md` §4) |
 | `inspectMediaRequestSchema` | `{ url }` (≤ 2048 chars) → `POST /media-downloader/inspect` |
 | `mediaInfoSchema` / `MediaInfo` | `{ mediaId, expiresAt, platform, platformName, extractorKey, id, title, description, originalUrl, canonicalUrl, uploader, uploaderUrl, thumbnail, duration, uploadDate, viewCount, likeCount, ageLimit, availability, requiresAuthentication, downloadable, unavailableReason, formats, options, subtitles }` (unknown values are `null`) |
 | `mediaFormatSchema` / `mediaDownloadOptionSchema` / `subtitleTrackSchema` | Raw source format (`type: video \| audio \| video-only`, codecs, size, `downloadable`); curated selection (`formatId` may be `video+audio`, `requiresMerge`); subtitle language + formats |

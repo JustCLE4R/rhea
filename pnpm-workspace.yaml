@@ -9,3 +9,5 @@ allowBuilds:
   # Prisma 7 engines are fetched on demand by the CLI (`prisma generate` / `migrate`), not at install.
   "@prisma/engines": false
   prisma: false
+  # tesseract.js only runs a postinstall that prints a donation message (opencollective-postinstall).
+  tesseract.js: false

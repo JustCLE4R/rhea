@@ -1,7 +1,9 @@
-# 02 — Frontend Guide: Stack, Configuration, Shell & Conventions
+# Frontend Guide: Stack, Configuration, Shell & Conventions
+
+> **Related:** [codebase-reference.md](codebase-reference.md) · [ui-ux-and-accessibility.md](ui-ux-and-accessibility.md) · [performance-and-dependencies.md](performance-and-dependencies.md) · [testing.md](testing.md). Index: [README.md](README.md).
 
 Describes `frontend/` (`@rhea/frontend`) **as built**. For exact function and prop signatures,
-see `07-codebase-reference.md`. For step-by-step changes, see `08-recipes.md`.
+see `codebase-reference.md`. For step-by-step changes, see `recipes.md`.
 
 ---
 
@@ -60,7 +62,7 @@ see `07-codebase-reference.md`. For step-by-step changes, see `08-recipes.md`.
 | Command palette | `layout/CommandSearch.tsx` | `⌘K`/`Ctrl+K` toggles; `/` opens when focus isn't in an input. Empty query shows Favorites + Recently used, then All tools and Categories. Matching uses cmdk fuzzy scoring over name, descriptions, category id/name, and keywords (passed as `keywords`). Item values are prefixed (`favorite:`, `recent:`, `category:`, `nav:`) so duplicates across groups stay unique. Enter navigates to `/tools/$slug`. |
 | Dashboard | `pages/DashboardPage.tsx` | Header + filter input (URL `?q=`), Favorites and Recently used chip rows (hidden while filtering), category pills (URL `?category=`; empty categories hidden) + execution mode pills (`Local` / `Server` via URL `?mode=local\|server`; counts cross-filter live), `ToolGrid`, empty state with "Clear filters". |
 | Category page | `pages/CategoryPage.tsx` | `/category/$category`; unknown id → not-found; empty category → empty state. |
-| Tool host | `pages/ToolHostPage.tsx` | See `01-architecture.md` §5. |
+| Tool host | `pages/ToolHostPage.tsx` | See `architecture.md` §5. |
 | Settings | `layout/SettingsDialog.tsx` | Theme radio group; Export JSON (`tools-preferences-YYYY-MM-DD.json`); Import JSON (≤256 KB, Zod-validated, toasts errors); Clear recently used. |
 | 404 | `pages/NotFoundPage.tsx` | Router `notFoundComponent`; also reused for unknown tools/categories with custom title/description. |
 | Document titles | `ToolPageShell` → `"<Tool> · Tools"`; Dashboard → `SITE_NAME`; Category → `"<Category> tools · Rhea"` |
@@ -71,7 +73,7 @@ see `07-codebase-reference.md`. For step-by-step changes, see `08-recipes.md`.
 | --- | --- | --- |
 | `/` | `DashboardPage` | `q?: string` (≤200 chars), `category?: ToolCategory`, `mode?: 'local' \| 'server'` (invalid values dropped) |
 | `/category/$category` | `CategoryPage` | none |
-| `/tools/$slug` | `ToolHostPage` | none defined yet (tools may add their own later; see `08-recipes.md` §8) |
+| `/tools/$slug` | `ToolHostPage` | none defined yet (tools may add their own later; see `recipes.md` §8) |
 | anything else | `NotFoundPage` | n/a |
 
 Router options: `defaultPreload: 'intent'`, `scrollRestoration: true`. `createAppRouter({ history })`
@@ -83,7 +85,7 @@ exists so tests can inject `createMemoryHistory`. Route typing is registered glo
 
 ## 4. Tool-kit (`src/components/tool-kit/`): what to use when
 
-Every tool composes these so UX stays uniform. Prop details: `07-codebase-reference.md` §3.
+Every tool composes these so UX stays uniform. Prop details: `codebase-reference.md` §3.
 
 | Component | Use it for |
 | --- | --- |
@@ -151,7 +153,7 @@ Every tool composes these so UX stays uniform. Prop details: `07-codebase-refere
   chunks. Rolldown handles this automatically.
 - `vendor-react` and `vendor-router` are the **only** manual groups. Add a group only for a library
   that the **shell** always loads. Never add a group matching tool-only libraries or all of
-  `node_modules`, because groups are preloaded eagerly (`09-troubleshooting.md` §3).
+  `node_modules`, because groups are preloaded eagerly (`troubleshooting.md` §3).
 - Verify after adding a heavy dependency: `pnpm build`, then confirm that library's code isn't in
   `index-*.js` or a `vendor-*` chunk (grep for a distinctive identifier).
 
@@ -159,8 +161,8 @@ Every tool composes these so UX stays uniform. Prop details: `07-codebase-refere
 
 ## 8. Testing setup
 
-> Full testing patterns (browser APIs, timers, files, integration): `11-testing-guide.md`.
-> UX archetypes and the accessibility checklist: `12-ui-ux-and-accessibility.md`.
+> Full testing patterns (browser APIs, timers, files, integration): `testing.md`.
+> UX archetypes and the accessibility checklist: `ui-ux-and-accessibility.md`.
 
 - Runner: Vitest (`pnpm test`, or `pnpm --filter @rhea/frontend test:watch`).
 - `src/test/setup.ts`: jest-dom matchers, RTL `cleanup`, `localStorage.clear()` after each test,

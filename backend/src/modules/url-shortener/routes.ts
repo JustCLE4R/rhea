@@ -43,7 +43,7 @@ const limiter = (rateLimit: UrlShortenerRateLimits | null, max: number | undefin
 
 /**
  * `/api/v1/url-shortener/*` — link creation and owner management. Thin HTTP layer; rules live in
- * UrlShortenerService. Put these paths behind Cloudflare Access in production (docs/agent/05 §9).
+ * UrlShortenerService. Put these paths behind Cloudflare Access in production (docs/design/deployment.md §9).
  */
 export const urlShortenerRoutes: FastifyPluginAsync<UrlShortenerRouteOptions> = async (app, options) => {
   const { service, rateLimit } = options;

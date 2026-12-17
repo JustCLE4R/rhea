@@ -96,7 +96,7 @@ export default function X509CertParserTool() {
       }
     >
       <div className="flex flex-col gap-5">
-        {/* Accurate Security Scope Banner (13-security-and-privacy.md) */}
+        {/* Accurate Security Scope Banner (docs/design/security-and-privacy.md) */}
         <div className="flex items-start gap-2.5 rounded-lg border bg-muted/30 px-4 py-3 text-xs text-muted-foreground">
           <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
           <div>

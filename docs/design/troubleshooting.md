@@ -1,4 +1,6 @@
-# 09 — Troubleshooting & Known Gotchas
+# Troubleshooting & Known Gotchas
+
+> **Related:** [recipes.md](recipes.md) · [deployment.md](deployment.md) · [testing.md](testing.md). Index: [README.md](README.md).
 
 Every entry was hit while building this repo. Format: **symptom → cause → fix.** If you solve a new
 non-obvious problem, add it here.
@@ -19,7 +21,7 @@ its bundled TypeScript instead of the workspace one. Fix: `pnpm install`, then t
 
 ### 3. Peer warning from typescript-eslint, or lint crashes after a TypeScript upgrade
 typescript-eslint 8.x supports TypeScript `>=4.8.4 <6.1`. TypeScript is pinned `~6.0.3` at the root.
-**Don't upgrade to 7.x** until typescript-eslint supports it (then record the change in `10-decisions.md`).
+**Don't upgrade to 7.x** until typescript-eslint supports it (then record the change in `docs/decisions.md`).
 
 ### 4. TS error about `baseUrl` being deprecated
 TypeScript 6 deprecates `baseUrl`. Use `paths` alone (`"@/*": ["./src/*"]`), as in `frontend/tsconfig*.json`.
@@ -107,7 +109,7 @@ Usually: `slug` ≠ folder name, fewer than 2 keywords, an invalid category, or 
 
 ### 18. The theme flashes (light → dark) on page load
 The inline script in `frontend/index.html` reads `localStorage['tools-preferences'].state.theme`. If
-the storage key or persisted shape changed, update the script (see `08-recipes.md` §5).
+the storage key or persisted shape changed, update the script (see `recipes.md` §5).
 
 ### 19. "Failed to fetch dynamically imported module" after a deploy
 An old tab requested a chunk hash that no longer exists. `ToolErrorBoundary` detects this and
@@ -162,4 +164,4 @@ and re-read regex lines after shell edits.
 
 ### 26. shadcn CLI output imports `cn` from the npm package `"cn"` and adds `next-themes`
 The CLI mis-resolved the `utils` alias. Fix the imports to `@/lib/utils` and remove the extra
-packages (`08-recipes.md` §2).
+packages (`recipes.md` §2).

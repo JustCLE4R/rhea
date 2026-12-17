@@ -9,6 +9,8 @@ description: >-
 
 # Rhea Backend Developer
 
+> **Part of a batch from `docs/plan.md`?** The `rhea-batch` skill is the workflow (orient, ask once, prove the user path, verify, record, report); this skill is the how-to for its area.
+
 Workflow distilled from bootstrapping `@rhea/backend`, wiring `@rhea/shared`, and preserving strict monorepo and host database boundaries.
 
 ## Core Architecture & Constraints
@@ -28,17 +30,17 @@ Workflow distilled from bootstrapping `@rhea/backend`, wiring `@rhea/shared`, an
    - **Never** touch the host `minecraft` database. Connect only to `tools_db` as `tools_user` via `host.docker.internal` (`@prisma/adapter-mariadb` + Prisma 7).
 5. **Reuse the hardened infra (`backend/src/infra/`)** instead of re-implementing it:
    - `runner.ts` (`runProcess`: spawn with arg arrays, minimal env, timeout, output cap, process-group kill), `net-guard.ts` (`validatePublicHttpUrl`, `isPublicAddress`), `egress-proxy.ts` (pass `--proxy` to any URL-fetching binary), `prisma.ts`, `redis.ts` (blocking vs fail-fast), `logger.ts`.
-   - Throw `HttpProblem` (or a module subclass like `MediaError`) for client-safe errors with a `code`. Media Downloader reference: `docs/agent/17-media-downloader.md`.
+   - Throw `HttpProblem` (or a module subclass like `MediaError`) for client-safe errors with a `code`. Media Downloader reference: `docs/design/media-downloader.md`.
 
 ## Step-by-Step Workflow
 
 1. **Define contracts first in `shared/src/`**:
-   - Add Zod schemas and exported types (e.g., `shared/src/api.ts`), re-export from `shared/src/index.ts`, and update `docs/agent/07-codebase-reference.md` §7.
+   - Add Zod schemas and exported types (e.g., `shared/src/api.ts`), re-export from `shared/src/index.ts`, and update `docs/design/codebase-reference.md` §7.
 2. **Implement routes cleanly in `backend/src/`**:
    - Register routes via Fastify plugin modules under `backend/src/modules/<feature>/routes.ts`.
    - Keep `buildApp()` in `backend/src/app.ts` pure and testable with `trustProxy: true`.
    - Validate request params/query/body and env (`backend/src/config/env.ts`) with Zod; format client/server errors with RFC 9457 `application/problem+json` via `backend/src/plugins/error-handler.ts` (never leak filesystem paths or CLI stderr).
-   - Invoke native binaries strictly via `execFile`/`spawn(..., { shell: false })` with argument arrays, enforce SSRF IP checks, validate magic bytes (`file-type`), and store files using UUID filenames only (`docs/agent/04-backend-and-database.md` §4).
+   - Invoke native binaries strictly via `execFile`/`spawn(..., { shell: false })` with argument arrays, enforce SSRF IP checks, validate magic bytes (`file-type`), and store files using UUID filenames only (`docs/design/backend-and-database.md` §4).
 3. **Add dependencies safely on Windows**:
    - Use `pnpm.cmd --filter @rhea/backend add <pkg>` with `BypassSandbox: true` (root holds TypeScript & ESLint — never add them inside `backend/`).
    - Preserve `allowBuilds: { esbuild: false }` in `pnpm-workspace.yaml`; do not blanket-approve install scripts.
@@ -52,4 +54,4 @@ Run from repo root:
 pnpm.cmd --filter @rhea/backend test
 pnpm.cmd check
 ```
-Update `AGENTS.md` §1 and `docs/agent/06-roadmap-and-tasks.md` when completing backend milestones.
+Update `AGENTS.md` §1 and `docs/plan.md` when completing backend milestones.

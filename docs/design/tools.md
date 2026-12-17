@@ -1,7 +1,9 @@
-# 03 — Tool Development Contract
+# Tool Development Contract
+
+> **Related:** [recipes.md](recipes.md) · [ui-ux-and-accessibility.md](ui-ux-and-accessibility.md) · [testing.md](testing.md) · [codebase-reference.md](codebase-reference.md) · [performance-and-dependencies.md](performance-and-dependencies.md). Index: [README.md](README.md).
 
 The exact contract for creating, isolating, testing and auto-registering mini-tools. Follow it
-literally; the registry test and ESLint enforce most of it. Quick start: `08-recipes.md` §1.
+literally; the registry test and ESLint enforce most of it. Quick start: `recipes.md` §1.
 
 ---
 
@@ -104,7 +106,7 @@ export default function JsonFormatterTool() {           // default export, named
 - Provide `onReset` that restores all defaults.
 - Heavy npm dependencies (pdf-lib, exifr, CodeMirror, …) may be imported **only** here, in
   `logic.ts`, or in other files inside the tool folder. They then stay inside the tool's chunk.
-- Use `useId()` for label/input ids; follow the UI conventions in `02-frontend-guide.md` §6.
+- Use `useId()` for label/input ids; follow the UI conventions in `frontend.md` §6.
 
 ---
 
@@ -125,7 +127,7 @@ export interface ToolDefinition {
 export interface CategoryMeta { id: ToolCategory; name: string; description: string; icon: LucideIcon }
 ```
 Category display metadata (name, description, icon, order) lives in `registry/categories.ts`.
-Adding a category: `08-recipes.md` §3.
+Adding a category: `recipes.md` §3.
 
 ---
 
@@ -197,14 +199,14 @@ pnpm create-tool --help
 2. **No file outside `frontend/src/tools/<category>/<slug>/` changed** to register or render it.
 3. No imports from other tool folders; ESLint is clean.
 4. Empty state, invalid input, very large input, mobile viewport, and dark mode all handled
-   (archetype, states and accessibility: `12-ui-ux-and-accessibility.md`; untrusted input, HTML,
-   files, crypto: `13-security-and-privacy.md`; tool chunk ≤ 50 KB gzip: `14` §2).
+   (archetype, states and accessibility: `ui-ux-and-accessibility.md`; untrusted input, HTML,
+   files, crypto: `security-and-privacy.md`; tool chunk ≤ 50 KB gzip: `performance-and-dependencies.md` §2).
 5. Structured code/markup/config panels use `CodeEditor` with the matching `language` prop (never a raw monochrome `<textarea>`), and language grammars stay dynamically loaded in async chunks.
 6. Logic tests cover the cases in §2; the registry test passes automatically.
 7. `pnpm check` passes, and `frontend/dist/assets/<slug>-*.js` exists.
 8. If the tool introduced a new reusable pattern, consider promoting it to `tool-kit/` (separate
-   change, with tests) and document it in `07-codebase-reference.md`.
-9. Tick the tool in `06-roadmap-and-tasks.md` if it was on the backlog.
+   change, with tests) and document it in `codebase-reference.md`.
+9. Tick the tool in `docs/plan.md` if it was on the backlog.
 
 ### Self-review checklist (paste into your final message)
 - [ ] `meta.ts` imports only react / lucide-react / registry types

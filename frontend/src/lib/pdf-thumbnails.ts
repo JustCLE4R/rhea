@@ -74,7 +74,8 @@ function canvasToJpegBlob(canvas: HTMLCanvasElement, quality = 0.84): Promise<Bl
   });
 }
 
-async function getPdfJs() {
+/** Loads `pdfjs-dist` on demand and points it at the locally bundled worker (once per page load). */
+export async function getPdfJs() {
   const pdfjs = await import('pdfjs-dist');
   if (!workerInitialized) {
     pdfjs.GlobalWorkerOptions.workerSrc = new URL(

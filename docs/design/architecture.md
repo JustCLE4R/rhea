@@ -1,4 +1,6 @@
-# 01 — System Architecture & State Design
+# System Architecture & State Design
+
+> **Related:** [frontend.md](frontend.md) · [backend-and-database.md](backend-and-database.md) · [tools.md](tools.md). Index: [README.md](README.md).
 
 ## 1. Architectural vision
 
@@ -11,8 +13,8 @@ rewrite. Each tool declares where it runs through `executionMode`.
 | Tier | `executionMode` | Where it runs | Introduced | Examples |
 | :--- | :--- | :--- | :--- | :--- |
 | **1. Browser-only** | `'browser'` | User's browser (main thread, Web Workers, Canvas, Web Crypto, light WASM) | Phase 1–3 | Formatters, encoders, generators, calculators, client-side image resize/EXIF, small `pdf-lib` merges (<25 MB). Inputs never leave the device. |
-| **2. Backend synchronous** | `'server-sync'` | Fastify 5 API container (`backend/`) | Phase 4 | `sharp` batch images, `qpdf`, HTTP header/DNS/SSL inspectors (<3–5 s). |
-| **3. Background workers** | `'server-async'` | BullMQ worker container + `redis:7-alpine` | Phase 5 | Ghostscript compression, Poppler, Tesseract OCR, FFmpeg, `yt-dlp` (>5 s, up to 15+ min). |
+| **2. Backend synchronous** | `'server-sync'` | Fastify 5 API container (`backend/`) | Phase 4 (live) | **Now:** URL Shortener (D33). **Planned:** `sharp` batch images, `qpdf`, HTTP header/DNS/SSL inspectors (<3–5 s; Batch 4.7). |
+| **3. Background workers** | `'server-async'` | BullMQ worker container + `redis:7-alpine` (`--profile worker`) | Phase 4 (live) → Phase 5 | **Now:** Media Downloader (`yt-dlp` + ffmpeg, D22). **Later:** Ghostscript compression, Poppler, Tesseract OCR, FFmpeg conversion (>5 s, up to 15+ min). |
 
 ### Why a static SPA (Vite + React 19), not Next.js/SSR
 - Tools work on ephemeral input in the browser (`FileReader`, Canvas, Web Crypto, Web Workers).
@@ -30,7 +32,7 @@ Never put all state in one global store. Use exactly these four layers:
 | 1 | **Tool-local state** | `useState` / `useReducer` / `useMemo` inside the tool | Inputs, outputs, errors, toggles, previews | Unmounted (garbage-collected) when you leave the tool |
 | 2 | **Shareable options** | URL search params (TanStack Router) | Bookmarkable config (e.g. dashboard `?q=` / `?category=`; future tool options like `?indent=4`) | URL |
 | 3 | **Persistent preferences** | `zustand` + `persist` → `localStorage` (`frontend/src/store/preferences.ts`) | ONLY `favorites`, `recentTools` (max 8), `theme`, `sidebarCollapsed` | Across sessions; export/import via Settings |
-| 4 | **Server/job state** | `@tanstack/react-query` | Upload mutations, job polling, downloads | **Phase 4+ only; do not install before** |
+| 4 | **Server/job state** | Tool-local state + `apiFetch` (each server tool has its own `api.ts`) | Requests, job polling, downloads, owner tokens (in memory only) | While the tool is open. `@tanstack/react-query` is **not installed**: out of scope until the owner asks (`AGENTS.md` §1) |
 
 ---
 
@@ -42,22 +44,25 @@ own build/dev/test setup.
 ```text
 .
 ├── package.json                      # Root scripts (pnpm -r …) + devDeps: typescript, eslint, plugins
-├── pnpm-workspace.yaml               # packages: frontend, shared   (Phase 4: + backend)
+├── pnpm-workspace.yaml               # packages: frontend, shared, backend; allowBuilds (esbuild, prisma, msgpackr-extract off)
 ├── pnpm-lock.yaml
 ├── tsconfig.base.json                # Strict compiler options (strict, noUncheckedIndexedAccess, …)
-├── eslint.config.js                  # Root flat config: repo-wide → shared/ → frontend/ sections
+├── eslint.config.js                  # Root flat config: repo-wide → sandbox pages → shared/ → backend/ → frontend/ sections
 ├── eslint-rules/tool-boundaries.js   # Custom rule, configured with { srcDir: frontend/src }
 ├── scripts/create-tool.mjs           # Scaffolder (writes into frontend/src/tools/<category>/<slug>/)
+├── scripts/readme-catalog.mjs        # `pnpm readme:catalog`: README tool catalog + counts from every meta.ts
 ├── .vscode/settings.json             # typescript.tsdk → workspace TS; ESLint flat config
-├── .dockerignore                     # Context = repo root; excludes backend/, docs/, deploy/, node_modules
+├── .dockerignore                     # Context = repo root; excludes docs/, deploy/, agent folders, node_modules, dist, .env*
 │
 ├── shared/                           # @rhea/shared (ships TS source; consumers compile it)
 │   ├── package.json                  # exports "./src/index.ts"; dep: zod
 │   ├── tsconfig.json                 # extends ../tsconfig.base.json
 │   └── src/
-│       ├── index.ts                  # re-exports api + jobs
-│       ├── api.ts                    # API_BASE_PATH ('/api/v1'), problemDetailsSchema (RFC 9457)
-│       └── jobs.ts                   # jobStatusSchema, jobSchema, enqueueJobResponseSchema
+│       ├── index.ts                  # re-exports every module below
+│       ├── api.ts                    # API_BASE_PATH ('/api/v1'), problemDetailsSchema (RFC 9457 + code)
+│       ├── jobs.ts                   # jobStatusSchema, jobSchema, enqueueJobResponseSchema
+│       ├── media-downloader.ts       # Media Downloader request/response contracts
+│       └── url-shortener.ts          # URL Shortener request/response contracts
 │
 ├── frontend/                         # @rhea/frontend
 │   ├── index.html                    # Inline pre-mount theme script (zero-FOUC)
@@ -68,7 +73,8 @@ own build/dev/test setup.
 │   ├── tsconfig.app.json             # src/ (DOM libs, vite/client types, @/* paths)
 │   ├── tsconfig.node.json            # vite.config.ts (node types)
 │   ├── Dockerfile                    # Multi-stage: pnpm build → nginx:stable-alpine
-│   ├── public/favicon.svg
+│   ├── public/                       # favicon.svg (+ icon-*.svg variants and favicon.svgBAK, kept on purpose)
+│   │   └── sandbox/                  # js-runner + http-client pages (own CSP, sandbox="allow-scripts", D28)
 │   └── src/
 │       ├── main.tsx                  # createRoot → <Providers><RouterProvider/></Providers>
 │       ├── index.css                 # Tailwind v4 + tw-animate-css + theme tokens (:root / .dark)
@@ -79,11 +85,13 @@ own build/dev/test setup.
 │       ├── components/
 │       │   ├── ui/                   # shadcn/ui primitives (generated)
 │       │   ├── layout/               # AppShell, Sidebar, SidebarNav, TopBar, Brand, CommandSearch,
-│       │   │                         #   ThemeToggle, SettingsDialog
-│       │   ├── catalog/              # ToolCard + ToolGrid, ToolChipRow, EmptyState
+│       │   │                         #   ThemeToggle, SettingsDialog, Footer (+ footer.test.tsx)
+│       │   ├── catalog/              # ToolCard + ToolGrid (both in ToolCard.tsx), ToolChipRow, EmptyState
 │       │   └── tool-kit/             # ToolPageShell, ToolErrorBoundary, ToolSkeleton, CopyButton,
 │       │                             #   SplitPane, CodeTextarea, FileDropzone, ExecutionModeBadge,
-│       │                             #   FavoriteButton (+ tool-kit.test.tsx)
+│       │                             #   FavoriteButton, OptionsBar, SelectOption, ToggleOption,
+│       │                             #   CodeEditor (lazy → CodeEditorInner, code-languages, language-loaders,
+│       │                             #   languages/), SandboxFrame, JsRunner (+ tests)
 │       ├── pages/                    # DashboardPage, CategoryPage, ToolHostPage, NotFoundPage
 │       ├── registry/
 │       │   ├── types.ts              # ToolDefinition, ToolCategory, ExecutionMode, CategoryMeta
@@ -100,28 +108,35 @@ own build/dev/test setup.
 │       │   ├── theme.ts              # resolveTheme, applyTheme, onSystemThemeChange
 │       │   ├── platform.ts           # isApplePlatform (⌘K vs Ctrl K)
 │       │   ├── site.ts               # SITE_NAME ('Rhea')
-│       │   └── api-client.ts         # Phase 4 placeholder: apiFetch + ApiError (uses @rhea/shared)
+│       │   ├── api-client.ts         # apiFetch + ApiError (uses @rhea/shared); used by the server tools
+│       │   ├── pdf-thumbnails.ts     # Live PDF page previews (lazy pdfjs-dist + local worker)
+│       │   ├── sandbox-console.ts    # Console capture protocol for the /sandbox/js-runner page
+│       │   └── sql-ddl.ts            # Shared CREATE TABLE parser (D30)
 │       ├── test/setup.ts             # jest-dom matchers + jsdom polyfills (matchMedia, ResizeObserver…)
-│       └── tools/                    # Grouped by <category>/<slug> (1 inner folder = 1 tool)
-│           ├── developer/
-│           │   ├── json-formatter/
-│           │   └── base64-codec/
-│           ├── generators/
-│           │   └── password-generator/
-│           └── image/
-│               └── image-resizer/
+│       └── tools/                    # Grouped by <category>/<slug> (1 inner folder = 1 tool; 87 tools, AGENTS.md §1)
+│           ├── developer/            #   json-formatter, base64-codec, regex-tester, … 
+│           ├── generators/           #   password-generator, … 
+│           ├── image/ · pdf/ · network/ · productivity/
+│           └── media/                #   media-downloader (server-async)
 │
 ├── backend/                          # @rhea/backend (Fastify 5 API + BullMQ worker)
-│   ├── prisma/                       #   schema.prisma + migrations (MySQL tools_db); prisma.config.ts at package root
+│   ├── prisma/                       #   schema.prisma + migrations (media_downloader, url_shortener); prisma.config.ts at package root
+│   ├── scripts/build.mjs             #   esbuild bundle (inlines @rhea/shared, npm deps external)
 │   ├── src/server.ts · src/worker.ts #   Two entrypoints → dist/server.js (API) and dist/worker.js (yt-dlp worker)
-│   ├── src/infra/                    #   net-guard (SSRF), egress-proxy, runner (safe spawn), prisma, redis, logger
+│   ├── src/app.ts                    #   buildApp(): Fastify instance, plugins, shared rate limiter, modules
+│   ├── src/config/env.ts             #   Zod-validated environment
+│   ├── src/plugins/error-handler.ts  #   RFC 9457 problem+json with `code`
+│   ├── src/infra/                    #   net-guard (SSRF), egress-proxy, safe-fetch, runner (safe spawn), prisma, redis, logger
 │   ├── src/modules/health/           #   GET /api/v1/health, /hello
 │   ├── src/modules/media-downloader/ #   routes, service, extractor/ (yt-dlp), worker/ processors, repository, storage, queue
+│   ├── src/modules/url-shortener/    #   routes, service, repository, target-guard, error-page (public /s/:code)
 │   ├── src/generated/prisma/         #   Generated Prisma client (git-ignored; `pnpm --filter @rhea/backend db:generate`)
-│   └── Dockerfile                    #   Targets: runner (API), worker (Debian + yt-dlp/ffmpeg/Deno), migrate
+│   └── Dockerfile                    #   Targets: runner (API), worker (Debian + yt-dlp/ffmpeg/Deno), worker-dev, migrate
 └── deploy/
-    ├── docker-compose.yml            # tools-gateway (0.0.0.0:2222:80) + commented Phase 4/5 services
-    └── nginx.conf                    # SPA fallback, caching, security headers, /healthz, future /api/
+    ├── docker-compose.yml            # tools-gateway (0.0.0.0:2222:80) + migrate + backend; --profile worker adds redis + worker
+    ├── docker-compose.dev.yml        # Dev stack with hot reload (D32): Vite, tsx watch API + worker, throwaway MySQL/Redis
+    ├── dev.Dockerfile                # Whole-workspace image for the dev stack
+    └── nginx.conf                    # SPA fallback, caching, security headers + CSP, /healthz, /api/ and /s/ proxies, /sandbox/*
 ```
 
 ---
@@ -133,11 +148,11 @@ frontend/src/tools/<cat>/<slug>/* ──► @/components/*, @/lib/*, @/registry/
 frontend/src/{app,pages,components,store,lib}  ──►  each other, @rhea/shared, npm   (NEVER tools/*)
 frontend/src/registry/index.ts  ──►  tools/*/*/meta.ts  (ONLY via import.meta.glob)
 shared/  ──►  zod only            (no React, no @/*, no app packages)
-backend/ (Phase 4)  ──►  @rhea/shared, npm   (NEVER frontend/)
+backend/  ──►  @rhea/shared, npm   (NEVER frontend/)
 ```
 
 - Enforced by `eslint-rules/tool-boundaries.js` plus `no-restricted-imports` sections in
-  `eslint.config.js`. See `03-tool-development.md` §5 for the exact rule messages.
+  `eslint.config.js`. See `tools.md` §5 for the exact rule messages.
 - Tool-kit components may import `@/store/preferences` (e.g. `FavoriteButton`) and
   `@/registry/categories`, but **never** `@/registry` (index). That would create a cycle:
   registry → meta → lazy index → tool-kit → registry.

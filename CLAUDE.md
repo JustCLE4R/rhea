@@ -1,42 +1,33 @@
 # CLAUDE.md
 
-Read and strictly follow AGENTS.md and the persistent session memory, both imported below (auto-loaded):
+Read [`AGENTS.md`](AGENTS.md) and [`docs/design/README.md`](docs/design/README.md) before doing any work in this repository. `AGENTS.md` and the owner's preferences are imported below (auto-loaded):
 
 @AGENTS.md
 @.agents/rules/rhea-memory.md
 
-## Claude Code skills (`.claude/skills/`)
-Project skills are auto-discovered and invocable as `/rhea-tool-builder`, `/rhea-backend-dev`,
-`/rhea-deploy-ops`. Load the matching one before starting that kind of task:
-- `rhea-tool-builder`: add or change a browser tool under `frontend/src/tools/<category>/<slug>/`
-- `rhea-backend-dev`: `backend/`, `shared/` contracts, `/api` proxy, Phase 4+ Prisma/MySQL
-- `rhea-deploy-ops`: Dockerfiles, Compose, `deploy/nginx.conf`, CSP hash, `.dockerignore`, CI
+## Skills (`.claude/skills/`)
 
-They mirror `.agents/skills/` (used by Cursor/Codex/Gemini/Antigravity). When you change a skill,
-update both copies. The handoff prompt for other agents is in `.agents/HANDOFF.md`.
+Load the matching skill before starting that kind of task (invocable as `/<name>`):
 
-## Quick reminders for Claude Code
-- Docs by topic (open on demand; not auto-imported to save context):
-  - Architecture, state layers, repo tree, dependency rules: `docs/agent/01-architecture.md`
-  - Frontend stack, config, shell, UI conventions, testing: `docs/agent/02-frontend-guide.md`
-  - Tool contract (adding/editing tools): `docs/agent/03-tool-development.md`
-  - Backend & aaPanel MySQL (Phase 4+ only): `docs/agent/04-backend-and-database.md`
-  - Deployment (Docker/Nginx/Cloudflare): `docs/agent/05-deployment-and-infra.md`
-  - Roadmap, checklists, backlog: `docs/agent/06-roadmap-and-tasks.md`
-  - API reference (registry, store, tool-kit props, lib, shared): `docs/agent/07-codebase-reference.md`
-  - Step-by-step recipes: `docs/agent/08-recipes.md`
-  - Known problems & fixes: `docs/agent/09-troubleshooting.md`
-  - Settled decisions (don't re-decide): `docs/agent/10-decisions.md`
-  - Testing patterns: `docs/agent/11-testing-guide.md`
-  - Tool UI archetypes, UX states, accessibility: `docs/agent/12-ui-ux-and-accessibility.md`
-  - Security & privacy rules: `docs/agent/13-security-and-privacy.md`
-  - Performance budgets & dependency policy: `docs/agent/14-performance-and-dependencies.md`
-  - Setup, git conventions, CI, maintenance, agent operating guide: `docs/agent/15-workflow-and-maintenance.md`
-  - Glossary: `docs/agent/16-glossary.md`
-  - Media Downloader backend (API, errors, SSRF model, config, yt-dlp updates): `docs/agent/17-media-downloader.md`
-  - Run the full stack locally with hot reload: `docker compose -f deploy/docker-compose.dev.yml up --build --watch` → http://localhost:5173 (`05` §8, D32). In Git Bash run it from `/C/...` or via `(cd "$(pwd -W)" && …)` (`09` #24b)
-- Never violate tool isolation (`meta.ts` stays lightweight, no cross-tool imports, lazy-loaded `index.tsx`).
+| Skill | Use it for |
+| --- | --- |
+| `rhea-batch` | Building, finishing, verifying or reporting a batch from `docs/plan.md`; the owner says "next", "lanjut", "build batch 4.6", "fix this finding" |
+| `rhea-plan` | Adding, reordering, ticking or archiving batches in `docs/plan.md` |
+| `rhea-audit` | Auditing finished work into `docs/audits/`, and writing review / fix / build prompts for the other agent |
+| `rhea-tool-builder` | Adding or changing a browser tool under `frontend/src/tools/<category>/<slug>/` |
+| `rhea-backend-dev` | `backend/`, `shared/` contracts, the `/api` proxy, Phase 4+ Prisma/MySQL |
+| `rhea-deploy-ops` | Dockerfiles, Compose, `deploy/nginx.conf`, CSP hash, `.dockerignore`, CI |
+
+They mirror `.agents/skills/` (used by Cursor/Codex/Gemini/Antigravity). When you change a skill, update both copies.
+
+## Your role here (D34)
+
+By default Claude Code is the **planner and auditor**: decisions, `docs/plan.md`, D-entries, design docs, audits and prompts for the other agent. Write code only when the owner asks for it in that task.
+
+## Quick reminders
+
 - Run every command from the repo root. On Windows PowerShell use `pnpm.cmd`; `pnpm install`/`add`
   needs `dangerouslyDisableSandbox: true`. Before finishing any task, run `pnpm check` (typecheck +
   lint + test + build) and confirm it passes.
-- After changing APIs, structure, commands, or decisions, update the matching doc (`08-recipes.md` §12).
+- Run the full stack locally with hot reload: `docker compose -f deploy/docker-compose.dev.yml up --build --watch` → http://localhost:5173 (`docs/design/deployment.md` §8, D32). In Git Bash run it from `/C/...` or via `(cd "$(pwd -W)" && …)` (`docs/design/troubleshooting.md` #24b).
+- After changing APIs, structure, commands, or decisions, update the matching doc (`docs/design/recipes.md` §12).

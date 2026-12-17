@@ -1,12 +1,14 @@
-# 17 — Media Downloader (backend)
+# Media Downloader (backend)
+
+> **Related:** [backend-and-database.md](backend-and-database.md) · [deployment.md](deployment.md) · [security-and-privacy.md](security-and-privacy.md). Index: [README.md](README.md).
 
 Server-side tool that inspects a public media URL and downloads a chosen format with yt-dlp.
-Backend + frontend page (`frontend/src/tools/media/media-downloader/`, `/tools/media-downloader`, `executionMode: 'server-async'`). Decisions: `10` D22–D26. Deployment: `05` §8.
+Backend + frontend page (`frontend/src/tools/media/media-downloader/`, `/tools/media-downloader`, `executionMode: 'server-async'`). Decisions: D22–D26. Deployment: `deployment.md` §8.
 
 > Intended use: media you own, have permission to download, or are otherwise legally entitled to
 > access. The tool does not bypass DRM, logins, paywalls, age gates or other access controls, and
 > public availability is not permission to download or redistribute. Keep it behind Cloudflare
-> Access (`13` §9) as a personal tool.
+> Access (`security-and-privacy.md` §9) as a personal tool.
 
 ---
 
@@ -182,7 +184,7 @@ Raw stderr (last 4 KB) is logged by the worker (`yt-dlp run failed`), never retu
    signature sniffing (JPEG/PNG/WebP/GIF/AVIF; SVG refused), `nosniff` + `sandbox` CSP on the
    response, 100-entry in-memory cache until the inspection expires.
 9. **Optional network layer:** host firewall rule dropping traffic from the Docker network to
-   RFC 1918 ranges (`05` §8) — keep the `host.docker.internal:3306` exception for MySQL.
+   RFC 1918 ranges (`deployment.md` §8) — keep the `host.docker.internal:3306` exception for MySQL.
 
 Cookies/authenticated downloads are **not supported** by design. If ever added, they must be a
 separate, explicitly consented feature with encrypted, short-lived, per-user storage.
@@ -228,7 +230,7 @@ boot) and `REDIS_URL`. Defaults:
   Since 2025.11 YouTube needs an external JS runtime; Deno is yt-dlp's default because it runs
   player code sandboxed.
 - **Updating:** bump `YTDLP_VERSION` → `docker compose … --profile worker build worker` → run the
-  `05` §8 smoke check → `GET /health` shows the new version. Platforms break regularly; expect to
+  `deployment.md` §8 smoke check → `GET /health` shows the new version. Platforms break regularly; expect to
   update every few weeks. Never auto-update at runtime (unpinned code in production).
 
 ---
@@ -241,7 +243,7 @@ boot) and `REDIS_URL`. Defaults:
 - Flow: paste link → **Inspect** → pick Video / Audio (+ optional conversion) / Subtitles → **Download**
   → the job is polled (1 s while transferring, 2.5 s while queued) → **Save file** (`<a download>` to
   `/jobs/:id/file?token=…`) or **Delete from server**; active jobs can be cancelled.
-- Job tokens live only in React state (never storage, per `13`); a `beforeunload` prompt warns while
+- Job tokens live only in React state (never storage, per `security-and-privacy.md`); a `beforeunload` prompt warns while
   downloads are pending/ready. Reloading the page loses access (files still expire server-side).
 - `GET /health` drives a banner when the service is disabled, degraded or unreachable.
 - Thumbnails load from the same-origin proxy (`GET /thumbnails/:mediaId`), keeping the CSP at
@@ -262,7 +264,7 @@ boot) and `REDIS_URL`. Defaults:
 - Instagram, Facebook and TikTok change often and frequently demand login; reliability depends on
   the yt-dlp version. Twitch: clips and VODs only. Live streams and playlists are not supported.
 - `fileSize` is often unknown (`null`) or approximate before download.
-- The per-IP limits assume nginx forwards the real client IP (`CF-Connecting-IP`, `05` §3).
+- The per-IP limits assume nginx forwards the real client IP (`CF-Connecting-IP`, `deployment.md` §3).
 - Progress is polled (`GET /jobs/:id`); there is no SSE stream yet.
 - One worker container; horizontal scaling = more `worker` replicas (BullMQ handles distribution;
   the shared volume must then be network storage or replaced by an S3 `MediaStorage`).

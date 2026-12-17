@@ -6,26 +6,26 @@ alwaysApply: true
 
 # Project Rules (Rhea / tools.yudistira.dev)
 
-Always read and follow `AGENTS.md` and `.agents/rules/rhea-memory.md` (distilled session memory, user preferences, and solved gotchas) first, check `.agents/skills/` (`rhea-tool-builder`, `rhea-backend-dev`, `rhea-deploy-ops`) or `.agents/HANDOFF.md` when starting a task, and open the doc it routes you to in `docs/agent/`:
-- `01-architecture.md`: tiers, state layers, repo tree, dependency direction
-- `02-frontend-guide.md`: stack/config, app shell, UI conventions, bundle and testing rules
-- `03-tool-development.md`: tool contract, registry, lint boundaries, scaffolder
-- `04-backend-and-database.md`: Phase 4–5 spec + monorepo integration checklist
-- `05-deployment-and-infra.md`: Docker, Nginx gateway (`0.0.0.0:2222`), Cloudflare Tunnel
-- `06-roadmap-and-tasks.md`: status, acceptance checklist, backlog
-- `07-codebase-reference.md`: exact APIs and props
-- `08-recipes.md`: step-by-step how-tos
-- `09-troubleshooting.md`: known gotchas and fixes
-- `10-decisions.md`: settled decisions (don't reverse without the user)
-- `11-testing-guide.md`: testing patterns
-- `12-ui-ux-and-accessibility.md`: tool archetypes, UX states, accessibility
-- `13-security-and-privacy.md`: privacy promise, threat model, CSP, supply chain
-- `14-performance-and-dependencies.md`: bundle budgets, dependency policy
-- `15-workflow-and-maintenance.md`: setup, git conventions, CI, agent operating guide
-- `16-glossary.md`: shared vocabulary
+Always read and follow `AGENTS.md`, `docs/design/README.md` (index, rules that apply everywhere, glossary) and `.agents/rules/rhea-memory.md` (owner preferences and solved gotchas) first. Building or reporting a batch from `docs/plan.md`? Follow `.agents/skills/rhea-batch/SKILL.md`. Check the other skills in `.agents/skills/` (`rhea-plan`, `rhea-audit`, `rhea-tool-builder`, `rhea-backend-dev`, `rhea-deploy-ops`) when starting a task, and open the doc `AGENTS.md` §5 routes you to:
+- `docs/design/README.md`: index of every design file, rules that apply everywhere, glossary
+- `docs/design/architecture.md`: tiers, state layers, repo tree, dependency direction
+- `docs/design/frontend.md`: stack/config, app shell, UI conventions, bundle and testing rules
+- `docs/design/tools.md`: tool contract, registry, lint boundaries, scaffolder
+- `docs/design/backend-and-database.md`: Phase 4–5 spec + monorepo integration checklist
+- `docs/design/deployment.md`: Docker, Nginx gateway (`0.0.0.0:2222`), Cloudflare Tunnel
+- `docs/plan.md`: the batch plan (status, open batches with Files / Tasks / Verify, Later); finished batches in `docs/plans/done-batches.md`
+- `docs/design/codebase-reference.md`: exact APIs and props
+- `docs/design/recipes.md`: step-by-step how-tos
+- `docs/design/troubleshooting.md`: known gotchas and fixes
+- `docs/decisions.md`: settled decisions (don't reverse without the owner); parked problems in `docs/known-issues.md`
+- `docs/design/testing.md`: testing patterns
+- `docs/design/ui-ux-and-accessibility.md`: tool archetypes, UX states, accessibility
+- `docs/design/security-and-privacy.md`: privacy promise, threat model, CSP, supply chain
+- `docs/design/performance-and-dependencies.md`: bundle budgets, dependency policy
+- `docs/design/workflow.md`: setup, git conventions, CI, agent operating guide
 
 ## Critical guardrails
-1. **Follow Phase 4–5 boundaries (`04-backend-and-database.md`):** `@rhea/backend` is live for API work (`GET /api/v1/hello`, `GET /api/v1/health`); never touch the host `minecraft` MySQL DB (`tools_db` only) or enable `--profile worker` without Cloudflare Access.
+1. **Follow Phase 4–5 boundaries (`docs/design/backend-and-database.md`):** `@rhea/backend` is live for API work (`GET /api/v1/hello`, `GET /api/v1/health`); never touch the host `minecraft` MySQL DB (`tools_db` only) or enable `--profile worker` without Cloudflare Access.
 2. **Every tool lives in `frontend/src/tools/<category>/<slug>/`** with `meta.ts` (lightweight metadata + `lazy(() => import('./index'))`), `logic.ts` (pure TS), `logic.test.ts` (Vitest), and `index.tsx` (UI wrapped in `ToolPageShell`).
 3. **Never import across tools**, and never import tools from app code.
 4. **Never manually register tools** in routes, sidebar, or search: rely on `import.meta.glob` in `frontend/src/registry/index.ts`.

@@ -5,7 +5,7 @@
 #
 # Media Downloader / heavy background workers (adds Redis + BullMQ worker):
 #   docker compose -f deploy/docker-compose.yml --profile worker up -d --build
-# and set MEDIA_DOWNLOADER_ENABLED=true + DATABASE_URL in backend/.env (docs/agent/05 §8).
+# and set MEDIA_DOWNLOADER_ENABLED=true + DATABASE_URL in backend/.env (docs/design/deployment.md §8).
 # `migrate` runs `prisma migrate deploy` once before `backend` starts (no-op without DATABASE_URL).
 #
 # Cloudflare Tunnel (host systemd `cloudflared`) routes https://tools.yudistira.dev

@@ -2,8 +2,10 @@
 
 A self-hosted web platform of small, independent utility tools ("mini-tools"), designed to grow
 to **100+ tools** without becoming a tightly coupled monolith. This file is the entry point for
-any AI coding agent or human contributor. **Read it fully before planning or editing.** Then open
-the specific doc in `docs/agent/` that the [task router](#5-task-router) points you to.
+any AI coding agent or human contributor. **Read this file and [`docs/design/README.md`](docs/design/README.md) before planning or editing.** Then open
+the specific doc in `docs/design/` that the [task router](#5-task-router) points you to.
+**Building, finishing, reporting or reviewing a batch? Follow [`.claude/skills/rhea-batch/SKILL.md`](.claude/skills/rhea-batch/SKILL.md)** (Claude Code loads it automatically; other agents read the same skill in `.agents/skills/`).
+**What to build next** is in [`docs/plan.md`](docs/plan.md); settled decisions are in [`docs/decisions.md`](docs/decisions.md).
 
 ---
 
@@ -11,13 +13,14 @@ the specific doc in `docs/agent/` that the [task router](#5-task-router) points 
 
 | Area | Status |
 | --- | --- |
-| **Active phase** | **Phase 4/5 backend in progress** (Phases 1–3 Browser Tools complete: 85 browser tools + 2 server tools; Fastify 5 API + Media Downloader backend with BullMQ worker + URL Shortener with public `/s/:code` redirects, Prisma/MySQL). |
-| Frontend (`frontend/`) | Done: app shell, auto-registry, tool-kit (including lazy CodeMirror 6 `CodeEditor`), 87 tools (85 browser + the server-async `media/media-downloader` and the server-sync `network/url-shortener`; developer 24, productivity 16, generators & security 15, image 13, PDF 10, network & sysadmin 8, media 1); the JavaScript Playground and the API Request Builder run through the `/sandbox/*` pages (`10` D28), `/api` dev proxy → `127.0.0.1:3000`. |
+| **Active phase** | **Phase 4/5 backend in progress** (Phases 1–3 Browser Tools complete: 86 browser tools + 2 server tools; Fastify 5 API + Media Downloader backend with BullMQ worker + URL Shortener with public `/s/:code` redirects, Prisma/MySQL). Batches 4.1–4.4 done; open batches and their order: [`docs/plan.md`](docs/plan.md) Status line. |
+| Docs | Vanth layout since 2026-12-17 (D34): `docs/design/` (specs, index in its `README.md`), `docs/plan.md` + `docs/plans/`, `docs/decisions.md` (D1–D36), `docs/known-issues.md`, `docs/audits/` (none yet). |
+| Frontend (`frontend/`) | Done: app shell, auto-registry, tool-kit (including lazy CodeMirror 6 `CodeEditor`), 88 tools (86 browser + the server-async `media/media-downloader` and the server-sync `network/url-shortener`; developer 24, productivity 16, generators & security 15, image 14 (incl. `ocr`: self-hosted tesseract.js served from `/ocr/<id>/`, English + Indonesian, Text and Code modes, images and PDFs; `/ocr/` is the only path with `'wasm-unsafe-eval'`, D36–D40), PDF 10, network & sysadmin 8, media 1; the `ai` category is registered with 0 tools); the JavaScript Playground and the API Request Builder run through the `/sandbox/*` pages (D28), `/api` dev proxy → `127.0.0.1:3000`. |
 | Shared (`shared/`) | Zod API contracts (RFC 9457 problem details + `code`, health/hello, job schema, Media Downloader contracts), consumed by `frontend/` & `backend/`. |
-| Backend (`backend/`) | Fastify 5 API (`/api/v1/health`, `/hello`, **`/media-downloader/*`**, **`/url-shortener/*`** + public **`/s/:code`** 302 redirects), RFC 9457 errors with `code`, Zod env, shared `@fastify/rate-limit`, Prisma 7 (`media_download_jobs`, `short_links` in `tools_db`), BullMQ producer; `dist/worker.js` runs yt-dlp/ffmpeg/Deno behind an SSRF egress proxy. Media Downloader is **off by default** (`MEDIA_DOWNLOADER_ENABLED`); frontend page at `/tools/media-downloader` (`17`). URL Shortener is **off by default** (`URL_SHORTENER_ENABLED`; `10` D33). |
-| Deployment (`deploy/`) | `frontend/Dockerfile` (`tools-gateway`), `backend/Dockerfile` targets `runner` (API) / `worker` (Debian slim + yt-dlp + ffmpeg + Deno) / `migrate`, `deploy/nginx.conf` (`/api/` proxy, real client IP from `CF-Connecting-IP`, CSP), `deploy/docker-compose.yml` (`migrate` → `backend` + gateway; `--profile worker` adds `redis` + `worker`). Compose validated; **Docker images not built locally** (daemon off) — CI builds them; run `05` §6/§8 checks on the server. |
+| Backend (`backend/`) | Fastify 5 API (`/api/v1/health`, `/hello`, **`/media-downloader/*`**, **`/url-shortener/*`** + public **`/s/:code`** 302 redirects), RFC 9457 errors with `code`, Zod env, shared `@fastify/rate-limit`, Prisma 7 (`media_download_jobs`, `short_links` in `tools_db`), BullMQ producer; `dist/worker.js` runs yt-dlp/ffmpeg/Deno behind an SSRF egress proxy. Media Downloader is **off by default** (`MEDIA_DOWNLOADER_ENABLED`); frontend page at `/tools/media-downloader` (`docs/design/media-downloader.md`). URL Shortener is **off by default** (`URL_SHORTENER_ENABLED`; D33). |
+| Deployment (`deploy/`) | `frontend/Dockerfile` (`tools-gateway`), `backend/Dockerfile` targets `runner` (API) / `worker` (Debian slim + yt-dlp + ffmpeg + Deno) / `migrate`, `deploy/nginx.conf` (`/api/` proxy, real client IP from `CF-Connecting-IP`, CSP), `deploy/docker-compose.yml` (`migrate` → `backend` + gateway; `--profile worker` adds `redis` + `worker`). Compose validated; **Docker images not built locally** (daemon off) — CI builds them; run `docs/design/deployment.md` §6/§8 checks on the server (Batch 4.5). |
 | Starter tools | `json-formatter`, `base64-codec`, `password-generator` (+ 84 more across developer, productivity, generators/security, image, PDF, network and media) |
-| Quality gate | `pnpm check` green. Eager JS is **227.6 kB gzip, over the 220 kB budget** (already 222.8 kB at commit 0551b27; each tool meta adds ~0.3 kB) — needs a follow-up (`14` §1). CodeMirror, `pdf-lib`, `pdfjs-dist`, dagre and imagetracerjs load on demand |
+| Quality gate | `pnpm check` is flaky: on 2026-12-17 two `app.test.tsx` tests timed out under load in two full runs, then passed alone (Batch P.4). Eager JS is **228.8 kB gzip, over the 220 kB budget** (Batch 3.6 added ~0.4 kB; 228.4 kB before it; measured 2026-12-17 with `node .claude/skills/rhea-batch/scripts/eager-size.mjs`; 227.6 kB on 2026-12-02, 222.8 kB at commit 0551b27; each tool meta adds ~0.3 kB) — needs a follow-up (Batch P.1, `docs/design/performance-and-dependencies.md` §1). CodeMirror, `pdf-lib`, `pdfjs-dist`, dagre and imagetracerjs load on demand |
 | CI | `.github/workflows/ci.yml` (`pnpm check` + Compose validation + `frontend` & `backend` Docker image builds) |
 
 **Out of scope until explicitly requested:** authentication/accounts, GraphQL/tRPC, `@tanstack/react-query`, SSR/Next.js.
@@ -49,12 +52,22 @@ the specific doc in `docs/agent/` that the [task router](#5-task-router) points 
    host's `minecraft` MySQL database.
 9. **Syntax-highlighted code editors.** Structured-data and code tools MUST use the lazy-loaded
    `@/components/tool-kit/CodeEditor` with the matching `language` prop (`json`, `sql`, `xml`,
-   `html`, `yaml`, `toml`, `csv`, `typescript`, `javascript`, `markdown`, `env`, `css`) — never a
+   `html`, `yaml`, `toml`, `csv`, `typescript`, `javascript`, `markdown`, `env`, `css`; also `java`, `csharp`, `prisma`, D30) — never a
    raw monochrome `<textarea>` or `CodeTextarea` for code, markup, or config formats. Plain-text
    tools continue using `CodeTextarea`. Never import `@codemirror/*` eagerly in `meta.ts`,
    `AppShell`, `DashboardPage`, or `registry/`.
 10. **Verify before claiming done.** `pnpm check` must pass (see §4). Never claim success with
-    failing or skipped checks.
+    failing or skipped checks, and never disable or weaken a test to make checks pass.
+
+The same rules, one line each, open [`docs/design/README.md`](docs/design/README.md) ("Rules that apply everywhere"); this section is the full wording and wins if they differ.
+
+### Who does what (D34)
+
+| Who | Does | Writes |
+| --- | --- | --- |
+| **Claude Code** | Plans, audits, decides with the owner, writes prompts and every doc edit | `docs/plan.md`, `docs/plans/*-design.md`, `docs/decisions.md`, `docs/known-issues.md`, `docs/design/*`, `docs/audits/<date>-<topic>.md`, `AGENTS.md` |
+| **The building agent** (Antigravity, or Claude Code when the owner says so) | Builds batches, changes code and tests, confirms audits | Code, tests, `docs/audits/<date>-<topic>.review.md`; when building a batch, also its record (plan ticks + archive script, `AGENTS.md` §1, D-entries for its own Builder's Calls) |
+| **The owner** | Answers numbered questions, accepts reviews, says "next" | Short answers ("1a 2b"), `docs/notes.md` |
 
 ---
 
@@ -68,12 +81,16 @@ the specific doc in `docs/agent/` that the [task router](#5-task-router) points 
 ├── .gemini/settings.json             # Gemini CLI context → AGENTS.md
 ├── .claude/skills/                   # Claude Code mirror of .agents/skills/ (keep both in sync)
 ├── .agents/                          # Portable AI memory & skills (Antigravity / Codex / Cursor / CLI)
-│   ├── HANDOFF.md                    #   Ready-to-paste session handoff prompt + timeline digest
-│   ├── rules/rhea-memory.md        #   Persistent workspace memory (preferences, state, gotchas)
-│   └── skills/                       #   rhea-tool-builder, rhea-backend-dev, rhea-deploy-ops
+│   ├── rules/rhea-memory.md        #   Owner preferences + environment gotchas (state lives in §1 here)
+│   └── skills/                       #   Process: rhea-batch, rhea-plan, rhea-audit · Domain: rhea-tool-builder, rhea-backend-dev, rhea-deploy-ops
 ├── docs/
-│   ├── agent/                        # Binding specs + reference (see task router)
-│   ├── prompts/                      # Copy-paste prompts (add tool, start phases)
+│   ├── design/                       # Binding specs + reference; start with design/README.md (index, rules, glossary)
+│   ├── plan.md                       # The batch plan: status, open batches (Files / Tasks / Verify), Later
+│   ├── plans/                        #   done-batches.md (archive) + <batch>-design.md for risky batches
+│   ├── decisions.md                  # D-entries: settled decisions (don't re-decide)
+│   ├── known-issues.md               # Parked problems the owner chose to fix later
+│   ├── audits/                       # <date>-<topic>.md audits + .review.md answers (created by the first audit)
+│   ├── notes.md                      # The owner's scratchpad (agents don't edit)
 │   └── assets/                       # README hero/divider SVGs (animated, GitHub-safe; docker-ignored)
 │
 ├── package.json                      # Root scripts (pnpm -r) + repo-wide devDeps: TypeScript, ESLint
@@ -135,64 +152,53 @@ Find your task, read the doc, then touch only the listed places.
 
 | If you are… | Read first | You will touch |
 | --- | --- | --- |
-| **Adding a new tool** | `03-tool-development.md`, `08-recipes.md` §1, `docs/prompts/ADD-NEW-TOOL.md` | Only `frontend/src/tools/<category>/<slug>/` |
-| Changing an existing tool | `03-tool-development.md` | Only that tool's folder |
-| Building/changing a shared tool component | `02-frontend-guide.md` §4, `07-codebase-reference.md` §3 | `frontend/src/components/tool-kit/` + tests |
-| Changing the app shell (sidebar, search, dashboard, settings) | `02-frontend-guide.md` | `components/layout/`, `components/catalog/`, `pages/` |
-| Adding a shadcn/ui primitive | `08-recipes.md` §2, `09-troubleshooting.md` | `frontend/src/components/ui/` |
-| Adding a category | `08-recipes.md` §3 | `registry/types.ts` + `registry/categories.ts` |
-| Changing preferences / theme | `02-frontend-guide.md` §5, `08-recipes.md` §5 | `store/preferences.ts` (+ `index.html` if the storage key/shape changes) |
-| Adding an API contract schema | `08-recipes.md` §4 | `shared/src/` |
-| Adding a dependency | `08-recipes.md` §6 | The right package's `package.json` via `pnpm --filter … add` |
-| Lint/TS/test/build problem | `09-troubleshooting.md` | Depends |
-| Docker / Nginx / Cloudflare | `05-deployment-and-infra.md` | `deploy/`, `frontend/Dockerfile`, `.dockerignore` |
-| Media Downloader backend (yt-dlp, jobs, SSRF proxy) | `17-media-downloader.md`, `05` §8 | `backend/src/modules/media-downloader/`, `backend/src/infra/`, `shared/src/media-downloader.ts` |
-| Starting Phase 4/5 (backend, DB, workers) | `04-backend-and-database.md`, `docs/prompts/START-PHASE-4.md` | `backend/`, `shared/`, `deploy/`, workspace + ESLint config |
-| Unsure why something is the way it is | `10-decisions.md` | Nothing. Don't re-decide settled questions without the user |
-| Looking up an API (store, registry, tool-kit props) | `07-codebase-reference.md` | n/a |
-| Writing or fixing tests | `11-testing-guide.md` | `*.test.ts(x)` next to the code |
-| Designing a tool's UI / UX / accessibility | `12-ui-ux-and-accessibility.md` (archetype skeletons) | The tool's `index.tsx` |
-| Handling untrusted input, files, HTML, crypto, randomness | `13-security-and-privacy.md` | The tool's `logic.ts` / `index.tsx` |
-| Adding a library, or anything affecting bundle size or speed | `14-performance-and-dependencies.md` | `package.json` of the right package |
-| Setup, commits, CI, releases, maintenance | `15-workflow-and-maintenance.md` | n/a |
-| Unsure what a term means | `16-glossary.md` | n/a |
-| Planning what to build next | `06-roadmap-and-tasks.md` | n/a |
+| **Building, finishing or reporting a batch** (the owner says "next", "lanjut", "build batch 4.6") | `docs/plan.md` (the batch), the `rhea-batch` skill, then the rows below for its area | What the batch's **Files** line lists |
+| Adding, reordering, ticking or archiving a batch | The `rhea-plan` skill | `docs/plan.md`, `docs/plans/` |
+| Auditing finished work, or writing a prompt for the other agent | The `rhea-audit` skill | `docs/audits/` (and the docs a decision changes) |
+| **Adding a new tool** | `docs/design/tools.md`, `docs/design/recipes.md` §1, the `rhea-tool-builder` skill | Only `frontend/src/tools/<category>/<slug>/` |
+| Changing an existing tool | `docs/design/tools.md` | Only that tool's folder |
+| Building/changing a shared tool component | `docs/design/frontend.md` §4, `docs/design/codebase-reference.md` §3 | `frontend/src/components/tool-kit/` + tests |
+| Changing the app shell (sidebar, search, dashboard, settings) | `docs/design/frontend.md` | `components/layout/`, `components/catalog/`, `pages/` |
+| Adding a shadcn/ui primitive | `docs/design/recipes.md` §2, `docs/design/troubleshooting.md` | `frontend/src/components/ui/` |
+| Adding a category | `docs/design/recipes.md` §3 | `registry/types.ts` + `registry/categories.ts` |
+| Changing preferences / theme | `docs/design/frontend.md` §5, `docs/design/recipes.md` §5 | `store/preferences.ts` (+ `index.html` if the storage key/shape changes) |
+| Adding an API contract schema | `docs/design/recipes.md` §4 | `shared/src/` |
+| Adding a dependency | `docs/design/recipes.md` §6 | The right package's `package.json` via `pnpm --filter … add` |
+| Lint/TS/test/build problem | `docs/design/troubleshooting.md` | Depends |
+| Docker / Nginx / Cloudflare | `docs/design/deployment.md` | `deploy/`, `frontend/Dockerfile`, `.dockerignore` |
+| Media Downloader backend (yt-dlp, jobs, SSRF proxy) | `docs/design/media-downloader.md`, `docs/design/deployment.md` §8 | `backend/src/modules/media-downloader/`, `backend/src/infra/`, `shared/src/media-downloader.ts` |
+| Phase 4/5 backend work (API, DB, workers) | `docs/design/backend-and-database.md` (§5 integration checklist), the `rhea-backend-dev` skill | `backend/`, `shared/`, `deploy/`, workspace + ESLint config |
+| Unsure why something is the way it is | `docs/decisions.md` | Nothing. Don't re-decide settled questions without the owner |
+| Looking up an API (store, registry, tool-kit props) | `docs/design/codebase-reference.md` | n/a |
+| Writing or fixing tests | `docs/design/testing.md` | `*.test.ts(x)` next to the code |
+| Designing a tool's UI / UX / accessibility | `docs/design/ui-ux-and-accessibility.md` (archetype skeletons) | The tool's `index.tsx` |
+| Handling untrusted input, files, HTML, crypto, randomness | `docs/design/security-and-privacy.md` | The tool's `logic.ts` / `index.tsx` |
+| Adding a library, or anything affecting bundle size or speed | `docs/design/performance-and-dependencies.md` | `package.json` of the right package |
+| Setup, commits, CI, releases, maintenance | `docs/design/workflow.md` | n/a |
+| Unsure what a term means | `docs/design/README.md` | n/a |
+| Planning what to build next | `docs/plan.md`, `docs/known-issues.md`, the `rhea-plan` skill | `docs/plan.md` (Claude Code) |
 
-### Full doc index (`docs/agent/`)
-| Doc | Covers |
-| --- | --- |
-| `01-architecture` | Execution tiers, state layers, repo tree, dependency direction, runtime flow |
-| `02-frontend-guide` | Stack/versions, config files, app shell, routes, preferences/theme, design tokens, bundle rules, test setup |
-| `03-tool-development` | Tool contract, registry, ESLint boundaries, scaffolder, tool definition of done |
-| `04-backend-and-database` | Phase 4–5 spec (Fastify, Prisma, MySQL, BullMQ) + monorepo integration checklist |
-| `05-deployment-and-infra` | Topology, Dockerfile, nginx, compose, server procedures, verification |
-| `06-roadmap-and-tasks` | Status, acceptance checklist, follow-ups, backlog with slugs |
-| `07-codebase-reference` | Exact exports and props (registry, store, tool-kit, lib, router, shared) |
-| `08-recipes` | Step-by-step how-tos (tool, shadcn, category, schema, deps, store, …) |
-| `09-troubleshooting` | Known problems, symptom → cause → fix |
-| `10-decisions` | Settled decisions and reasons (don't re-decide) |
-| `11-testing-guide` | What to test and how (logic, components, browser APIs, store, integration) |
-| `12-ui-ux-and-accessibility` | Tool archetypes + skeletons, states, microcopy, a11y and responsive checklists |
-| `13-security-and-privacy` | Privacy promise, browser threat model, CSP plan, supply chain, secrets |
-| `14-performance-and-dependencies` | Bundle baseline and budgets, measuring, runtime patterns, dependency and upgrade policy |
-| `15-workflow-and-maintenance` | Setup, everyday loop, git conventions, CI proposal, releases, agent operating guide |
-| `16-glossary` | Shared vocabulary |
-| `17-media-downloader` | Media Downloader backend: architecture, REST API, errors, security model, config, yt-dlp updates, limitations |
+### Full doc index
+The file table in [`docs/design/README.md`](docs/design/README.md#files) lists every design file, what it covers and when to open it. Outside `docs/design/`: `docs/plan.md`, `docs/plans/`, `docs/decisions.md`, `docs/known-issues.md`, `docs/audits/`, `docs/notes.md` (see §3).
 
 ---
 
-## 6. Definition of done (every task)
+## 6. Definition of done (every batch)
+
+**Done means a user can reach it through the real path** (glossary: *user path*): `/tools/<slug>` → `ToolHostPage` → lazy `index.tsx` → `logic.ts`; for server tools also `apiFetch` → nginx `/api/` → Fastify route → service → Prisma / BullMQ. A tested function nothing calls is not a feature.
 
 1. `pnpm check` passes from the repo root with zero errors and zero warnings.
 2. New behaviour has tests: logic in `logic.test.ts`; shared components and store changes get tests too.
 3. If you added a tool: `frontend/dist/assets/<slug>-*.js` exists (its own lazy chunk), and no file
    outside its folder changed.
 4. UI works in light **and** dark mode and on a narrow (mobile) viewport; empty, working, error and
-   success states handled (`12` §2); accessibility checklist passes (`12` §5).
-5. Untrusted input is handled safely (`13` §8); bundle budgets are respected (`14` §2).
-6. Docs updated if you changed a contract, command, structure, or decision: `AGENTS.md` §1 (state),
-   `07-codebase-reference.md` (APIs), `10-decisions.md` (new decisions), `06` (roadmap checkboxes).
-7. Don't commit, push, or deploy unless the user asked. When you do, use Conventional Commits (`15` §3).
+   success states handled (`docs/design/ui-ux-and-accessibility.md` §2); accessibility checklist passes (`docs/design/ui-ux-and-accessibility.md` §5).
+5. Untrusted input is handled safely (`docs/design/security-and-privacy.md` §8); bundle budgets are respected (`docs/design/performance-and-dependencies.md` §2).
+6. Docs updated if you changed a contract, command, structure, or decision: `AGENTS.md` §1 (state:
+   what **runs**, not what exists), `docs/design/codebase-reference.md` (APIs), `docs/decisions.md` (new decisions),
+   `docs/plan.md` (tick the batch, then run `node .claude/skills/rhea-plan/scripts/archive-done.mjs`).
+7. Don't commit, push, or deploy unless the owner asked. When you do, use Conventional Commits (`docs/design/workflow.md` §3).
+8. Report, then stop (the `rhea-batch` report template). Don't start the next batch until the owner says so.
 
 ---
 
@@ -202,9 +208,9 @@ Find your task, read the doc, then touch only the listed places.
 - ❌ Importing `./logic` or a heavy library in `meta.ts`.
 - ❌ Creating `tailwind.config.js` / `postcss.config.js` (Tailwind v4 is CSS-configured in `src/index.css`).
 - ❌ Adding a broad `codeSplitting` group (e.g. all `node_modules` or all of `radix-ui`) in `vite.config.ts`:
-  it drags tool-only code into the dashboard (`09-troubleshooting.md`).
+  it drags tool-only code into the dashboard (`docs/design/troubleshooting.md`).
 - ❌ Upgrading TypeScript to 7.x (typescript-eslint supports only `<6.1`) or using `baseUrl` (deprecated in TS 6).
-- ❌ Running the shadcn CLI and keeping its `import { cn } from "cn"` output (`09-troubleshooting.md`).
+- ❌ Running the shadcn CLI and keeping its `import { cn } from "cn"` output (`docs/design/troubleshooting.md`).
 - ❌ Using `npm install`, adding a per-package lockfile, or adding ESLint/TypeScript to a package
   (they live at the root).
 - ❌ Calling `setState` inside `useEffect` to derive data (React Compiler lint rule `set-state-in-effect`).

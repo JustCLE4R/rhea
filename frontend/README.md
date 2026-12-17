@@ -41,7 +41,7 @@ ESLint enforces the boundaries: a tool may import only its own files, `@/compone
 `@/registry/types`, `@rhea/shared`, and npm packages. `meta.ts` may import only `react`, `lucide-react`,
 and types. `logic.ts` may not import React. App code may never import tool modules. See
 [`../eslint-rules/tool-boundaries.js`](../eslint-rules/tool-boundaries.js) and the full contract in
-[`../docs/agent/03-tool-development.md`](../docs/agent/03-tool-development.md).
+[`../docs/design/tools.md`](../docs/design/tools.md).
 
 Every tool builds into its own chunk (`dist/assets/<slug>-*.js`), so the dashboard never downloads
 tool code. Each tool renders inside `ToolErrorBoundary` + `Suspense`, so a crash stays contained to that tool.

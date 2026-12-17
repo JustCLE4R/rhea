@@ -1,9 +1,11 @@
-# 13 — Security & Privacy
+# Security & Privacy
+
+> **Related:** [backend-and-database.md](backend-and-database.md) · [deployment.md](deployment.md) · [media-downloader.md](media-downloader.md). Index: [README.md](README.md).
 
 Threat model and rules for a public, self-hosted tool site. Backend-specific hardening (shell
-execution, uploads, SSRF, RFC 9457 errors) is binding in `04-backend-and-database.md` §4; the Media
-Downloader's layered SSRF model (URL check + egress proxy) is in `17-media-downloader.md` §5. Network
-exposure rules are in `05-deployment-and-infra.md`.
+execution, uploads, SSRF, RFC 9457 errors) is binding in `backend-and-database.md` §4; the Media
+Downloader's layered SSRF model (URL check + egress proxy) is in `media-downloader.md` §5. Network
+exposure rules are in `deployment.md`.
 
 ---
 
@@ -17,7 +19,7 @@ exposure rules are in `05-deployment-and-infra.md`.
   explicitly bookmarkable *options* (not content).
 - The UI may say "Runs locally in your browser" **only** for `browser` tools. That's
   `ExecutionModeBadge`'s job; keep `executionMode` honest.
-- Server tools (Phase 4+) must say clearly that data is uploaded, and the backend deletes it after its TTL (`04` §3).
+- Server tools (Phase 4+) must say clearly that data is uploaded, and the backend deletes it after its TTL (`backend-and-database.md` §3).
 
 ---
 
@@ -54,7 +56,7 @@ Implemented in `deploy/nginx.conf`: `X-Content-Type-Options: nosniff`, `X-Frame-
 `Content-Security-Policy`, `server_tokens off`, 25 MB body cap. TLS terminates at Cloudflare; the origin
 listens on `0.0.0.0:2222` (behind Cloudflare Tunnel in production).
 
-**Active `Content-Security-Policy`** (enforced on `/`, `= /index.html`, `/assets/`, and `/api/`):
+**Active `Content-Security-Policy`** (enforced on `/`, `= /index.html`, `/assets/`, and `/api/`; the `/sandbox/*` pages get their own stricter policies (D28), and `/s/*` gets the backend's own CSP with hashes for its error page (D33), see `deployment.md` §3):
 ```
 default-src 'self'; script-src 'self' 'sha256-7YgFRz8iddKjPXyS74wL1M3+wHbSWaCb0iXrg965xhU=';
 style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:;
@@ -74,9 +76,9 @@ changes whenever the inline theme script in `frontend/index.html` changes: regen
   `pnpm-lock.yaml` for unexpected additions.
 - Prefer small, maintained, widely used packages; check for install scripts and recent ownership
   changes before adding one. pnpm 12 blocks unapproved install scripts by default; don't blanket-approve.
-- Don't add packages for trivial helpers you can write in a few lines (see `14` §3).
+- Don't add packages for trivial helpers you can write in a few lines (see `performance-and-dependencies.md` §3).
 - When adding a dependency for one tool, import it only inside that tool (limits blast radius and bundle size).
-- Periodically run `pnpm audit` and `pnpm outdated`; upgrade deliberately (`15` §5).
+- Periodically run `pnpm audit` and `pnpm outdated`; upgrade deliberately (`workflow.md` §5).
 
 ---
 
@@ -95,8 +97,8 @@ changes whenever the inline theme script in `frontend/index.html` changes: regen
 - Same origin for the SPA and the API; never a `backend.` sub-subdomain.
 - Only the gateway publishes a host port (`0.0.0.0:2222`); `backend`, `worker`, and `redis` publish none.
 - Never connect to, migrate, or modify the host's `minecraft` MySQL database. Use `tools_db` / `tools_user` only.
-- Heavy or worker endpoints sit behind Cloudflare Access before they're exposed (Phase 5).
-- Persistent public-content endpoints (URL Shortener creation/management, `/api/v1/url-shortener/*`) sit behind Cloudflare Access; the public `/s/*` redirects stay open but are rate-limited, `no-store` and `no-referrer` (`10` D33).
+- Heavy or worker endpoints sit behind Cloudflare Access before they're exposed: today `/api/v1/media-downloader/*` (not yet done on the server; Batch 4.5), later every Phase 5 queue.
+- Persistent public-content endpoints (URL Shortener creation/management, `/api/v1/url-shortener/*`) sit behind Cloudflare Access; the public `/s/*` redirects stay open but are rate-limited, `no-store` and `no-referrer` (D33).
 
 ---
 
@@ -104,7 +106,7 @@ changes whenever the inline theme script in `frontend/index.html` changes: regen
 
 - User code (JavaScript Playground) never runs in the app origin: it runs in a Worker inside `/sandbox/js-runner.html`,
   framed with `sandbox="allow-scripts"` (opaque origin, no cookies/storage/DOM of the app) under a CSP with
-  `connect-src 'none'` and no `unsafe-eval`; the runner enforces a time limit and output caps (`10` D28).
+  `connect-src 'none'` and no `unsafe-eval`; the runner enforces a time limit and output caps (D28).
 - The API Request Builder sends requests the user composes directly to the target API from
   `/sandbox/http-client.html` (opaque origin, `credentials: omit`, no referrer). This is the tool's purpose and is
   disclosed in its UI; nothing passes through Rhea servers. Browsers still enforce CORS.

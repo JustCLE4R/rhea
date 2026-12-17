@@ -10,7 +10,7 @@ import { YtDlpExtractor } from './extractor/ytdlp';
  * Needs yt-dlp (+ ffmpeg, Deno) on PATH or via MEDIA_DOWNLOADER_*_PATH:
  *   MEDIA_DOWNLOADER_SMOKE=1 pnpm --filter @rhea/backend test:smoke
  * The production images ship without dev dependencies, so on the server use the end-to-end
- * curl smoke check in docs/agent/05-deployment-and-infra.md (§ Media Downloader) instead.
+ * curl smoke check in docs/design/deployment.md (§ Media Downloader) instead.
  * Platforms change often; a failure here means "update yt-dlp", not necessarily a code bug.
  */
 const enabled = process.env.MEDIA_DOWNLOADER_SMOKE === '1';

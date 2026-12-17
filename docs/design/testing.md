@@ -1,7 +1,9 @@
-# 11 — Testing Guide
+# Testing Guide
+
+> **Related:** [tools.md](tools.md) · [frontend.md](frontend.md) · [troubleshooting.md](troubleshooting.md). Index: [README.md](README.md).
 
 How to test everything in this repo, with copyable patterns taken from the existing suites. Setup
-details (runner, jsdom polyfills) are in `02-frontend-guide.md` §8; failures in `09-troubleshooting.md` §14–17.
+details (runner, jsdom polyfills) are in `frontend.md` §8; failures in `troubleshooting.md` §14–17.
 
 ---
 
@@ -173,4 +175,4 @@ A proper `RuleTester` suite for `eslint-rules/tool-boundaries.js` would be a wel
 - Tests are deterministic: no real network, no dependence on wall-clock time or test order.
 - Each test asserts one behaviour; the name states it ("rejects malformed input …").
 - A bug fix comes with a test that fails without the fix.
-- Current baseline: **110 tests**. The count should only go up; record big changes in `AGENTS.md` §1.
+- Current baseline (2026-12-17): **frontend 1,007 tests** in 100 files, **backend 289 passed + 3 skipped** in 17 files (the skips are the live Media Downloader smoke test, `describe.skipIf(!enabled)`). Phase 1 started at 110. The count should only go up; record big changes in `AGENTS.md` §1.

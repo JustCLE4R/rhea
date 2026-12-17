@@ -3,7 +3,7 @@ import { type ReactElement, useCallback, useEffect, useRef, useState } from 'rea
 /**
  * Hosts one of the static `/sandbox/*.html` pages in a hidden `<iframe sandbox="allow-scripts">`.
  * The frame has an opaque origin (never add `allow-same-origin`), so code inside it cannot read the
- * app's cookies, storage or DOM; nginx gives each sandbox page its own narrow CSP (`05` §3).
+ * app's cookies, storage or DOM; nginx gives each sandbox page its own narrow CSP (`docs/design/deployment.md` §3).
  *
  * Messages are accepted only when `event.source` is this frame's window; outgoing messages use
  * `'*'` because an opaque origin cannot be targeted by name.

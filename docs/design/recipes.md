@@ -1,4 +1,6 @@
-# 08 — Recipes (step-by-step how-tos)
+# Recipes (step-by-step how-tos)
+
+> **Related:** [codebase-reference.md](codebase-reference.md) · [tools.md](tools.md) · [workflow.md](workflow.md). Index: [README.md](README.md).
 
 Each recipe lists the exact commands and files. Run commands from the **repo root**. Finish every
 recipe with `pnpm check`.
@@ -22,7 +24,7 @@ recipe with `pnpm check`.
    import them **only** inside the tool folder.
 5. `pnpm check`, then confirm the chunk: `ls frontend/dist/assets | grep jwt-decoder`.
 6. Smoke test: `pnpm dev`, open `http://localhost:5173/tools/jwt-decoder`, try light/dark and a narrow window.
-7. Tick it in `06-roadmap-and-tasks.md` if it was on the backlog.
+7. Tick it in `docs/plan.md` if it was on the backlog.
 8. Run `pnpm readme:catalog` to regenerate the README tool catalog and counts (the one allowed change
    outside the tool folder; it rewrites only generated parts of `README.md`).
 
@@ -44,8 +46,8 @@ Then **immediately**:
    `next-themes`) with `pnpm --filter @rhea/frontend remove <pkg>`.
 3. If the component imports `next-themes` (e.g. `sonner`), rewire it to `usePreferences((s) => s.theme)`.
 4. Keep the generated file close to upstream (ESLint relaxes `consistent-type-imports` for `components/ui/`).
-5. If only tools use it, verify it doesn't land in the eager bundle after `pnpm build` (`02` §7).
-6. Add it to the primitive list in `07-codebase-reference.md` §4.
+5. If only tools use it, verify it doesn't land in the eager bundle after `pnpm build` (`frontend.md` §7).
+6. Add it to the primitive list in `codebase-reference.md` §4.
 
 ---
 
@@ -56,7 +58,7 @@ Then **immediately**:
    should appear (array order = display order everywhere).
 3. Nothing else: the sidebar, pills, palette, category page and `create-tool` (which parses the
    union) update automatically. Empty categories are hidden until a tool uses them.
-4. Update the category lists in `03-tool-development.md`, `07-codebase-reference.md`, and this file.
+4. Update the category lists in `tools.md`, `codebase-reference.md`, and this file.
 
 ---
 
@@ -67,19 +69,19 @@ Then **immediately**:
 2. Re-export it from `shared/src/index.ts`.
 3. Only `zod` and TypeScript are allowed: no React, no `@/…`, no Node-only APIs (ESLint enforces).
 4. Consume it as `import { fooSchema } from '@rhea/shared'` (frontend, later backend).
-5. Document it in `07-codebase-reference.md` §7. `pnpm check` type-checks `shared` too.
+5. Document it in `codebase-reference.md` §7. `pnpm check` type-checks `shared` too.
 
 ---
 
 ## 5. Change the preferences store
 
 - **Add an action or derived helper:** edit `frontend/src/store/preferences.ts`, add tests to
-  `preferences.test.ts`, document it in `07` §2.
+  `preferences.test.ts`, document it in `codebase-reference.md` §2.
 - **Add a persisted field:**
   1. Add it to `preferencesDataSchema`, `defaultPreferences`, `partialize`, and (if exportable)
      `preferencesExportSchema` / `buildPreferencesExport` / `importPreferences`.
   2. Bump the persist `version` and add a `migrate(persisted, version)` that fills the new field.
-  3. Keep it a *preference*. Tool data must never go here (`01` §2).
+  3. Keep it a *preference*. Tool data must never go here (`architecture.md` §2).
 - **Change `PREFERENCES_STORAGE_KEY` or the `{ state: { theme } }` shape:** also update the inline
   script in `frontend/index.html`, or users will see a theme flash.
 
@@ -108,7 +110,7 @@ TypeScript 7, decline (typescript-eslint supports `<6.1`). pnpm 12 may print
 3. Add tests in `tool-kit.test.tsx` (or a new `<Name>.test.tsx`); export pure helpers (like
    `matchesAccept`) so they can be unit-tested.
 4. Accessibility: labels, `aria-*`, keyboard support.
-5. Document props in `07` §3 and add a row to `02` §4.
+5. Document props in `codebase-reference.md` §3 and add a row to `frontend.md` §4.
 6. If you change props of an existing component, update every tool that uses it in the same change
    (`grep -rn "<Name" frontend/src/tools`).
 
@@ -127,9 +129,9 @@ The dashboard already uses typed search params (`validateSearch` in `router.tsx`
 
 ---
 
-## 9. Offload heavy work to a Web Worker *(standard Vite pattern; not used yet)*
+## 9. Offload heavy work to a Web Worker *(standard Vite pattern; used by `regex-tester`, `find-and-replace`, `secret-scanner`, `image-to-svg`)*
 
-Keep the worker file inside the tool folder so it ships with the tool:
+Keep the worker file inside the tool folder so it ships with the tool (copy `productivity/find-and-replace/` for a ReDoS-safe regex worker with a time limit):
 ```ts
 // frontend/src/tools/<category>/<slug>/index.tsx
 const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
@@ -148,7 +150,7 @@ pnpm --filter @rhea/frontend exec vitest run src/tools/<category>/<slug>  # one 
 pnpm --filter @rhea/frontend exec vitest run -t "name of test" # by test name
 pnpm build && ls frontend/dist/assets                            # inspect chunks
 ```
-Then look up the symptom in `09-troubleshooting.md`.
+Then look up the symptom in `troubleshooting.md`.
 
 ---
 
@@ -163,16 +165,19 @@ Change `SITE_NAME` in `frontend/src/lib/site.ts` and `<title>` in `frontend/inde
 
 | You changed… | Update |
 | --- | --- |
-| Project state / phase progress | `AGENTS.md` §1, `06-roadmap-and-tasks.md` |
-| A public API, props, or store shape | `07-codebase-reference.md` |
-| Folder structure | `AGENTS.md` §3, `01-architecture.md` §3 |
+| Project state / phase progress | `AGENTS.md` §1, `docs/plan.md` (tick the batch, then run `node .claude/skills/rhea-plan/scripts/archive-done.mjs`) |
+| A batch was added, reordered or split | `docs/plan.md` (Claude Code, the `rhea-plan` skill) |
+| The owner said "fix later" | `docs/known-issues.md` |
+| You audited finished work | `docs/audits/<date>-<topic>.md` (the `rhea-audit` skill) |
+| A public API, props, or store shape | `codebase-reference.md` |
+| Folder structure | `AGENTS.md` §3, `architecture.md` §3 |
 | Commands/scripts | `AGENTS.md` §4, root `README.md` |
-| A convention or a non-obvious decision | `10-decisions.md` (+ the relevant guide) |
-| You hit and solved a non-obvious problem | `09-troubleshooting.md` |
-| Deployment files | `05-deployment-and-infra.md` |
-| Test setup or a new testing pattern | `11-testing-guide.md` |
-| A new UI pattern or tool archetype | `12-ui-ux-and-accessibility.md` |
-| Security headers, CSP, or handling of untrusted input | `13-security-and-privacy.md` |
-| Bundle sizes (after platform changes) or dependency policy | `14-performance-and-dependencies.md` §1 |
-| Git/CI/release process | `15-workflow-and-maintenance.md` |
-| Introduced a new concept or term | `16-glossary.md` |
+| A convention or a non-obvious decision | `docs/decisions.md` (+ the relevant guide) |
+| You hit and solved a non-obvious problem | `troubleshooting.md` |
+| Deployment files | `deployment.md` |
+| Test setup or a new testing pattern | `testing.md` |
+| A new UI pattern or tool archetype | `ui-ux-and-accessibility.md` |
+| Security headers, CSP, or handling of untrusted input | `security-and-privacy.md` |
+| Bundle sizes (after platform changes) or dependency policy | `performance-and-dependencies.md` §1 |
+| Git/CI/release process | `workflow.md` |
+| Introduced a new concept or term | `README.md` |

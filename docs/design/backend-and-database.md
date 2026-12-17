@@ -1,17 +1,17 @@
-# 04 — Backend, Database & Worker Architecture (Phases 4–5 Reference)
+# Backend, Database & Worker Architecture (Phases 4–5 Reference)
 
-> **Status (2026-12-01):** Prisma 7 + `tools_db`, Redis + BullMQ and the `worker` container are now
-> implemented for the Media Downloader (`17-media-downloader.md`, decisions D22–D26). Module layout
-> below is the target; actual code lives in `backend/src/infra/` and `backend/src/modules/media-downloader/`.
+> **Related:** [media-downloader.md](media-downloader.md) · [deployment.md](deployment.md) · [security-and-privacy.md](security-and-privacy.md) · [decisions.md](../decisions.md). Index: [README.md](README.md).
 
-> **IMPORTANT:** Do NOT scaffold or deploy this layer during Phase 1–3 unless the user explicitly
-> starts Phase 4. This document is the binding specification for when it does. The integration
-> steps for *this* monorepo are in §5. Kickoff prompt: `docs/prompts/START-PHASE-4.md`.
+> **Status (2026-12-17):** Phase 4 is live in the code. Two modules run on this layer:
+> the **Media Downloader** (Prisma 7 + `tools_db` table `media_download_jobs`, Redis + BullMQ, the
+> `worker` container; `media-downloader.md`, D22–D26) and the **URL Shortener** (`short_links`, public
+> `/s/:code` redirects; D33). Both are **off by default** (`MEDIA_DOWNLOADER_ENABLED`, `URL_SHORTENER_ENABLED`)
+> and not yet verified on the server (Batch 4.5). The module layout in §1 is the target; actual code
+> lives in `backend/src/{app.ts,config,plugins,infra}` and `backend/src/modules/{health,media-downloader,url-shortener}/`.
 >
-> Already in place for Phase 4: `shared/` (`@rhea/shared`) with `API_BASE_PATH`,
-> `problemDetailsSchema`, and the job schemas; `frontend/src/lib/api-client.ts` (`apiFetch` + `ApiError`);
-> the commented `backend`/`worker`/`redis` services in `deploy/docker-compose.yml`; the commented
-> `/api/` block in `deploy/nginx.conf`. `backend/` depends on `@rhea/shared` and never imports from `frontend/`.
+> This document is the binding specification for the backend. New backend work is planned as batches in
+> `docs/plan.md` (Phase 4: uploads in Batch 4.6, fast server-sync tools in Batch 4.7).
+> `backend/` depends on `@rhea/shared` and never imports from `frontend/`.
 
 ---
 
@@ -98,6 +98,14 @@ Frontend calls relative paths (`/api/v1/...`) so there are zero CORS issues and 
 
 ## 5. Phase 4 integration checklist for this monorepo
 
+> **Done (Batches 4.1–4.2).** Kept as the record of how `backend/` is wired into the workspace, and as
+> the checklist for any new package. Where the code differs from a step, the code wins; the
+> differences today: the build bundles with esbuild (`backend/scripts/build.mjs`); `@tanstack/react-query`
+> was **not** installed (out of scope until the owner asks, `AGENTS.md` §1; server tools use `apiFetch` +
+> local state); `backend` is a **default** Compose service (only `redis` + `worker` use `--profile worker`);
+> `/api/` and `/s/` are active in `deploy/nginx.conf`. For a new backend module, follow the
+> `rhea-backend-dev` skill.
+
 Follow in order. Each step names the exact files.
 
 1. **Package skeleton:** create `backend/package.json` with `"name": "@rhea/backend"`,
@@ -128,7 +136,8 @@ Follow in order. Each step names the exact files.
    `deploy/docker-compose.yml`. They use `profiles`, have **no `ports:`**, use
    `extra_hosts: ["host.docker.internal:host-gateway"]` for MySQL, and set `env_file: ../backend/.env`
    (never commit `.env`). Uncomment `location /api/` in `deploy/nginx.conf`.
-9. **Docs:** update `AGENTS.md` §1 (current state), `01-architecture.md` §3 tree,
-   `07-codebase-reference.md` (new shared schemas), `10-decisions.md`, and tick `06-roadmap-and-tasks.md`.
-10. **Verify:** `pnpm check` passes; `docker compose -f deploy/docker-compose.yml --profile backend up -d --build`;
+9. **Docs:** update `AGENTS.md` §1 (current state), `architecture.md` §3 tree,
+   `codebase-reference.md` (new shared schemas), `docs/decisions.md`, and tick `docs/plan.md`.
+10. **Verify:** `pnpm check` passes; `docker compose -f deploy/docker-compose.yml up -d --build`
+    (the backend is a default service now; `--profile backend` no longer exists);
     `curl -s http://127.0.0.1:2222/api/v1/health`.
