@@ -61,14 +61,14 @@ describe('url shortener HTTP API', () => {
     expect(res.statusCode).toBe(201);
     expect(res.headers['cache-control']).toBe('no-store');
     const link = createShortLinkResponseSchema.parse(res.json());
-    expect(link).toMatchObject({ code: 'abcd2345', shortPath: '/s/abcd2345', targetUrl: 'https://example.com/page?x=1', expiresAt: null, clickCount: 0, expired: false });
+    expect(link).toMatchObject({ code: 'abcd2345', shortPath: '/s/abcd2345', targetUrl: 'https://example.com/page?x=1', expiresAt: null, clickCount: 0, previewCount: 0, expired: false });
     expect(link.ownerToken.length).toBeGreaterThanOrEqual(32);
     const row = repo.rows.get('abcd2345');
     expect(row?.ownerTokenHash).toMatch(/^[0-9a-f]{64}$/);
     expect(row?.ownerTokenHash).not.toContain(link.ownerToken);
     expect(row?.clientKey).toMatch(/^[0-9a-f]{64}$/);
 
-    const redirect = await app.inject({ method: 'GET', url: '/s/abcd2345' });
+    const redirect = await app.inject({ method: 'GET', url: '/s/abcd2345/go' });
     expect(redirect.statusCode).toBe(302);
     expect(redirect.headers.location).toBe('https://example.com/page?x=1');
     expect(redirect.headers['referrer-policy']).toBe('no-referrer');
@@ -76,7 +76,7 @@ describe('url shortener HTTP API', () => {
     expect(repo.rows.get('abcd2345')?.clickCount).toBe(1);
 
     // Codes are case-insensitive.
-    expect((await app.inject({ method: 'GET', url: '/s/ABCD2345' })).statusCode).toBe(302);
+    expect((await app.inject({ method: 'GET', url: '/s/ABCD2345/go' })).statusCode).toBe(302);
     expect(repo.rows.get('abcd2345')?.clickCount).toBe(2);
   });
 
@@ -129,17 +129,19 @@ describe('url shortener HTTP API', () => {
   it('expires links: 410 on redirect, owner can still see and delete them', async () => {
     const created = createShortLinkResponseSchema.parse((await create({ url: 'https://example.com', alias: 'soon', expiresIn: '1h' })).json());
     expect(created.expiresAt).toBe('2026-12-02T11:00:00.000Z');
-    expect((await app.inject({ method: 'GET', url: '/s/soon' })).statusCode).toBe(302);
+    expect((await app.inject({ method: 'GET', url: '/s/soon/go' })).statusCode).toBe(302);
 
     clock = new Date('2026-12-02T11:00:00.000Z');
-    const gone = await app.inject({ method: 'GET', url: '/s/soon' });
-    expect(gone.statusCode).toBe(410);
-    expect(gone.json()).toMatchObject({ code: 'LINK_EXPIRED' });
-    expect(gone.headers['cache-control']).toBe('no-store');
-    expect(gone.headers.location).toBeUndefined();
+    for (const path of ['/s/soon', '/s/soon/go', '/s/soon/image']) {
+      const gone = await app.inject({ method: 'GET', url: path });
+      expect(gone.statusCode, path).toBe(410);
+      expect(gone.json(), path).toMatchObject({ code: 'LINK_EXPIRED' });
+      expect(gone.headers['cache-control'], path).toBe('no-store');
+      expect(gone.headers.location, path).toBeUndefined();
+    }
 
     const stats = await app.inject({ method: 'GET', url: `${BASE}/links/soon`, headers: { 'x-owner-token': created.ownerToken } });
-    expect(shortLinkSchema.parse(stats.json())).toMatchObject({ expired: true, clickCount: 1 });
+    expect(shortLinkSchema.parse(stats.json())).toMatchObject({ expired: true, clickCount: 1, previewCount: 0 });
   });
 
   it('lets only the owner read stats and delete; deletion takes effect immediately', async () => {
@@ -184,8 +186,8 @@ describe('url shortener HTTP API', () => {
     expect(limited.json()).toMatchObject({ code: 'RATE_LIMITED' });
     expect(limited.headers['retry-after']).toBeDefined();
 
-    for (let i = 0; i < 3; i += 1) expect((await app.inject({ method: 'GET', url: '/s/rl-one' })).statusCode).toBe(302);
-    expect((await app.inject({ method: 'GET', url: '/s/rl-one' })).statusCode).toBe(429);
+    for (let i = 0; i < 3; i += 1) expect((await app.inject({ method: 'GET', url: '/s/rl-one/go' })).statusCode).toBe(302);
+    expect((await app.inject({ method: 'GET', url: '/s/rl-one/go' })).statusCode).toBe(429);
   });
 });
 

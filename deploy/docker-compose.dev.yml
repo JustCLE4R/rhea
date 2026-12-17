@@ -22,6 +22,9 @@ x-dev-env: &dev-env
   REDIS_URL: redis://redis:6379
   MEDIA_DOWNLOADER_ENABLED: "true"
   URL_SHORTENER_ENABLED: "true"
+  # Screenshots of short-link destinations (Batch 4.9): needs `--profile worker` (the browser container). Off unless asked:
+  #   URL_SHORTENER_SCREENSHOTS_ENABLED=true docker compose -f deploy/docker-compose.dev.yml --profile worker up --build --watch
+  URL_SHORTENER_SCREENSHOTS_ENABLED: ${URL_SHORTENER_SCREENSHOTS_ENABLED:-false}
   MEDIA_DOWNLOADER_STORAGE_PATH: /data/tmp/media-downloader
 
 x-dev-image: &dev-image
@@ -113,6 +116,14 @@ services:
     stop_grace_period: 10s
     environment:
       <<: *dev-env
+      # Dummy dev-only values (never use them on a server): the browser agent's secret and this container's address on browser_net.
+      SCREENSHOT_BROWSER_SECRET: dev-only-browser-secret-0123456789abcdef
+      SCREENSHOT_BROWSER_URL: http://browser:3001
+      SCREENSHOT_PROXY_BIND: 10.89.250.10
+    networks:
+      default: {}
+      browser_net:
+        ipv4_address: 10.89.250.10
     volumes:
       - media_data:/data/tmp
     depends_on:
@@ -139,6 +150,44 @@ services:
           path: ../backend/Dockerfile
         - action: rebuild
           path: ../pnpm-lock.yaml
+
+  # Headless Chromium for short-link screenshots (Batch 4.9, D55): the same isolation as production
+  # (deploy/docker-compose.yml `browser`): its own image, non-root, read-only, no capabilities, internal-only
+  # `browser_net`, no env_file, no ports. Rebuild it to pick up agent changes (it has no hot reload).
+  browser:
+    profiles: ["worker"]
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+      target: browser
+    image: tools-browser:latest
+    restart: unless-stopped
+    init: true
+    environment:
+      BROWSER_CONTROL_SECRET: dev-only-browser-secret-0123456789abcdef
+      BROWSER_PROXY_URL: http://10.89.250.10:3128
+      BROWSER_NO_SANDBOX: ${BROWSER_NO_SANDBOX:-false}
+    networks:
+      browser_net:
+        ipv4_address: 10.89.250.20
+    cpus: "1.0"
+    mem_limit: 1g
+    pids_limit: 256
+    shm_size: 256m
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=./browser-seccomp.json
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
 
   # Vite dev server with HMR; proxies /api to the backend container.
   frontend:
@@ -172,6 +221,15 @@ services:
           path: ../shared/package.json
         - action: rebuild
           path: ../pnpm-lock.yaml
+
+networks:
+  # Internal: no internet, no route to the default network. Members: worker + browser.
+  browser_net:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.89.250.0/24
 
 volumes:
   mysql_data:

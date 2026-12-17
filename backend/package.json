@@ -23,6 +23,7 @@
     "@rhea/shared": "workspace:*",
     "bullmq": "6.7.10",
     "fastify": "^5.12.8",
+    "htmlparser2": "^12.0.0",
     "ioredis": "6.1.0",
     "pino": "10.1.0",
     "zod": "^4.6.7"
@@ -30,6 +31,7 @@
   "devDependencies": {
     "@types/node": "^26.6.11",
     "esbuild": "^0.28.2",
+    "playwright-core": "1.66.0",
     "prisma": "7.10.1",
     "tsx": "^4.23.15",
     "vitest": "^5.1.2"

@@ -9,6 +9,7 @@ import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { HttpProblem } from '../../plugins/error-handler';
 import { renderShortLinkErrorPage, SHORT_LINK_PAGE_CSP } from './error-page';
+import { renderPreviewPage } from './preview-page';
 import { ShortenerError } from './errors';
 import { clientKeyFor, type UrlShortenerService } from './service';
 
@@ -87,9 +88,10 @@ export const urlShortenerRoutes: FastifyPluginAsync<UrlShortenerRouteOptions> = 
 };
 
 /**
- * Public redirector `GET /s/:code` (registered at the root, outside `/api`). 302 with no-store so
- * deletions and expiry take effect immediately, and `Referrer-Policy: no-referrer` so the page that
- * linked to the short URL is not leaked to the destination.
+ * Public short-link routes (registered at the root, outside `/api`): `/s/:code` is the preview page,
+ * `/s/:code/go` the 302 (no-store, so deletions and expiry take effect immediately; `Referrer-Policy:
+ * no-referrer` so the page that linked to the short URL is not leaked to the destination), and
+ * `/s/:code/image` the proxied preview image. Anything else under `/s/` is a 404.
  */
 export const shortLinkRedirectRoutes: FastifyPluginAsync<UrlShortenerRouteOptions> = async (app, options) => {
   const { service, rateLimit } = options;
@@ -118,10 +120,41 @@ export const shortLinkRedirectRoutes: FastifyPluginAsync<UrlShortenerRouteOption
       .send(renderShortLinkErrorPage({ status, code, path: request.url.split('?')[0] ?? SHORT_LINK_PATH_PREFIX }));
   });
 
-  app.get(`${SHORT_LINK_PATH_PREFIX}:code`, { config: limiter(rateLimit, rateLimit?.redirect) }, async (request, reply) => {
+  const rate = { config: limiter(rateLimit, rateLimit?.redirect) };
+  const requireService = (): UrlShortenerService => {
     if (!service) throw new ShortenerError('SERVICE_DISABLED');
-    const target = await service.resolveRedirect(codeFrom(request.params));
+    return service;
+  };
+
+  // The preview page: what the link is and where it goes. Counts a preview, never redirects (D52).
+  app.get(`${SHORT_LINK_PATH_PREFIX}:code`, rate, async (request, reply) => {
+    const svc = requireService();
+    const { code, view, screenshot, now } = await svc.getPreview(codeFrom(request.params));
+    return reply.status(200).type('text/html; charset=utf-8').send(renderPreviewPage({ code, view, origin: svc.origin, screenshot, now }));
+  });
+
+  // Continue: the redirect D33 used to do on `/s/:code`. Counts a continue.
+  app.get(`${SHORT_LINK_PATH_PREFIX}:code/go`, rate, async (request, reply) => {
+    const target = await requireService().resolveContinue(codeFrom(request.params));
     return reply.redirect(target, 302);
+  });
+
+  // The server's own screenshot of the destination (Batch 4.9), or 404. Short private cache: it changes at most hourly.
+  app.get(`${SHORT_LINK_PATH_PREFIX}:code/screenshot`, rate, async (request, reply) => {
+    const bytes = await requireService().getScreenshot(codeFrom(request.params));
+    if (!bytes) throw new ShortenerError('LINK_NOT_FOUND', 'This link has no screenshot.');
+    return reply.header('cache-control', 'private, max-age=300').header('x-content-type-options', 'nosniff').type('image/webp').send(bytes);
+  });
+
+  // The destination's preview image, fetched and sniffed by this server (D27 pattern). Never SVG.
+  app.get(`${SHORT_LINK_PATH_PREFIX}:code/image`, rate, async (request, reply) => {
+    const image = await requireService().getPreviewImage(codeFrom(request.params));
+    if (!image) throw new ShortenerError('LINK_NOT_FOUND', 'This link has no preview image.');
+    return reply
+      .header('cache-control', 'private, max-age=3600')
+      .header('x-content-type-options', 'nosniff')
+      .type(image.type)
+      .send(image.bytes);
   });
 
   // `/s/` and deeper paths (`/s/a/b`) are never valid codes: same 404 page instead of the generic one.

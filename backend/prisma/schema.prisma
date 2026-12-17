@@ -80,7 +80,10 @@ model ShortLink {
   ownerTokenHash String    @db.Char(64)
   /// SHA-256 of the creator's IP (abuse investigation only; never the raw IP).
   clientKey      String    @db.Char(64)
+  /// Visitors who pressed Continue on the preview page (`/s/:code/go`).
   clickCount     Int       @default(0)
+  /// Opens of the preview page (`/s/:code`). Added in Batch 4.8.
+  previewCount   Int       @default(0)
   createdAt      DateTime  @default(now()) @db.DateTime(3)
   /// Null = never expires. Expired links answer 410 and are never redirected.
   expiresAt      DateTime? @db.DateTime(3)

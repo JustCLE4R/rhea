@@ -16,6 +16,7 @@ import {
   QUEUE_MAINTENANCE,
   RedisMediaStateStore,
 } from './modules/media-downloader/queue';
+import { startScreenshotWorker } from './modules/url-shortener/screenshot/worker';
 import { PrismaMediaJobRepository } from './modules/media-downloader/repository';
 import { LocalMediaStorage } from './modules/media-downloader/storage';
 import { processDownload, processInspect, processMaintenance, type ProcessorDeps } from './modules/media-downloader/worker/processors';
@@ -28,10 +29,13 @@ import { processDownload, processInspect, processMaintenance, type ProcessorDeps
 async function main(): Promise<void> {
   const env = parseEnv();
   const logger = createLogger(env.LOG_LEVEL, 'worker');
+  // Short-link screenshots (Batch 4.9) are independent of the media downloader: either may run alone.
+  const screenshots = await startScreenshotWorker(env, logger);
   if (!env.MEDIA_DOWNLOADER_ENABLED || !env.DATABASE_URL || !env.REDIS_URL) {
-    logger.warn('MEDIA_DOWNLOADER_ENABLED is false (or DATABASE_URL/REDIS_URL missing); worker idle.');
+    if (!screenshots) logger.warn('MEDIA_DOWNLOADER_ENABLED is false (or DATABASE_URL/REDIS_URL missing) and screenshots are off; worker idle.');
     // Stay alive without work so `restart: unless-stopped` doesn't crash-loop.
     await new Promise<void>((resolve) => process.once('SIGTERM', () => resolve()));
+    await screenshots?.close();
     return;
   }
 
@@ -124,7 +128,7 @@ async function main(): Promise<void> {
     downloadWorker.cancelAllJobs('shutdown');
     inspectWorker.cancelAllJobs('shutdown');
     await Promise.allSettled([inspectWorker.close(), downloadWorker.close(), maintenanceWorker.close()]);
-    await Promise.allSettled([downloadQueue.close(), maintenanceQueue.close(), proxy.close()]);
+    await Promise.allSettled([downloadQueue.close(), maintenanceQueue.close(), proxy.close(), screenshots?.close()]);
     await Promise.allSettled([subscriber.quit(), connection.quit(), prisma.$disconnect()]);
     process.exit(0);
   };

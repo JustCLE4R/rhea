@@ -168,7 +168,7 @@ export function ownerTokenFile(link: ShortLink, url: string, ownerToken: string)
     `Expires:     ${link.expiresAt ?? 'never'}`,
     `Owner token: ${ownerToken}`,
     '',
-    'Keep this token private. It is the only way to see click counts or delete the link',
+    'Keep this token private. It is the only way to see preview and continue counts or delete the link',
     '(URL Shortener tool > Manage a link). It cannot be recovered: only its hash is stored.',
     '',
   ].join('\n');

@@ -92,8 +92,36 @@ export const envSchema = z
     /** `/s/:code` redirects per window per IP (slows down code enumeration). */
     URL_SHORTENER_RATE_LIMIT_REDIRECT: int(120, 1, 100_000),
     URL_SHORTENER_RATE_LIMIT_WINDOW_SECONDS: int(60, 1, 86_400),
+    /**
+     * Fetch the destination when a link is previewed (title, description, image). `false` is the operations
+     * kill switch: no request ever leaves for a destination; the page shows only the address and its warnings.
+     */
+    URL_SHORTENER_PREVIEW_FETCH: bool(true),
+
+    // --- Screenshots of short-link destinations (Batch 4.9, D55) ----------------------------------
+    /** Off by default. Needs Redis, the `worker` profile and the isolated browser container (deployment.md §4, §9). */
+    URL_SHORTENER_SCREENSHOTS_ENABLED: bool(false),
+    /** Screenshots the worker starts per hour, whatever asks for them. */
+    URL_SHORTENER_SCREENSHOT_HOURLY_CAP: int(60, 1, 10_000),
+    /** A visit queues a new screenshot when the last one is older than this. */
+    URL_SHORTENER_SCREENSHOT_REFRESH_MINUTES: int(60, 5, 10_080),
+    /** No new screenshot is queued while this many are waiting or running. */
+    URL_SHORTENER_SCREENSHOT_QUEUE_MAX: int(20, 1, 1000),
+    /** Where the worker reaches the browser agent (only on `browser_net`). */
+    SCREENSHOT_BROWSER_URL: z.string().trim().min(1).default('http://browser:3001'),
+    /** Shared secret for the browser agent. Worker only: never put it in the API's environment. At least 32 characters. */
+    SCREENSHOT_BROWSER_SECRET: z.string().trim().optional(),
+    /** The worker's address on `browser_net`, where the browser's egress proxy listens. Never 0.0.0.0. */
+    SCREENSHOT_PROXY_BIND: z.string().trim().optional(),
+    SCREENSHOT_PROXY_PORT: z.coerce.number().int().min(1).max(65535).default(3128),
   })
   .superRefine((env, ctx) => {
+    if (env.URL_SHORTENER_SCREENSHOTS_ENABLED && !env.REDIS_URL) {
+      ctx.addIssue({ code: 'custom', path: ['REDIS_URL'], message: 'REDIS_URL is required when URL_SHORTENER_SCREENSHOTS_ENABLED=true.' });
+    }
+    if (env.SCREENSHOT_PROXY_BIND !== undefined && /^(0\.0\.0\.0|::|\[::\]|)$/.test(env.SCREENSHOT_PROXY_BIND)) {
+      ctx.addIssue({ code: 'custom', path: ['SCREENSHOT_PROXY_BIND'], message: 'SCREENSHOT_PROXY_BIND must be the worker address on browser_net, never a wildcard.' });
+    }
     if (env.URL_SHORTENER_ENABLED) {
       if (!env.DATABASE_URL) {
         ctx.addIssue({ code: 'custom', path: ['DATABASE_URL'], message: 'DATABASE_URL is required when URL_SHORTENER_ENABLED=true.' });

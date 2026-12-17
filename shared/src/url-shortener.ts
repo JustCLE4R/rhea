@@ -34,6 +34,8 @@ export const urlShortenerErrorCodeSchema = z.enum([
   'ALIAS_TAKEN',
   'LINK_NOT_FOUND',
   'LINK_EXPIRED',
+  /** The destination now resolves to a private network address; `/s/:code/go` refuses to continue (Batch 4.8). */
+  'LINK_BLOCKED',
   'RATE_LIMITED',
   'SERVICE_DISABLED',
   'INTERNAL_ERROR',
@@ -77,7 +79,10 @@ export const shortLinkSchema = z.object({
   targetUrl: z.string(),
   createdAt: z.iso.datetime(),
   expiresAt: z.iso.datetime().nullable(),
+  /** Visitors who clicked Continue on the preview page (`/s/:code/go`). Before Batch 4.8 this counted every redirect. */
   clickCount: z.number().int().nonnegative(),
+  /** Times the preview page (`/s/:code`) was opened (Batch 4.8). Includes link-unfurl bots. */
+  previewCount: z.number().int().nonnegative(),
   expired: z.boolean(),
 });
 export type ShortLink = z.infer<typeof shortLinkSchema>;

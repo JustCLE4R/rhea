@@ -9,7 +9,10 @@ import { PrismaMediaJobRepository } from './modules/media-downloader/repository'
 import { MediaDownloaderService } from './modules/media-downloader/service';
 import { LocalMediaStorage } from './modules/media-downloader/storage';
 import { PrismaShortLinkRepository } from './modules/url-shortener/repository';
-import { UrlShortenerService } from './modules/url-shortener/service';
+import { BullScreenshotQueue } from './modules/url-shortener/screenshot/queue';
+import { DEFAULT_SCREENSHOT_CONFIG, ScreenshotService } from './modules/url-shortener/screenshot/service';
+import { RedisShotStore } from './modules/url-shortener/screenshot/store';
+import { createPreviewService, UrlShortenerService } from './modules/url-shortener/service';
 
 async function main(): Promise<void> {
   const env = parseEnv();
@@ -58,12 +61,36 @@ async function main(): Promise<void> {
     };
   }
 
+  // Screenshots (Batch 4.9) need Redis and the preview fetch; without either the page stays as in Batch 4.8.
+  let screenshots: ScreenshotService | undefined;
+  if (shortenerEnabled && env.URL_SHORTENER_SCREENSHOTS_ENABLED && env.URL_SHORTENER_PREVIEW_FETCH && env.REDIS_URL) {
+    const redis = createRedis(env.REDIS_URL, 'api-screenshots', 'fail-fast');
+    const queue = new BullScreenshotQueue(redis);
+    closers.push(
+      () => queue.close(),
+      () => redis.quit(),
+    );
+    screenshots = new ScreenshotService({
+      store: new RedisShotStore(redis),
+      queue,
+      config: {
+        ...DEFAULT_SCREENSHOT_CONFIG,
+        hourlyCap: env.URL_SHORTENER_SCREENSHOT_HOURLY_CAP,
+        refreshMs: env.URL_SHORTENER_SCREENSHOT_REFRESH_MINUTES * 60_000,
+        queueMax: env.URL_SHORTENER_SCREENSHOT_QUEUE_MAX,
+      },
+      logger,
+    });
+  }
+
   if (shortenerEnabled && env.DATABASE_URL) {
     deps.urlShortener = {
       service: new UrlShortenerService({
         repository: new PrismaShortLinkRepository(getPrisma(env.DATABASE_URL).shortLink),
         siteHosts: env.URL_SHORTENER_SITE_HOSTS,
         logger,
+        ...(screenshots ? { screenshots } : {}),
+        previews: createPreviewService({ fetchEnabled: env.URL_SHORTENER_PREVIEW_FETCH, siteHosts: env.URL_SHORTENER_SITE_HOSTS, logger }),
       }),
       rateLimit: {
         create: env.URL_SHORTENER_RATE_LIMIT_CREATE,
@@ -76,7 +103,7 @@ async function main(): Promise<void> {
 
   const app = await buildApp({ loggerInstance: logger }, deps);
   app.log.info(
-    { mediaDownloader: deps.mediaDownloader !== undefined, urlShortener: deps.urlShortener !== undefined },
+    { mediaDownloader: deps.mediaDownloader !== undefined, urlShortener: deps.urlShortener !== undefined, screenshots: screenshots !== undefined },
     'feature configuration',
   );
 

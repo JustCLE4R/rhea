@@ -1,5 +1,5 @@
 import type { CreateShortLinkResponse, ShortLink, ShortLinkExpiry } from '@rhea/shared';
-import { AlertTriangle, Download, ExternalLink, KeyRound, Link2, Loader2, LogIn, MousePointerClick, ServerCog, Trash2 } from 'lucide-react';
+import { AlertTriangle, Download, ExternalLink, Eye, KeyRound, Link2, Loader2, LogIn, MousePointerClick, ServerCog, Trash2 } from 'lucide-react';
 import { type FormEvent, useEffect, useId, useMemo, useState } from 'react';
 import { CopyButton } from '@/components/tool-kit/CopyButton';
 import { OptionsBar } from '@/components/tool-kit/OptionsBar';
@@ -57,8 +57,13 @@ function LinkFacts({ link, url, now }: { link: ShortLink; url: string; now: Date
       <dd className="break-all font-mono">{url}</dd>
       <dt className="text-muted-foreground">Destination</dt>
       <dd className="break-all">{link.targetUrl}</dd>
-      <dt className="text-muted-foreground">Clicks</dt>
-      <dd className="flex items-center gap-1.5 tabular-nums">
+      <dt className="text-muted-foreground">Previews</dt>
+      <dd className="flex items-center gap-1.5 tabular-nums" title="Times the preview page was opened (link-preview bots in chat apps count too)">
+        <Eye className="size-3.5 text-muted-foreground" aria-hidden />
+        {link.previewCount.toLocaleString('en')}
+      </dd>
+      <dt className="text-muted-foreground">Continued</dt>
+      <dd className="flex items-center gap-1.5 tabular-nums" title="Visitors who pressed Continue and went to the destination">
         <MousePointerClick className="size-3.5 text-muted-foreground" aria-hidden />
         {link.clickCount.toLocaleString('en')}
       </dd>
@@ -205,8 +210,9 @@ export default function UrlShortenerTool() {
       <div className="flex items-start gap-3 rounded-lg border bg-muted/40 p-3 text-sm">
         <ServerCog className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
         <p className="text-muted-foreground">
-          Unlike most Rhea tools, links are <strong className="text-foreground">stored on the Rhea server</strong> so that <code>/s/…</code> can redirect anyone who opens them.
-          Creating links is access-restricted to prevent spam and phishing. You get a one-time owner token to see clicks or delete a link; the server keeps only its hash.
+          Unlike most Rhea tools, links are <strong className="text-foreground">stored on the Rhea server</strong> so that <code>/s/…</code> can open for anyone.{' '}
+          <strong className="text-foreground">Visitors first see a preview page</strong> (where the link goes, what the page is, and any warnings) and must click Continue to go there.
+          Creating links is access-restricted to prevent spam and phishing. You get a one-time owner token to see previews and clicks or delete a link; the server keeps only its hash.
         </p>
       </div>
 
@@ -305,7 +311,7 @@ export default function UrlShortenerTool() {
                 <p className="flex items-start gap-2 text-sm">
                   <KeyRound className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
                   <span>
-                    <strong>Save your owner token now; it is shown only once.</strong> You need it to see clicks or delete this link. It cannot be recovered.
+                    <strong>Save your owner token now; it is shown only once.</strong> You need it to see the counts or delete this link. It cannot be recovered.
                   </span>
                 </p>
                 <code className="break-all rounded bg-background px-2 py-1.5 font-mono text-sm">{created.ownerToken}</code>
@@ -360,7 +366,7 @@ export default function UrlShortenerTool() {
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" disabled={!manageCode || manageToken.trim() === '' || manageBusy !== null} onClick={() => void onCheck()}>
               {manageBusy === 'check' ? <Loader2 className="animate-spin" aria-hidden /> : <MousePointerClick aria-hidden />}
-              Show clicks
+              Show stats
             </Button>
             <Button variant="destructive" disabled={!manageCode || manageToken.trim() === '' || manageBusy !== null} onClick={() => void onDelete()}>
               {manageBusy === 'delete' ? <Loader2 className="animate-spin" aria-hidden /> : <Trash2 aria-hidden />}

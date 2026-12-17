@@ -12,6 +12,8 @@ import {
 import type { Logger } from 'pino';
 import type { Resolver } from '../../infra/net-guard';
 import { ShortenerError } from './errors';
+import { DEFAULT_PREVIEW_CONFIG, type PreviewImage, PreviewService, type PreviewView } from './preview';
+import type { ScreenshotService } from './screenshot/service';
 import { DuplicateCodeError, type ShortLinkRecord, type ShortLinkRepository } from './repository';
 import { validateShortLinkTarget } from './target-guard';
 
@@ -22,6 +24,10 @@ export interface UrlShortenerServiceDeps {
   logger: Pick<Logger, 'info' | 'warn' | 'error'>;
   resolver?: Resolver;
   now?: () => Date;
+  /** The link preview (page fetch + cache). Defaults to one with outbound fetching off. */
+  previews?: PreviewService;
+  /** Screenshots of destinations (Batch 4.9). Absent = the page behaves exactly as in Batch 4.8. */
+  screenshots?: ScreenshotService;
   /** Injectable for tests; defaults to a CSPRNG code generator. */
   generateCode?: () => string;
 }
@@ -47,11 +53,61 @@ export function normalizeCode(raw: string): string | null {
   return SHORT_CODE_PATTERN.test(code) ? code : null;
 }
 
+/** The `User-Agent` the preview fetch sends: plainly a bot, naming Rhea and the site. */
+export function previewUserAgent(siteHost: string | undefined): string {
+  return `RheaLinkPreview/1.0 (+https://${siteHost ?? 'tools.yudistira.dev'})`;
+}
+
+/** The preview service wired the way production uses it: the guard is the creation-time target check, run again at visit time. */
+export function createPreviewService(options: {
+  fetchEnabled: boolean;
+  siteHosts: readonly string[];
+  resolver?: Resolver;
+  fetchOptions?: ConstructorParameters<typeof PreviewService>[0]['fetchOptions'];
+  config?: Partial<ConstructorParameters<typeof PreviewService>[0]['config']>;
+  now?: () => number;
+  logger?: { warn(obj: object, msg: string): void };
+}): PreviewService {
+  const { siteHosts, resolver } = options;
+  return new PreviewService({
+    config: { ...DEFAULT_PREVIEW_CONFIG, fetchEnabled: options.fetchEnabled, userAgent: previewUserAgent(siteHosts[0]), ...options.config },
+    guard: async (url) => {
+      await validateShortLinkTarget(url, siteHosts, resolver);
+    },
+    ...(options.fetchOptions ? { fetchOptions: options.fetchOptions } : {}),
+    ...(options.now ? { now: options.now } : {}),
+    ...(options.logger ? { logger: options.logger } : {}),
+  });
+}
+
 export class UrlShortenerService {
   private readonly deps: UrlShortenerServiceDeps;
+  private readonly previews: PreviewService;
+  private readonly screenshots: ScreenshotService | null;
+  /** Background work started by a request (queueing a screenshot); tests await it through `idle()`. */
+  private readonly background = new Set<Promise<unknown>>();
 
   constructor(deps: UrlShortenerServiceDeps) {
     this.deps = deps;
+    this.screenshots = deps.screenshots ?? null;
+    this.previews = deps.previews ?? createPreviewService({ fetchEnabled: false, siteHosts: deps.siteHosts, ...(deps.resolver ? { resolver: deps.resolver } : {}) });
+  }
+
+  /** `https://<first site host>`: the absolute origin for chat-unfurl tags, never taken from a request's Host header. */
+  get origin(): string | null {
+    const host = this.deps.siteHosts[0];
+    return host ? `https://${host}` : null;
+  }
+
+  private later(task: () => Promise<unknown>): void {
+    const running = task().catch(() => undefined);
+    this.background.add(running);
+    void running.finally(() => this.background.delete(running));
+  }
+
+  /** Resolves when the background work a request started has finished (for tests). */
+  async idle(): Promise<void> {
+    while (this.background.size > 0) await Promise.all([...this.background]);
   }
 
   private now(): Date {
@@ -70,6 +126,7 @@ export class UrlShortenerService {
       createdAt: link.createdAt.toISOString(),
       expiresAt: link.expiresAt?.toISOString() ?? null,
       clickCount: link.clickCount,
+      previewCount: link.previewCount,
       expired: this.isExpired(link),
     };
   }
@@ -107,6 +164,12 @@ export class UrlShortenerService {
     }
 
     this.deps.logger.info({ code: record.code, custom: input.alias !== undefined, expiresIn: input.expiresIn }, 'short link created');
+    // A first screenshot, taken in the background. Warming the preview first tells us whether it is a web page at all.
+    const created = record.targetUrl;
+    if (this.screenshots) {
+      const screenshots = this.screenshots;
+      this.later(async () => screenshots.request(created, await this.previews.get(created).catch(() => null)));
+    }
     return { ...this.toDto(record), ownerToken };
   }
 
@@ -133,14 +196,47 @@ export class UrlShortenerService {
     return { code: link.code, deleted: true };
   }
 
-  /** Public redirect lookup: returns the target and counts the click, or throws 404/410. */
-  async resolveRedirect(rawCode: string): Promise<string> {
+  /** A live (existing, unexpired) link for a public route, or 404/410. */
+  private async liveLink(rawCode: string): Promise<ShortLinkRecord> {
     const code = normalizeCode(rawCode);
     if (!code) throw new ShortenerError('LINK_NOT_FOUND');
     const link = await this.deps.repository.findByCode(code);
     if (!link) throw new ShortenerError('LINK_NOT_FOUND');
     if (this.isExpired(link)) throw new ShortenerError('LINK_EXPIRED');
-    await this.deps.repository.incrementClicks(code);
+    return link;
+  }
+
+  /** `GET /s/:code`: counts a preview and returns what the page shows. Never throws for a bad destination. */
+  async getPreview(rawCode: string): Promise<{ code: string; view: PreviewView; screenshot: { takenAt: number } | null; now: number }> {
+    const link = await this.liveLink(rawCode);
+    await this.deps.repository.incrementPreviews(link.code);
+    const view = await this.previews.get(link.targetUrl);
+    const screenshots = this.screenshots;
+    if (!screenshots) return { code: link.code, view, screenshot: null, now: this.now().getTime() };
+    // Visitors see the previous screenshot while a stale or missing one is queued (D55 point 2).
+    if (!view.blocked) this.later(() => screenshots.request(link.targetUrl, view));
+    const record = view.blocked ? null : await screenshots.shown(link.targetUrl);
+    return { code: link.code, view, screenshot: record ? { takenAt: record.takenAt } : null, now: this.now().getTime() };
+  }
+
+  /** `GET /s/:code/go`: counts a continue and returns the target, or refuses (403) when it is now blocked. */
+  async resolveContinue(rawCode: string): Promise<string> {
+    const link = await this.liveLink(rawCode);
+    const blocked = await this.previews.blockedReason(link.targetUrl);
+    if (blocked !== null) throw new ShortenerError('LINK_BLOCKED', blocked);
+    await this.deps.repository.incrementClicks(link.code);
     return link.targetUrl;
+  }
+
+  /** `GET /s/:code/screenshot`: the stored screenshot (WebP), or null. Counts nothing. */
+  async getScreenshot(rawCode: string): Promise<Buffer | null> {
+    const link = await this.liveLink(rawCode);
+    return this.screenshots ? this.screenshots.image(link.targetUrl) : null;
+  }
+
+  /** `GET /s/:code/image`: the proxied preview image, or null. Counts nothing. */
+  async getPreviewImage(rawCode: string): Promise<PreviewImage | null> {
+    const link = await this.liveLink(rawCode);
+    return this.previews.getImage(link.targetUrl);
   }
 }

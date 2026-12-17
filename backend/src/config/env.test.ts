@@ -33,3 +33,12 @@ describe('parseEnv', () => {
     expect(env.MEDIA_DOWNLOADER_EGRESS_PORTS).toEqual([443]);
   });
 });
+
+describe('URL_SHORTENER_PREVIEW_FETCH', () => {
+  it('defaults to on and can be switched off', () => {
+    expect(parseEnv({}).URL_SHORTENER_PREVIEW_FETCH).toBe(true);
+    expect(parseEnv({ URL_SHORTENER_PREVIEW_FETCH: 'false' }).URL_SHORTENER_PREVIEW_FETCH).toBe(false);
+    expect(parseEnv({ URL_SHORTENER_PREVIEW_FETCH: 'true' }).URL_SHORTENER_PREVIEW_FETCH).toBe(true);
+    expect(() => parseEnv({ URL_SHORTENER_PREVIEW_FETCH: 'sometimes' })).toThrow();
+  });
+});

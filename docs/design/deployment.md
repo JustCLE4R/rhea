@@ -28,13 +28,17 @@ Browser ──HTTPS──► Cloudflare edge ──tunnel──► host systemd 
 
         backend (Fastify, no host ports) ──► aaPanel MySQL `tools_db` via host.docker.internal
         --profile worker: redis + worker (yt-dlp/ffmpeg/Deno, outbound only through its SSRF egress proxy)
+                          + browser (headless Chromium for link screenshots, Batch 4.9) on the internal-only `browser_net`:
+
+   tools_net (internet via bridge)        browser_net (internal: true, 10.89.250.0/24, no internet, no gateway)
+   backend  redis  worker ───────────────── worker (10.89.250.10: egress proxy :3128) ◄── browser (10.89.250.20: agent :3001)
 ```
 
 - **Host:** Linux home server with **aaPanel** (manages Docker Compose and MySQL 8) and
   **`cloudflared` as a systemd service**.
 - **Same origin only:** `/` = SPA, `/api/*` = backend. **Never** create `backend.tools.yudistira.dev`:
   Cloudflare Free Universal SSL covers only one subdomain level (`*.yudistira.dev`).
-- **Single published port:** only `tools-gateway` publishes `"0.0.0.0:2222:80"`. `backend`, `worker`, `redis` publish **no** ports.
+- **Single published port:** only `tools-gateway` publishes `"0.0.0.0:2222:80"`. `backend`, `worker`, `redis`, `browser` publish **no** ports.
   Note: Docker's iptables rules bypass UFW for `0.0.0.0` bindings, so firewall/network-level controls should restrict port `2222` if it should not be directly reachable outside the LAN/tunnel.
 - **Cloudflare dashboard** → Networking → Tunnels → Routes → Published application:
   subdomain `tools`, domain `yudistira.dev`, type `HTTP`, URL `127.0.0.1:2222` (explicit IPv4, not `localhost`).
@@ -109,6 +113,16 @@ Opt-in services (`--profile worker`, used by the Media Downloader today; Phase 5
 - **`redis` (`redis:7-alpine`)** and **`worker`** (target `worker`, `node dist/worker.js`, `init: true`,
   `stop_grace_period: 30s`, `cpus: "2.0"`, `mem_limit: 2g`) stay stopped on default deploys and publish
   zero host ports. Protect `/api/v1/media-downloader/*` with **Cloudflare Access** before enabling it (§8, Batch 4.5).
+- **`browser`** (target `browser`, image `tools-browser`, Batch 4.9, D55/D56): headless Chromium that takes the short-link screenshots (§9).
+  It runs untrusted pages, so it is the most restricted container in the stack: Debian's `chromium` plus one pinned `playwright-core` and the
+  bundled agent, **nothing else** (no repo code, no Prisma, no `.env`: it has **no `env_file`** and receives only `BROWSER_CONTROL_SECRET`,
+  `BROWSER_PROXY_URL` and `BROWSER_NO_SANDBOX`); non-root (`node`, uid 1000), `read_only: true` + `tmpfs /tmp`, `cap_drop: ALL`,
+  `no-new-privileges`, a seccomp profile (`deploy/browser-seccomp.json`: Docker's default plus `clone`, `unshare`, `setns` and `chroot`, so Chromium's
+  own sandbox runs without `SYS_ADMIN`), `cpus: "1.0"`, `mem_limit: 1g`, `pids_limit: 256`, `shm_size: 256m`. **Network:** only `browser_net`
+  (`internal: true`, subnet `10.89.250.0/24`, shared with the worker and nothing else): not `tools_net`, no `extra_hosts`, no ports. Its only way out is
+  the worker's SSRF egress proxy at `10.89.250.10:3128` (public addresses only, D23); the worker also reaches the browser's agent at `browser:3001`.
+  Only the worker can drive it: the agent needs a bearer secret (`SCREENSHOT_BROWSER_SECRET`, at least 32 characters, set in `deploy/.env` or the shell
+  that runs Compose; the same value goes to the worker and the browser container, never to `backend`). Check it: `deploy/check-browser-isolation.sh` (§9).
 
 ---
 
@@ -158,7 +172,9 @@ pnpm --filter @rhea/frontend preview    # serves frontend/dist with SPA fallback
 ## 8. Media Downloader (`--profile worker`)
 
 Reference: `media-downloader.md`. Images: `backend/Dockerfile` targets `runner` (API), `worker`
-(yt-dlp + ffmpeg + Deno, Debian slim), `migrate` (one-shot `prisma migrate deploy`).
+(yt-dlp + ffmpeg + Deno, Debian slim), `migrate` (one-shot `prisma migrate deploy`), and `browser` (isolated headless Chromium for
+short-link screenshots, §4 and §9). `--profile worker` starts the browser too; it idles until `URL_SHORTENER_SCREENSHOTS_ENABLED=true`
+and `SCREENSHOT_BROWSER_SECRET` is set (without a secret its agent refuses to start working and the worker keeps screenshots off).
 
 ### First-time setup on the server
 1. **aaPanel → Databases → Add DB:** `tools_db`, user `tools_user`, strong password, permission
@@ -193,6 +209,7 @@ curl -s -X POST $B/inspect -H 'content-type: application/json' -d '{"url":"http:
 
 ### Operations
 - **Update yt-dlp:** bump `ARG YTDLP_VERSION` in `backend/Dockerfile` → `docker compose … --profile worker up -d --build worker` → smoke check.
+- **Routes (Batch 4.8, D52):** `/s/<code>` preview page (counts a preview), `/s/<code>/go` 302 (counts a Continue), `/s/<code>/image` same-origin preview image. All sit under the existing `location /s/` prefix, so nginx needs no change. A cold preview fetch is capped at about 11 s (page 7 s + image 4 s), under the 15 s `proxy_read_timeout`.
 - **Disable quickly:** `MEDIA_DOWNLOADER_ENABLED=false` in `backend/.env` → `docker compose … up -d backend worker`.
 - **Storage:** files live in the `tmp_files` volume under `media-downloader/jobs/`; maintenance expires
   them after `MEDIA_DOWNLOADER_FILE_TTL_MINUTES` and logs `media maintenance finished` with usage/free bytes.
@@ -240,7 +257,7 @@ Open http://localhost:5173 (stop any host `pnpm dev` first, same port). Verified
 ## 9. URL Shortener (`/api/v1/url-shortener/*` + public `/s/<code>`, D33)
 
 Links live in `short_links` (`tools_db`); the one-shot `migrate` container applies
-`20261202000000_url_shortener`. Off by default. Needs `DATABASE_URL`; `REDIS_URL` (set by Compose) is
+`20261202000000_url_shortener` and (Batch 4.8) the additive `20261217000000_short_link_preview_count` (adds `previewCount`; rollback-safe, D41). Off by default. Needs `DATABASE_URL`; `REDIS_URL` (set by Compose) is
 optional and shares rate-limit counters. No worker or `--profile` needed.
 
 ### First-time setup on the server
@@ -251,7 +268,8 @@ optional and shares rate-limit counters. No worker or `--profile` needed.
    Access login and sets the cookie for later API calls.
 2. **`backend/.env`:** `URL_SHORTENER_ENABLED=true` (+ the existing `DATABASE_URL`). Optional:
    `URL_SHORTENER_SITE_HOSTS` (default `tools.yudistira.dev`; the request `Host` is always added),
-   `URL_SHORTENER_RATE_LIMIT_CREATE` / `_MANAGE` / `_REDIRECT` / `_WINDOW_SECONDS` (10 / 30 / 120 per 60 s per IP).
+   `URL_SHORTENER_RATE_LIMIT_CREATE` / `_MANAGE` / `_REDIRECT` / `_WINDOW_SECONDS` (10 / 30 / 120 per 60 s per IP; each of `/s/<code>`, `/go` and `/image` has its own bucket).
+   `URL_SHORTENER_PREVIEW_FETCH` (default `true`): `false` stops every outbound request to destinations (previews then show the address and a "couldn't check" note; the private-address guard still runs). Use it as the kill switch if the fetch is abused.
 3. `git pull && docker compose -f deploy/docker-compose.yml up -d --build` (rebuilds the gateway for the
    new `location /s/`, runs `migrate`, restarts `backend`).
 
@@ -261,14 +279,46 @@ B=http://127.0.0.1:2222/api/v1/url-shortener   # from the server (bypasses Acces
 curl -s $B/health                                                           # {"status":"ok",...}
 curl -s -X POST $B/links -H 'host: tools.yudistira.dev' -H 'content-type: application/json' \
   -d '{"url":"https://example.com/","expiresIn":"1h"}'                      # 201 {code, shortPath, ownerToken, ...}
-curl -sI http://127.0.0.1:2222/s/<code> | grep -iE '^HTTP|^location|^referrer-policy|^cache-control'
-#   302, location: https://example.com/, referrer-policy: no-referrer, cache-control: no-store
+curl -si http://127.0.0.1:2222/s/<code> | grep -iE '^HTTP|^content-security|^referrer-policy|^cache-control|^x-robots'
+#   200 (the preview page, for every client), exactly one CSP with img-src 'self', referrer-policy: no-referrer, cache-control: no-store
+curl -sI http://127.0.0.1:2222/s/<code>/go | grep -iE '^HTTP|^location|^referrer-policy|^cache-control'
+#   302, location: https://example.com/, referrer-policy: no-referrer, cache-control: no-store (counts a Continue)
+curl -sI http://127.0.0.1:2222/s/<code>/image | grep -iE '^HTTP|^content-type|^cache-control'
+#   200 image/png|jpeg|webp|gif + cache-control: private, max-age=3600 when the page has an image, else 404
 curl -s -X POST $B/links -H 'content-type: application/json' -d '{"url":"javascript:alert(1)"}' | jq .code   # INVALID_URL
 curl -s -X POST $B/links -H 'content-type: application/json' -d '{"url":"http://10.0.0.1/"}' | jq .code      # PRIVATE_URL_NOT_ALLOWED
 curl -s -X DELETE $B/links/<code> -H 'x-owner-token: <ownerToken>'          # {"code":"…","deleted":true}; /s/<code> → 404
 curl -s -H 'accept: text/html' -D - http://127.0.0.1:2222/s/<code> | grep -iE '^HTTP|^content-type|^content-security'
 #   404, text/html (themed page), exactly ONE content-security-policy header (from the backend)
 ```
+
+### Screenshots of destinations (`--profile worker`, Batch 4.9, D55/D56)
+
+The preview page can show a screenshot of the destination taken by the isolated browser (§4). **Off by default**; nothing new runs without `--profile worker`.
+
+1. `deploy/.env` (next to the Compose file; Compose reads it): `SCREENSHOT_BROWSER_SECRET=<openssl rand -hex 32>`. Never put it in `backend/.env`, and never into the `backend` service.
+2. `backend/.env`: `URL_SHORTENER_SCREENSHOTS_ENABLED=true` (needs `URL_SHORTENER_ENABLED=true`, `REDIS_URL` and the preview fetch, `URL_SHORTENER_PREVIEW_FETCH=true`). Optional: `URL_SHORTENER_SCREENSHOT_HOURLY_CAP` (60), `_REFRESH_MINUTES` (60), `_QUEUE_MAX` (20).
+3. `docker compose -f deploy/docker-compose.yml --profile worker up -d --build`.
+
+How it behaves: a screenshot is queued (BullMQ `link-screenshot`, concurrency 1, one job per destination URL) when a link is created and when a visit finds none or one older than the refresh age; visitors see the previous one meanwhile. Results live in Redis (`shot:*`; 7 days, 15 minutes for a failure marker), at most 400 KB of WebP each. Blocked, download and non-HTML destinations are never queued. With the flag off, or Redis, the worker or the browser down, `/s/<code>` is exactly the Batch 4.8 page with no error.
+
+`GET /s/<code>/screenshot` → `200 image/webp` (`Cache-Control: private, max-age=300`, `nosniff`) or `404`; same rate limit, 404/410 rules and `/s/` headers as the other routes. No nginx change (`location /s/` is a prefix).
+
+```bash
+# Smoke check, from the server (after the flag is on and a link to a normal page exists)
+docker compose -f deploy/docker-compose.yml --profile worker ps              # tools-browser (healthy), tools-worker, tools-redis
+docker logs tools-worker 2>&1 | grep 'screenshot'                             # "screenshot worker started", then "screenshot stored"
+curl -s -o /dev/null -w '%{http_code} %{content_type}\n' http://127.0.0.1:2222/s/<code>/screenshot   # 200 image/webp (404 until the first one is taken)
+deploy/check-browser-isolation.sh                                              # every check PASS; exit code 0
+```
+
+**Isolation check** (`deploy/check-browser-isolation.sh`, design §3/§7): runs inside the browser container and proves Redis, MySQL, the backend and the gateway are unreachable by name and by IP, the host, the docker gateways and the internet are unreachable directly, only the egress proxy answers (and refuses `127.0.0.1`, `169.254.169.254`, `host.docker.internal`, `redis`, …), no `.env` exists, no database or app variables are set, the filesystem is read-only, it is not root, and it has no capabilities. For the dev stack: `BROWSER=tools-dev-browser-1 REDIS=tools-dev-redis-1 BACKEND=tools-dev-backend-1 MYSQL=tools-dev-mysql-1 GATEWAY= deploy/check-browser-isolation.sh`.
+
+**Containment test against a real browser** (dev stack; Linux fixture on `127.0.0.2`, never the internet): `backend/src/modules/url-shortener/screenshot/browser-integration.test.ts` documents the two `docker exec` commands (a second agent on port 3002 with its own proxy port, then vitest in the worker container). It proves a page's requests to `127.0.0.1`, `169.254.169.254` and `host.docker.internal` are refused by the proxy, a download, a pop-up and WebRTC are refused, a never-ending page is killed at the job limit and a challenge page is stored as `challenge`.
+
+**Chromium's sandbox:** on (`BROWSER_NO_SANDBOX=false`); the custom seccomp profile is what allows it without `SYS_ADMIN`. If a host kernel refuses unprivileged user namespaces (Ubuntu 24.04 with `kernel.apparmor_restrict_unprivileged_userns=1`, hardened kernels), the browser container fails to launch Chromium and every screenshot fails with reason `browser`; the fix is `BROWSER_NO_SANDBOX=true` in `deploy/.env`, which leaves the other isolation rows as the containment. Record that on the server (D56).
+
+**Kill switch:** `URL_SHORTENER_SCREENSHOTS_ENABLED=false` → `docker compose … up -d backend worker`; or stop the browser with `docker compose … stop browser` (pages fall back at once).
 
 ### Operations
 - **Revoke an abusive link** (no owner token needed): `DELETE FROM short_links WHERE code = '<code>';` as

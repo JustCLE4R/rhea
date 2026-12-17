@@ -12,7 +12,7 @@ import { assertSafeHostname, resolvePublicAddresses, type Resolver, systemResolv
  * DNS rebinding between the check and the connection.
  *
  * Supports HTTPS tunnelling (`CONNECT`) and absolute-form plain HTTP requests. Listens on
- * loopback only.
+ * loopback only by default; Batch 4.9 binds a second instance to the worker's address on `browser_net`.
  */
 
 export interface EgressProxyOptions {
@@ -21,6 +21,10 @@ export interface EgressProxyOptions {
   /** Idle socket timeout (ms). */
   idleTimeoutMs?: number;
   maxConnections?: number;
+  /** Address to listen on. Defaults to loopback; the browser's proxy (Batch 4.9) binds the worker's `browser_net` address. */
+  host?: string;
+  /** Port to listen on. Defaults to a random free port. */
+  port?: number;
   onBlocked?: (info: { host: string; port: number; reason: string }) => void;
   /** Test hook: overrides the public-address policy (e.g. to allow a local fixture server). */
   isAllowedAddress?: (address: string) => boolean;
@@ -177,13 +181,13 @@ export async function startEgressProxy(options: EgressProxyOptions = {}): Promis
 
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => resolve());
+    server.listen(options.port ?? 0, options.host ?? '127.0.0.1', () => resolve());
   });
   const address = server.address();
   if (address === null || typeof address === 'string') throw new Error('Egress proxy failed to bind.');
 
   return {
-    url: `http://127.0.0.1:${address.port}`,
+    url: `http://${options.host ?? '127.0.0.1'}:${address.port}`,
     port: address.port,
     close: () =>
       new Promise<void>((resolve) => {

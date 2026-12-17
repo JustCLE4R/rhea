@@ -1,5 +1,6 @@
 import type { UrlShortenerErrorCode } from '@rhea/shared';
 import { HttpProblem } from '../../plugins/error-handler';
+import { BLOCKED_MESSAGE } from './preview-warnings';
 
 const DEFAULTS: Readonly<Record<UrlShortenerErrorCode, readonly [status: number, message: string]>> = {
   INVALID_REQUEST: [400, 'The request is not valid.'],
@@ -10,6 +11,7 @@ const DEFAULTS: Readonly<Record<UrlShortenerErrorCode, readonly [status: number,
   ALIAS_TAKEN: [409, 'This alias is already taken. Choose another one.'],
   LINK_NOT_FOUND: [404, 'Short link not found.'],
   LINK_EXPIRED: [410, 'This short link has expired.'],
+  LINK_BLOCKED: [403, BLOCKED_MESSAGE],
   RATE_LIMITED: [429, 'Too many requests. Please wait and try again.'],
   SERVICE_DISABLED: [503, 'The URL shortener is currently disabled.'],
   INTERNAL_ERROR: [500, 'An unexpected internal error occurred.'],

@@ -102,6 +102,7 @@ a superseded **pull-request** run is cancelled, while a run on `main` is never c
 | Every change | `pnpm check`; docs in sync |
 | After adding a library or shell feature | Bundle check against budgets (`performance-and-dependencies.md` §2–3) |
 | Monthly | `pnpm outdated` + `pnpm audit`; upgrade minors in one `build(deps)` change |
+| **At least monthly, even with no code change** | **Rebuild the screenshot browser image** (`docker compose -f deploy/docker-compose.yml --profile worker build --pull browser && … up -d browser`): it runs untrusted pages, and Debian's `chromium` security fixes arrive only on a rebuild (Batch 4.9, D55/D56). Every deploy rebuilds it too. Re-run `deploy/check-browser-isolation.sh` afterwards. Bump the pinned `PLAYWRIGHT_CORE_VERSION` (`backend/Dockerfile`, with the `playwright-core` devDependency) when `chromium --version` moves far ahead of it |
 | On major releases of core libs | Dedicated upgrade change (`performance-and-dependencies.md` §6), update `frontend.md` §1 and D19 |
 | When a gotcha bites | Add it to `troubleshooting.md` |
 | When the user settles a question | Add or supersede an entry in `docs/decisions.md` |

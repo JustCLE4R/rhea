@@ -5,6 +5,7 @@
 #   docker build -f backend/Dockerfile --target runner  -t tools-backend .   # HTTP API   (dist/server.js, Alpine)
 #   docker build -f backend/Dockerfile --target worker  -t tools-worker  .   # yt-dlp/ffmpeg worker (dist/worker.js, Debian slim)
 #   docker build -f backend/Dockerfile --target migrate -t tools-migrate .   # one-shot `prisma migrate deploy`
+#   docker build -f backend/Dockerfile --target browser -t tools-browser .   # isolated headless Chromium for link screenshots (Batch 4.9)
 # Building without --target produces the API image (`runner` is the last stage).
 
 # Pinned media toolchain. Update strategy: bump, rebuild, run the smoke checks in docs/design/deployment.md §8.
@@ -135,6 +136,36 @@ WORKDIR /app/backend
 RUN pnpm db:generate
 # Regenerate on start so a synced prisma/ change (sync+restart) is picked up.
 CMD ["sh", "-c", "pnpm db:generate && exec pnpm dev:worker"]
+
+# ---------------------------------------------------------------------------
+# Isolated headless browser for short-link screenshots (Batch 4.9, D55, docs/plans/batch-4.9-design.md §3).
+# Runs untrusted pages, so it holds NOTHING of ours: no repo code beyond the bundled agent, no .env, no Prisma,
+# no database or Redis client. Debian's own chromium package (security fixes arrive with each rebuild: rebuild at
+# least monthly, docs/design/workflow.md) driven by one pinned playwright-core through the agent.
+# Compose runs it non-root, read-only, with no new privileges, on an internal-only network (deploy/docker-compose.yml).
+# ---------------------------------------------------------------------------
+FROM node:24-trixie-slim AS browser
+# Keep in step with the playwright-core devDependency in backend/package.json (types and tests).
+ARG PLAYWRIGHT_CORE_VERSION=1.66.0
+ENV HOME=/tmp \
+    NODE_ENV=production \
+    PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
+    BROWSER_EXECUTABLE=/usr/bin/chromium \
+    BROWSER_PORT=3001
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends chromium fonts-liberation fonts-dejavu-core fonts-noto-color-emoji fonts-wqy-microhei \
+ && rm -rf /var/lib/apt/lists/* \
+ && chromium --version
+# Managed policy: downloads, pop-ups, permissions and non-web schemes are refused inside the browser itself.
+COPY backend/browser/policy.json /etc/chromium/policies/managed/rhea.json
+WORKDIR /opt/agent
+RUN printf '{"type":"module","private":true}' > package.json \
+ && npm install --omit=dev --no-audit --no-fund --ignore-scripts "playwright-core@${PLAYWRIGHT_CORE_VERSION}" \
+ && rm -rf /root/.npm
+COPY --from=builder /app/backend/dist/browser-agent.js ./agent.js
+USER node
+EXPOSE 3001
+CMD ["node", "agent.js"]
 
 # ---------------------------------------------------------------------------
 # Stage 5 (default): minimal non-root Node.js API runtime (no media binaries)

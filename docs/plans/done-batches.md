@@ -264,3 +264,33 @@ The server check (`docs/design/deployment.md` §8) and Cloudflare Access moved t
     - **User path, through the gateway** (production image + `deploy/nginx.conf`): `/tools/pdf-to-image` shows page previews and `/tools/ocr` reads a PDF, with no module-script error in the console; before and after.
     - A `Content-Type` table for one file of every extension the gateway serves, before and after, identical except `.mjs`.
     - `pnpm check` green; `docker compose -f deploy/docker-compose.yml config --quiet` exit 0.
+
+### Batch 4.4.6
+
+**Batch 4.4.6 — Missing assets are never cached long: one `Cache-Control` per response ([audit 2026-12-17](../audits/2026-12-17-batch-3.6.md) finding 2, [deployment.md](../design/deployment.md) §3, §6)** *(small; land before Batch 4.5 so Cloudflare and browsers never see a year-long 404 from the first deploy on)*
+  - **Files:** `deploy/nginx.conf` (`location /assets/` and `location /ocr/`); `docs/design/deployment.md` §3 and §6; `deploy/deploy.sh` (post-deploy checks) and `.github/workflows/ci.yml` (the gateway smoke step from Batch 4.4.5).
+  - **Tasks:**
+    - **Found files:** a 200 (and a 304) under `/assets/` and `/ocr/` carries exactly one `Cache-Control: public, max-age=31536000, immutable`.
+    - **Missing files:** a 404 under `/assets/` and `/ocr/` carries an explicit `Cache-Control` that forbids caching it (for example `no-store`), not a year and not nothing.
+    - **Nothing else changes:** the security headers and CSPs on both locations, the `.mjs` type (Batch 4.4.5), and every other location.
+    - **Guards:** `deployment.md` §6 checks 7–8, `deploy.sh` and the CI gateway step assert both rules.
+  - **Verify:**
+    - `curl -I` table through the production gateway image, before and after: a real and a missing file under `/assets/` and `/ocr/<id>/`, a `304` (`If-None-Match` or `If-Modified-Since`), `/`, `/index.html`, `/sandbox/js-runner.html`; every `Cache-Control` line shown.
+    - **User path:** the dashboard, one tool and `/tools/ocr` on an image still load through the gateway; the second load of a tool comes from cache (DevTools).
+    - `pnpm check` green; `shellcheck`, `actionlint` clean; compose config exit 0.
+
+### Batch 4.8
+
+**Batch 4.8 — Short links open a preview page first: where it goes, what it is, and warnings, before the visitor continues ([batch-4.8-design.md](batch-4.8-design.md), [deployment.md](../design/deployment.md) §9, D27, D33, D41, D52)** *(owner request 2026-12-17; buildable now, live after Batch 4.5 like the rest of the shortener)*
+  - **Files:** `backend/src/modules/url-shortener/` (routes, service, repository, page rendering, a preview module), `backend/src/infra/safe-fetch.ts` (final URL + chain, truncate mode), `backend/prisma/` (a new migration adding `previewCount`), `backend/src/config/env.ts` (`URL_SHORTENER_PREVIEW_FETCH`), `backend/package.json` (an HTML tokenizer), `shared/src/url-shortener.ts`, `frontend/src/tools/network/url-shortener/`, tests; `docs/design/deployment.md` §9, `docs/design/codebase-reference.md`, `docs/design/security-and-privacy.md`.
+  - **Tasks:**
+    - **Routes (design §2):** `/s/:code` is the preview page for every client; `/s/:code/go` continues with today's redirect headers; `/s/:code/image` is the proxied preview image; everything else under `/s/` stays 404; expiry and deletion apply to all three.
+    - **Fetch (design §3):** only through `safe-fetch` (extended and tested); `<head>` metadata parsed with a tokenizer; sanitised values; visit-time fetch with a bounded ~1 h cache (~5 min for failures) and single-flight; the `URL_SHORTENER_PREVIEW_FETCH` kill switch.
+    - **Warnings (design §4):** every row, including the hard stop when the destination now resolves to a non-public address (no Continue, and `/go` refuses).
+    - **Page (design §5):** the shared page shell with the hashed CSP plus `img-src 'self'`; chat-unfurl tags from configuration, not the `Host` header; accessible in light and dark mode at 320 px.
+    - **Counts (D52 point 5):** a `previewCount` column (additive migration, D41); previews and continues counted by their own routes; both shown in the tool.
+  - **Verify:**
+    - **User path:** in the dev compose stack, create a link in `/tools/url-shortener`, open `/s/<code>` in a browser: title, description and image of a real page; Continue reaches it; the tool shows Previews 1 / Continued 1. Also a link to a file download, to an `http:` site, to another shortener, and to a page that times out. Light and dark mode, 320 px, keyboard only.
+    - **Front door:** `curl -si` through Vite on `5173` for `/s/<code>`, `/s/<code>/go`, `/s/<code>/image`, an expired and an unknown code; the `/s/` headers (CSP, no-referrer, no-store, robots).
+    - **Tests:** design §7, all of it; the new migration applies on a fresh `tools_db` and on one with existing links.
+    - `pnpm check` green; the frontend chunk for the tool still lazy; no new eager JS.

@@ -89,10 +89,11 @@ describe('/s/* error pages over HTTP', () => {
 
   it('shows the expired page (410) and keeps redirects working for live links', async () => {
     await create({ url: 'https://example.com/', alias: 'soon', expiresIn: '1h' });
-    const live = await app.inject({ method: 'GET', url: '/s/soon', headers: HTML });
+    const live = await app.inject({ method: 'GET', url: '/s/soon/go', headers: HTML });
     expect(live.statusCode).toBe(302);
     expect(live.headers.location).toBe('https://example.com/');
     expect(live.headers['content-security-policy']).toBe(SHORT_LINK_PAGE_CSP);
+    expect((await app.inject({ method: 'GET', url: '/s/soon', headers: HTML })).statusCode).toBe(200);
 
     clock = new Date('2026-12-02T12:00:00.000Z');
     const gone = await app.inject({ method: 'GET', url: '/s/soon', headers: HTML });

@@ -133,6 +133,7 @@ describe('owner token file', () => {
     createdAt: '2026-12-02T10:00:00.000Z',
     expiresAt: null,
     clickCount: 0,
+    previewCount: 0,
     expired: false,
   };
   it('includes the link, destination and token', () => {

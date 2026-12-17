@@ -270,12 +270,12 @@ expect(await screen.findByRole('heading', { level: 1, name: 'JSON Formatter & Va
 | `createMediaJobResponseSchema` | `{ jobId, accessToken, status }` (202) |
 | `mediaJobStatusSchema` / `mediaJobSchema` / `MediaJob` | `queued \| inspecting \| downloading \| processing \| completed \| failed \| cancelled \| expired`; job DTO with progress, bytes, speed, eta, fileName/fileSize/mimeType, error {code, message}, timestamps |
 | `mediaPlatformsResponseSchema`, `mediaDownloaderHealthSchema` | `GET /media-downloader/platforms`, `GET /media-downloader/health` |
-| `URL_SHORTENER_BASE`, `SHORT_LINK_PATH_PREFIX`, `SHORT_LINK_OWNER_TOKEN_HEADER` | `'/url-shortener'` (under `API_BASE_PATH`), `'/s/'` (public redirect, outside `/api`), `'x-owner-token'` |
+| `URL_SHORTENER_BASE`, `SHORT_LINK_PATH_PREFIX`, `SHORT_LINK_OWNER_TOKEN_HEADER` | `'/url-shortener'` (under `API_BASE_PATH`), `'/s/'` (public preview page + `/go` redirect + `/image`, outside `/api`), `'x-owner-token'` |
 | `SHORT_CODE_PATTERN`, `SHORT_CODE_ALPHABET`, `SHORT_CODE_LENGTH`, `SHORT_LINK_TARGET_MAX_LENGTH` | Codes are lowercase `a-z0-9-`, 3–32 chars, no leading/trailing/double `-`; random codes are 8 chars from a look-alike-free alphabet; targets ≤ 2048 chars |
-| `urlShortenerErrorCodeSchema` / `UrlShortenerErrorCode` | `INVALID_REQUEST`, `INVALID_URL`, `PRIVATE_URL_NOT_ALLOWED`, `SELF_REFERENCE_NOT_ALLOWED`, `INVALID_ALIAS`, `ALIAS_TAKEN` (409), `LINK_NOT_FOUND` (404), `LINK_EXPIRED` (410), `RATE_LIMITED`, `SERVICE_DISABLED`, `INTERNAL_ERROR` |
+| `urlShortenerErrorCodeSchema` / `UrlShortenerErrorCode` | `INVALID_REQUEST`, `INVALID_URL`, `PRIVATE_URL_NOT_ALLOWED`, `SELF_REFERENCE_NOT_ALLOWED`, `INVALID_ALIAS`, `ALIAS_TAKEN` (409), `LINK_NOT_FOUND` (404), `LINK_EXPIRED` (410), `LINK_BLOCKED` (403; the destination now resolves to a non-public address), `RATE_LIMITED`, `SERVICE_DISABLED`, `INTERNAL_ERROR` |
 | `shortLinkExpirySchema` / `SHORT_LINK_EXPIRY_MS` | `never \| 1h \| 1d \| 7d \| 30d \| 90d \| 365d` and their durations (`null` = never) |
 | `createShortLinkRequestSchema` / `CreateShortLinkRequest` | `{ url, alias?, expiresIn (default 'never') }` → `POST /url-shortener/links` (201); empty alias = random code |
-| `shortLinkSchema` / `ShortLink` | `{ code, shortPath, targetUrl, createdAt, expiresAt, clickCount, expired }` (`GET /url-shortener/links/:code` with `x-owner-token`) |
+| `shortLinkSchema` / `ShortLink` | `{ code, shortPath, targetUrl, createdAt, expiresAt, previewCount, clickCount, expired }` (`previewCount` = times the preview page was opened; `clickCount` = visitors who clicked Continue) (`GET /url-shortener/links/:code` with `x-owner-token`) |
 | `createShortLinkResponseSchema` | `ShortLink` + `ownerToken` (returned once; only its SHA-256 is stored) |
 | `deleteShortLinkResponseSchema`, `urlShortenerHealthSchema` | `{ code, deleted: true }` (`DELETE /url-shortener/links/:code`); `{ status: 'ok' \| 'disabled', timestamp }` (`GET /url-shortener/health`) |
 

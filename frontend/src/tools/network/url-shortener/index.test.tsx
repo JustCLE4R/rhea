@@ -35,6 +35,7 @@ const link = {
   createdAt: '2026-12-02T10:00:00.000Z',
   expiresAt: null,
   clickCount: 0,
+  previewCount: 0,
   expired: false,
 };
 
@@ -60,11 +61,12 @@ describe('URL Shortener tool', () => {
       const method = init.method ?? 'GET';
       if (url.endsWith('/health')) return { status: 200, body: health };
       if (url.endsWith('/links') && method === 'POST') return { status: 201, body: { ...link, code: 'my-launch', shortPath: '/s/my-launch', ownerToken: 'owner_tok_123' } };
-      if (url.endsWith('/links/my-launch') && method === 'GET') return { status: 200, body: { ...link, code: 'my-launch', shortPath: '/s/my-launch', clickCount: 42 } };
+      if (url.endsWith('/links/my-launch') && method === 'GET') return { status: 200, body: { ...link, code: 'my-launch', shortPath: '/s/my-launch', clickCount: 42, previewCount: 7 } };
       if (url.endsWith('/links/my-launch') && method === 'DELETE') return { status: 200, body: { code: 'my-launch', deleted: true } };
       return undefined;
     });
     renderTool();
+    expect(await screen.findByText(/Visitors first see a preview page/)).toBeInTheDocument();
 
     await user.type(await screen.findByLabelText('Long link'), 'https://example.com/long');
     await user.click(screen.getByRole('switch', { name: 'Custom alias' }));
@@ -77,8 +79,11 @@ describe('URL Shortener tool', () => {
     expect(JSON.parse(String(post?.init.body))).toEqual({ url: 'https://example.com/long', expiresIn: 'never', alias: 'my-launch' });
 
     await user.click(screen.getByRole('button', { name: 'Manage this link' }));
-    await user.click(screen.getByRole('button', { name: 'Show clicks' }));
+    await user.click(screen.getByRole('button', { name: 'Show stats' }));
     expect(await screen.findByText('42')).toBeInTheDocument();
+    expect(screen.getAllByText('Previews').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Continued').length).toBeGreaterThan(0);
+    expect(screen.getByText('7')).toBeInTheDocument();
     const statsCall = calls.find((c) => c.url.endsWith('/links/my-launch') && (c.init.method ?? 'GET') === 'GET');
     expect(new Headers(statsCall?.init.headers).get('x-owner-token')).toBe('owner_tok_123');
 

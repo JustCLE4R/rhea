@@ -4,7 +4,10 @@ export interface ShortLinkRecord {
   targetUrl: string;
   ownerTokenHash: string;
   clientKey: string;
+  /** Visitors who pressed Continue (`/s/:code/go`). */
   clickCount: number;
+  /** Opens of the preview page (`/s/:code`). */
+  previewCount: number;
   createdAt: Date;
   expiresAt: Date | null;
 }
@@ -25,6 +28,8 @@ export interface ShortLinkRepository {
   findByCode(code: string): Promise<ShortLinkRecord | null>;
   /** Atomic `clickCount = clickCount + 1` (SQL-level). No-op if the link was deleted meanwhile. */
   incrementClicks(code: string): Promise<void>;
+  /** Atomic `previewCount = previewCount + 1`, like `incrementClicks`. */
+  incrementPreviews(code: string): Promise<void>;
   /** Returns true if a row was deleted. */
   deleteByCode(code: string): Promise<boolean>;
 }
@@ -49,6 +54,7 @@ function fromRow(row: Record<string, unknown>): ShortLinkRecord {
     ownerTokenHash: String(row.ownerTokenHash),
     clientKey: String(row.clientKey),
     clickCount: Number(row.clickCount ?? 0),
+    previewCount: Number(row.previewCount ?? 0),
     createdAt: row.createdAt as Date,
     expiresAt: (row.expiresAt as Date | null) ?? null,
   };
@@ -84,6 +90,10 @@ export class PrismaShortLinkRepository implements ShortLinkRepository {
     await this.links.updateMany({ where: { code }, data: { clickCount: { increment: 1 } } });
   }
 
+  async incrementPreviews(code: string): Promise<void> {
+    await this.links.updateMany({ where: { code }, data: { previewCount: { increment: 1 } } });
+  }
+
   async deleteByCode(code: string): Promise<boolean> {
     const { count } = await this.links.deleteMany({ where: { code } });
     return count > 0;
@@ -105,7 +115,7 @@ export class InMemoryShortLinkRepository implements ShortLinkRepository {
 
   async create(link: NewShortLink): Promise<ShortLinkRecord> {
     if (this.rows.has(link.code)) throw new DuplicateCodeError(link.code);
-    const record: ShortLinkRecord = { ...link, id: this.nextId++, clickCount: 0, createdAt: this.now() };
+    const record: ShortLinkRecord = { ...link, id: this.nextId++, clickCount: 0, previewCount: 0, createdAt: this.now() };
     this.rows.set(link.code, record);
     return { ...record };
   }
@@ -118,6 +128,11 @@ export class InMemoryShortLinkRepository implements ShortLinkRepository {
   async incrementClicks(code: string): Promise<void> {
     const row = this.rows.get(code);
     if (row) row.clickCount += 1;
+  }
+
+  async incrementPreviews(code: string): Promise<void> {
+    const row = this.rows.get(code);
+    if (row) row.previewCount += 1;
   }
 
   async deleteByCode(code: string): Promise<boolean> {

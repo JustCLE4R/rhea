@@ -10,7 +10,10 @@
 #
 # Cloudflare Tunnel (host systemd `cloudflared`) routes https://tools.yudistira.dev
 # to http://127.0.0.1:2222. ONLY `tools-gateway` publishes a host port (`0.0.0.0:2222:80`);
-# `backend`, `redis`, and `worker` publish zero host ports.
+# `backend`, `redis`, `worker` and `browser` publish zero host ports.
+#
+# Short-link screenshots (Batch 4.9, D55) add one more service to the same `worker` profile: `browser`, an
+# isolated headless Chromium on the internal-only `browser_net`. Setup and the isolation rules: docs/design/deployment.md §4, §9.
 
 name: tools
 
@@ -170,6 +173,10 @@ services:
       NODE_ENV: production
       REDIS_URL: redis://redis:6379
       MEDIA_DOWNLOADER_STORAGE_PATH: /data/tmp/media-downloader
+      # Screenshots (Batch 4.9): the secret and the address of the proxy the browser must use. Worker only.
+      SCREENSHOT_BROWSER_SECRET: ${SCREENSHOT_BROWSER_SECRET:-}
+      SCREENSHOT_BROWSER_URL: http://browser:3001
+      SCREENSHOT_PROXY_BIND: 10.89.250.10
     extra_hosts:
       - "host.docker.internal:host-gateway"
     cpus: "2.0"
@@ -178,7 +185,10 @@ services:
     volumes:
       - tmp_files:/data/tmp
     networks:
-      - tools_net
+      tools_net: {}
+      # The worker is the browser's only way out: its egress proxy listens on this address and nowhere else.
+      browser_net:
+        ipv4_address: 10.89.250.10
     read_only: true
     tmpfs:
       - /tmp:size=512m
@@ -190,9 +200,64 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # Headless Chromium for short-link screenshots (Batch 4.9, D55; design: docs/plans/batch-4.9-design.md §3).
+  # It runs untrusted pages, so: its own image with no repo code or secrets beyond the control secret, non-root,
+  # read-only, no capabilities, capped memory/CPU/pids, and ONLY the internal `browser_net` (no `tools_net`, no
+  # `extra_hosts`, no ports). Its single way out is the worker's SSRF egress proxy on that network.
+  # Deliberately NO `env_file`: it must never receive backend/.env.
+  browser:
+    profiles: ["worker"]
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+      target: browser
+    image: tools-browser:latest
+    container_name: tools-browser
+    restart: unless-stopped
+    init: true
+    environment:
+      BROWSER_CONTROL_SECRET: ${SCREENSHOT_BROWSER_SECRET:-}
+      BROWSER_PROXY_URL: http://10.89.250.10:3128
+      # Chromium's own sandbox is on (the seccomp profile below allows its namespaces). Set true only if the host
+      # kernel refuses them, and record why (D56).
+      BROWSER_NO_SANDBOX: ${BROWSER_NO_SANDBOX:-false}
+    networks:
+      browser_net:
+        ipv4_address: 10.89.250.20
+    cpus: "1.0"
+    mem_limit: 1g
+    pids_limit: 256
+    shm_size: 256m
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=./browser-seccomp.json
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
 networks:
   tools_net:
     driver: bridge
+  # Internal: no gateway, no internet, no route to `tools_net`, the host or the LAN. Members: worker + browser.
+  browser_net:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.89.250.0/24
 
 volumes:
   tmp_files:

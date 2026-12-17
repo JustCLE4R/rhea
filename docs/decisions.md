@@ -314,3 +314,71 @@ credentials; never deploy them.
 
 ## D51 — Text to Image export and clipboard (2026-12-17, Builder's Call, Batch 3.7)
 - **Decision:** the export size is checked against the caps before any canvas is created, with a message that names the largest scale that fits. JPEG fills a chosen colour first; WebP and PNG keep transparency. The result's MIME type is checked, so a browser that cannot encode WebP says so. "Copy PNG" passes a promise to `ClipboardItem` (Safari needs this) and is disabled with an explanation where the Clipboard API cannot write images.
+
+## D52 — Short links open a preview page first (2026-12-17, owner decision; amends D33)
+- **Context:** the owner wants visitors of a short link to see what the destination is before they go there. D33 made `/s/:code` an immediate `302`.
+- **Decision (owner answers 1b 2a 3a 4a 5a):**
+  1. **Every** short link shows the preview page; there is no per-link setting and no direct-redirect mode.
+  2. The visitor must click **Continue**; there is no automatic countdown.
+  3. The page shows the destination's preview image through a same-origin, SSRF-safe proxy (as D27 does for thumbnails); the visitor's browser never contacts the target before Continue.
+  4. The destination is fetched **when the link is visited** and the result cached for about an hour, so a page that changes after the link was made is caught.
+  5. Preview views and Continue clicks are **counted separately** (`previewCount`, `clickCount`), and both are shown in the tool.
+  How it works (routes, warnings, cache, limits) is in [`docs/plans/batch-4.8-design.md`](plans/batch-4.8-design.md).
+- **Rationale:** the owner's answers. Fetching server-side keeps the visitor's IP from the target until they choose to go, and a visit-time fetch catches bait-and-switch links.
+
+## D53 — Short-link preview: parser, fetch limits and cache (2026-12-17, Builder's Call, Batch 4.8)
+- **Context:** D52 needs the server to read a destination's title, description and image safely when a link is visited.
+- **Decision:**
+  1. **Parser:** `htmlparser2` (maintained, streaming SAX tokenizer, no DOM, no script execution) fed 16 KB chunks, stopping at `</head>` or `<body>`; charset order BOM, header, `<meta>` (first 4 KiB), UTF-8. Values lose control and bidi characters, are entity-decoded, whitespace-collapsed and capped at 200 / 500 / 100 characters.
+  2. **Fetch:** only `infra/safe-fetch.ts`; at most 512 KiB of HTML (truncate mode) and a 1 MiB image kept only if its magic bytes say PNG/JPEG/GIF/WebP (never SVG); 5 s idle timeout, 7 s page total, 4 s image total (worst case about 11 s, under nginx's 15 s `/s/` read timeout); 5 redirects; User-Agent `RheaLinkPreview/1.0 (+https://<first site host>)`; no cookies. Only HTML that is not a download is read.
+  3. **Cache:** in memory, keyed by target URL, LRU, 500 entries; 60 min for results, 5 min for failures; at most 32 images; concurrent visits share one request (single-flight).
+  4. **Guard:** the SSRF guard (`validateShortLinkTarget`, with a DNS check) runs on every visit, also when `URL_SHORTENER_PREVIEW_FETCH=false`. A destination, or a redirect hop, that now resolves to a non-public address is a hard stop: no Continue, and `/go` refuses with `LINK_BLOCKED` (403).
+- **Rationale:** a streaming tokenizer bounds memory and avoids executing or building a DOM for hostile pages; the timeouts keep a slow destination from outliving the gateway; the guard on `/go` closes DNS-rebinding after creation.
+
+## D54 — Short-link preview: warnings, routes and counting details (2026-12-17, Builder's Call, Batch 4.8)
+- **Decision:**
+  1. The three `/s/` routes each have their own `@fastify/rate-limit` bucket per IP (the plugin keys buckets per route).
+  2. `www.x` versus `x` is not "goes somewhere else". A non-HTML, non-download type such as a PDF gets an info note ("not a web page").
+  3. `/go` uses the cached result if there is one, otherwise only the cheap guard; it never fetches the page.
+  4. A request that opens `/s/<code>` counts as a preview even when it is a chat unfurl bot, since the page is the same.
+  5. `og:image` is an absolute URL built from the first `URL_SHORTENER_SITE_HOSTS` entry, never from the `Host` header.
+  6. `previewCount` was added in the additive migration `20261217000000_short_link_preview_count`; `clickCount` now means visitors who clicked Continue (older links keep their earlier redirect counts).
+
+## D55 — Short-link previews get a server-side screenshot from an isolated headless browser (2026-12-17, owner decision; extends D52)
+- **Context:** the preview page (D52, Batch 4.8) shows the destination's own preview image, which many sites don't provide. The owner wants the server to open the link and take a screenshot.
+- **Decision (owner answers a 1a 2a):**
+  1. **Self-hosted headless Chromium**, not a hosted screenshot service. It runs in **its own container** with no credentials and no access to Redis, MySQL, the backend or the host; every request it makes goes through the SSRF egress proxy (D23), WebRTC is off, and memory, CPU and process counts are capped. Details: [`docs/plans/batch-4.9-design.md`](plans/batch-4.9-design.md) §3.
+  2. **When:** a screenshot is taken when a link is created, and again on a visit when the last one is more than about an hour old; visitors see the previous one meanwhile. It runs as a background job on the worker profile.
+  3. **What the page shows:** the screenshot first; the destination's own preview image when the screenshot failed or shows a bot challenge.
+- **Rationale:** the owner's choice: free per screenshot and nothing sent to a third party, at the cost of a heavier worker stack and a browser that must be kept patched. The isolation in point 1 is what makes running untrusted pages on the home server acceptable.
+
+## D56 — Screenshot browser: source, driver and sandbox (2026-12-17, Builder's Call, Batch 4.9)
+- **Context:** D55 asks for a self-hosted headless Chromium in its own container (design §3 rows 1, 6, 8).
+- **Decision:**
+  1. **Source:** Debian's `chromium` package (trixie; 156.0.8078.149 when built), so security fixes arrive with each image rebuild. Driven by a **pinned `playwright-core` 1.66.0** (`PLAYWRIGHT_CORE_VERSION` in `backend/Dockerfile`; also a devDependency for types and tests). Playwright's own bundled Chromium is not used (no browser download, and Debian's updates are what the monthly rebuild relies on).
+  2. **Driver:** a small agent (`backend/src/browser-agent/`, bundled to `dist/browser-agent.js`, the only code in the container) with one `POST /capture` behind a bearer secret, instead of exposing CDP or a Playwright server. It accepts only a URL (no proxy, header or script from the caller). WebP is encoded by Chromium over CDP (`Page.captureScreenshot` format `webp`), so no image library is needed.
+  3. **Sandbox: Chromium's own sandbox is ON.** Docker's default seccomp profile blocks it ("No usable sandbox"), so `deploy/browser-seccomp.json` is Docker's default profile plus `clone`, `unshare`, `setns` and `chroot` (found by bisecting: the first three alone are not enough, `chroot` is needed; `mount`, `umount2` and `pivot_root` are not). These only work inside the user namespace Chromium creates, since the container has no capabilities. `BROWSER_NO_SANDBOX=true` exists for hosts whose kernel refuses unprivileged user namespaces (Ubuntu 24.04 AppArmor restriction); using it must be recorded here for that server, and rows 1–5 of the design are then the containment.
+  4. **Fonts:** Liberation, DejaVu, Noto Color Emoji and WenQuanYi Micro Hei (small CJK coverage; Noto CJK would add about 100 MB).
+  5. **User agent:** a plain desktop Chrome string with the real major version (sites serve a bot wall to "HeadlessChrome" even when they would show the page); the page fetch of Batch 4.8 keeps its honest `RheaLinkPreview` agent.
+- **Rationale:** a maintained package that updates on rebuild, a control surface of one validated endpoint, and the sandbox kept on wherever the host allows it.
+
+## D57 — Screenshot browser: network, channel and per-job limits (2026-12-17, Builder's Call, Batch 4.9)
+- **Decision:**
+  1. **Networks:** `browser_net` is `internal: true` with a fixed subnet `10.89.250.0/24`; the worker is `10.89.250.10` and the browser `10.89.250.20` (static, so the proxy can bind one address). The browser's egress proxy is a second instance of the D23 proxy **inside the worker**, bound to `10.89.250.10:3128` and never to a wildcard (`SCREENSHOT_PROXY_BIND` is refused when it is `0.0.0.0`/`::`). The agent listens on `browser:3001`.
+  2. **Secret:** `SCREENSHOT_BROWSER_SECRET` (at least 32 characters) from `deploy/.env` or the shell running Compose, given to the worker and, as `BROWSER_CONTROL_SECRET`, to the browser container only. The browser container has no `env_file`. A compromised renderer can read the secret inside its own container; it protects the agent from the other members of `browser_net`, not from the browser itself.
+  3. **Chromium switches:** `--proxy-server` + `--proxy-bypass-list=<-loopback>` (Chromium would otherwise never proxy loopback), `--host-resolver-rules="MAP * ~NOTFOUND, EXCLUDE <proxy>"` (an unproxied connection has nowhere to go), WebRTC `disable_non_proxied_udp` plus an init script that removes the WebRTC objects, QUIC off, background networking off, pop-up blocking kept on (Playwright turns it off by default). A managed policy (`backend/browser/policy.json`) refuses downloads, pop-ups, `file:`/`ftp:`/`chrome:`/`devtools:`/`view-source:` and all permissions.
+  4. **Limits:** fresh context per job; 15 s navigation, up to 3 s settle, 25 s hard kill (the whole browser is dropped); the worker gives up at 30 s; one capture at a time (`busy`); the browser restarts after 20 captures. WebP at quality 72, then 55, then 40 until it fits 400 KB, else the job fails `too-large`. `pids_limit: 256`: measured on one browser, idle (warm) 159 MiB and 99 threads, peak 318 MiB and 142 threads; the agent alone is 60 MiB and 8. Two browsers at once exceed 256, which is why only one capture runs.
+- **Rationale:** every row of design §3 needs a concrete switch; each was exercised against a real browser (`browser-integration.test.ts`, `deploy/check-browser-isolation.sh`).
+
+## D58 — Screenshot jobs: queue, storage, caps and TTLs (2026-12-17, Builder's Call, Batch 4.9)
+- **Decision:**
+  1. **Queue `link-screenshot`**, concurrency 1, job id `shot-<first 40 hex of sha256(target URL)>` (one job per destination; `removeOnComplete`, failed jobs kept an hour). A producer queues nothing when no worker is listening, when `waiting + active` reaches `URL_SHORTENER_SCREENSHOT_QUEUE_MAX` (20) or the hour's count reaches `URL_SHORTENER_SCREENSHOT_HOURLY_CAP` (60); the worker counts a start in Redis and refuses past the cap, so the cap holds whoever queues.
+  2. **Storage:** Redis only. `shot:img:<key>` and `shot:meta:<key>` (7 days), `shot:fail:<key>` (15 minutes, so a failing site is not retried on every visit), `shot:cap:<hour>`. Refresh age 60 minutes (`URL_SHORTENER_SCREENSHOT_REFRESH_MINUTES`).
+  3. **When:** on creation (after warming the 4.8 preview, which says whether the destination is a web page) and on a visit that finds none or a stale one, in the background; the page never waits. Never for blocked, download, non-HTML or disabled destinations. A destination whose 4.8 page fetch merely failed (a 403 for our bot agent, a timeout) is still queued: a real browser often succeeds.
+  4. **Off means 4.8:** screenshots need `URL_SHORTENER_PREVIEW_FETCH=true` as well (a screenshot is also an outbound request to the destination), Redis, a listening worker and the browser; any failure reads as "no screenshot". With the flag off the page is byte-for-byte the 4.8 page (tested). The worker re-runs the address guard right before the browser opens the URL.
+- **Rationale:** the caps and the single-job rule bound the cost of untrusted pages; Redis TTLs need no cleanup job.
+
+## D59 — Screenshot usability heuristic (2026-12-17, Builder's Call, Batch 4.9)
+- **Decision:** one constant (`CHALLENGE_SIGNALS` in `screenshot/heuristics.ts`) decides a **challenge**: a `cf-mitigated` header; a main-frame 403, 429 or 503; a request to `/cdn-cgi/challenge-platform/` (and a few other challenge paths); a title such as "Just a moment", "Attention Required", "Access Denied" or "verify you are human"; a captcha frame (hCaptcha, Cloudflare Turnstile, Google reCAPTCHA paths) covering at least 40% of the viewport. Other statuses of 400 and above, the browser's own error page and `about:blank` are **error**. A WebP under 2,500 bytes (a page of one colour) is **blank**. Only **ok** is shown; challenge images are kept but never shown. Real checks on 2026-12-17: `nowsecure.nl` stored as `challenge` (status 403), `g2.com` as `challenge` (Cloudflare request), `example.com` and `github.com` as `ok`.
+- **Rationale:** cheap, explainable signals tuned from fixtures and real sites without a design change; the blank check by encoded size avoids an image decoder.
+- **Not covered by `pnpm check`:** `browser-integration.test.ts` needs the browser container, so it skips elsewhere; CI builds the image and checks Chromium starts, and the real run is `docs/design/deployment.md` §9. Chromium also makes a few background requests to Google endpoints (`accounts.google.com`, `update.googleapis.com`) that reach only public addresses through the proxy; a policy or flag to silence them is a follow-up.
