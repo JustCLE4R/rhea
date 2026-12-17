@@ -218,6 +218,23 @@ The rest of that backlog (heavy/model-based and server tools) is under "Later" i
     - **Tests:** `logic.test.ts` covers the indentation rebuild from word boxes, the code-mode normalisation, the upscale/canvas caps, the invert heuristic, the page-range parser and the summary, each with empty and malformed input.
     - The tool's chunk exists, tesseract.js and pdfjs stay out of the eager chunks, eager JS from `eager-size.mjs` grows only by the meta, the size of `dist/ocr/` is reported; `pnpm check` green.
 
+### Batch 3.8
+
+**Batch 3.8 — PDF Compressor: smaller PDFs in the browser, keeping the text or turning pages into images ([tools.md](../design/tools.md), [security-and-privacy.md](../design/security-and-privacy.md) §8, [performance-and-dependencies.md](../design/performance-and-dependencies.md), D60)** *(owner request 2026-12-17; browser only, buildable now)*
+  - **Files:** `frontend/src/tools/pdf/pdf-compressor/` only (no new dependency expected: `pdf-lib`, `pdfjs-dist` and `@/lib/pdf-thumbnails` exist); README catalog, `AGENTS.md` §1, this plan.
+  - **Tasks:**
+    - **Input:** one PDF by drop or picker; 50 MiB like the other PDF tools; encrypted, broken and non-PDF files get a plain message; a page or pixel cap for "Pages as images" in the spirit of D38, recorded as a Builder's Call.
+    - **Keep text mode (D60):** re-encodes the images inside the PDF at the preset's resolution and JPEG quality, and keeps an image's new version only when it is smaller; optional metadata removal; repacks the file. Text, links, bookmarks and form fields survive. Images it can't redo faithfully (for example CMYK, masks, unusual bit depths) stay as they are and are counted.
+    - **Pages as images mode (D60):** every page rendered with pdf.js at the preset's resolution, saved as JPEG, page sizes unchanged; a warning before and after that text will no longer be selectable or searchable.
+    - **Settings:** Small, Balanced and High quality presets (resolution + JPEG quality; the values are a Builder's Call) and an Advanced panel with both values.
+    - **Result:** original and new size, percentage saved, images changed and skipped; a before/after preview of a chosen page via `@/lib/pdf-thumbnails`; download named `<name>-compressed.pdf`. A result that isn't smaller says "already compact" and offers no download.
+    - **Working state:** progress by page or image, Cancel, and the page stays responsive on a 50 MiB file.
+  - **Verify:**
+    - **User path:** `/tools/pdf-compressor` in `pnpm dev`, with three files: a scanned or photo-heavy PDF, a text-only PDF, and a PDF with links, bookmarks and a form. For each mode and preset, download the result and open it: Keep text leaves text selectable and links, bookmarks and the form working; Pages as images is smaller with the warning shown; the text-only file reports "already compact" or a small saving honestly. Also an encrypted, a broken and a 51 MiB file; Cancel mid-run; light and dark mode; a narrow viewport; keyboard only.
+    - **Through the gateway** (production image + `deploy/nginx.conf`): one compression in each mode with no CSP violation and no request leaving the origin.
+    - **Tests:** `logic.test.ts` covers preset values, which images are eligible or skipped, the "keep only if smaller" rule, size and percentage maths (including a larger result and zero bytes), file-name cleanup, and the input caps, with empty and malformed input; a generated PDF fixture round-trip proves text and a link survive Keep text.
+    - The tool's chunk exists, eager JS grows only by the meta, `pnpm check` green.
+
 ---
 
 ## Phase 4: Backend API + aaPanel MySQL 8 (`backend/`)

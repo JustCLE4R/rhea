@@ -13,7 +13,7 @@
 <br>
 
 [![CI](https://img.shields.io/github/actions/workflow/status/JustCLE4R/rhea/ci.yml?branch=main&style=flat-square&label=CI&logo=githubactions&logoColor=white&labelColor=18181b)](.github/workflows/ci.yml)
-![Tools](https://img.shields.io/badge/tools-89-7c3aed?style=flat-square&labelColor=18181b)
+![Tools](https://img.shields.io/badge/tools-90-7c3aed?style=flat-square&labelColor=18181b)
 ![Local-first](https://img.shields.io/badge/privacy-local--first-10b981?style=flat-square&labelColor=18181b)
 ![Self-hosted](https://img.shields.io/badge/self--hosted-Docker-7c3aed?style=flat-square&logo=docker&logoColor=white&labelColor=18181b)
 <br>
@@ -28,7 +28,7 @@
 
 A self-hosted collection of fast, private mini-tools at **`tools.yudistira.dev`**, built to grow to
 100+ tools without turning into a tightly coupled monolith.<br>
-**87 tools run entirely in your browser**; two server tools (Media Downloader, URL Shortener) use a same-origin Fastify 5 API.
+**88 tools run entirely in your browser**; two server tools (Media Downloader, URL Shortener) use a same-origin Fastify 5 API.
 
 </div>
 
@@ -44,7 +44,7 @@ A self-hosted collection of fast, private mini-tools at **`tools.yudistira.dev`*
 <td width="50%" valign="top">
 
 ### 🔒 Local-first privacy
-**87 of 89 tools never send your data anywhere.** They run in the browser with Web Crypto,
+**88 of 90 tools never send your data anywhere.** They run in the browser with Web Crypto,
 Canvas, Web Workers, `pdf-lib` and `pdfjs-dist` (bundled locally, no CDN). Code execution and
 cross-origin requests go through opaque-origin `/sandbox/*` iframes.
 
@@ -89,7 +89,7 @@ Backend, worker and Redis publish **zero** host ports.
   <img alt="Productivity: 16" src="https://img.shields.io/badge/Productivity-16-7c3aed?style=flat-square&labelColor=18181b">
   <img alt="Generators & Security: 15" src="https://img.shields.io/badge/Generators%20%26%20Security-15-7c3aed?style=flat-square&labelColor=18181b">
   <img alt="Image: 15" src="https://img.shields.io/badge/Image-15-7c3aed?style=flat-square&labelColor=18181b">
-  <img alt="PDF: 10" src="https://img.shields.io/badge/PDF-10-7c3aed?style=flat-square&labelColor=18181b">
+  <img alt="PDF: 11" src="https://img.shields.io/badge/PDF-11-7c3aed?style=flat-square&labelColor=18181b">
   <img alt="Network & Sysadmin: 8" src="https://img.shields.io/badge/Network%20%26%20Sysadmin-8-7c3aed?style=flat-square&labelColor=18181b">
   <img alt="Media: 1" src="https://img.shields.io/badge/Media-1-10b981?style=flat-square&labelColor=18181b">
 </p>
@@ -199,11 +199,12 @@ Backend, worker and Redis publish **zero** host ports.
 </details>
 
 <details>
-<summary><b>📄 PDF</b> · 10 tools</summary>
+<summary><b>📄 PDF</b> · 11 tools</summary>
 
 | Tool | Runs | What it does |
 | --- | --- | --- |
 | **Image to PDF Converter**<br><sub><code>image-to-pdf</code></sub> | `Browser` | Convert and combine multiple PNG or JPEG images into a multi-page PDF locally. |
+| **PDF Compressor**<br><sub><code>pdf-compressor</code></sub> | `Browser` | Make a PDF smaller in your browser, keeping its text or turning pages into images. |
 | **PDF Form Filler**<br><sub><code>pdf-form-filler</code></sub> | `Browser` | Fill text fields, checkboxes, dropdowns and radio buttons in PDF forms, with live preview. |
 | **PDF Merger**<br><sub><code>pdf-merger</code></sub> | `Browser` | Combine multiple PDF documents in custom order locally in your browser. |
 | **PDF Metadata Viewer & Editor**<br><sub><code>pdf-metadata-editor</code></sub> | `Browser` | Inspect, edit, or strip Title, Author, Subject, Keywords, Creator, and Producer locally. |
@@ -254,7 +255,7 @@ flowchart LR
 
   subgraph gateway["tools-gateway · Nginx :2222"]
     gw{{"Single origin<br/>CSP + security headers"}}
-    spa["Static SPA<br/>87 browser tools"]
+    spa["Static SPA<br/>88 browser tools"]
     sbx["/sandbox/* pages<br/>own CSP · sandboxed iframes"]
   end
 
