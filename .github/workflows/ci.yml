@@ -1,22 +1,35 @@
 name: ci
 
+# deploy.yml keys on this workflow's name ("ci"): don't rename it (docs/design/deployment.md §10).
+
 on:
   push:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+# Superseded pull-request runs are cancelled. A run on `main` is never cancelled or replaced
+# (each green `main` run triggers a deploy), so its group is unique per commit.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.head_ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-
+      # pnpm must exist before setup-node can cache its store.
       - name: Enable Corepack (pnpm)
         run: corepack enable
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
 
       - name: Install workspace dependencies
         run: pnpm install --frozen-lockfile
@@ -29,12 +42,121 @@ jobs:
           docker compose -f deploy/docker-compose.yml config --quiet
           docker compose -f deploy/docker-compose.yml --profile worker config --quiet
 
-      - name: Build production Docker images
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # One step per image; each has its own GitHub Actions cache scope (layers shared per Dockerfile target).
+      - name: Build tools-gateway image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: frontend/Dockerfile
+          tags: tools-gateway
+          load: true
+          push: false
+          cache-from: type=gha,scope=gateway
+          cache-to: type=gha,scope=gateway,mode=max
+
+      - name: Build tools-backend image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: backend/Dockerfile
+          target: runner
+          tags: tools-backend
+          load: true
+          push: false
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,scope=backend,mode=max
+
+      - name: Build tools-worker image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: backend/Dockerfile
+          target: worker
+          tags: tools-worker
+          load: true
+          push: false
+          cache-from: type=gha,scope=worker
+          cache-to: type=gha,scope=worker,mode=max
+
+      - name: Build tools-migrate image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: backend/Dockerfile
+          target: migrate
+          tags: tools-migrate
+          load: true
+          push: false
+          cache-from: type=gha,scope=migrate
+          cache-to: type=gha,scope=migrate,mode=max
+
+      # Batch 4.4.5: the gateway must serve pdf.js's module worker (.mjs) as JavaScript, or every PDF tool
+      # and OCR of PDFs breaks in the browser (nosniff). nginx starts without the backend.
+      - name: Gateway serves the pdf.js worker as JavaScript
         run: |
-          docker build -f frontend/Dockerfile -t tools-gateway .
-          docker build -f backend/Dockerfile --target runner -t tools-backend .
-          docker build -f backend/Dockerfile --target worker -t tools-worker .
-          docker build -f backend/Dockerfile --target migrate -t tools-migrate .
+          set -euo pipefail
+          docker run -d --name ci-gateway -p 127.0.0.1:18080:80 \
+            -v "$PWD/deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro" tools-gateway
+          trap 'docker logs ci-gateway || true; docker rm -f ci-gateway >/dev/null' EXIT
+          for _ in $(seq 1 20); do
+            [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/healthz || true)" = "200" ] && break
+            sleep 1
+          done
+          [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/healthz)" = "200" ] || { echo "::error::/healthz is not 200"; exit 1; }
+          worker="$(docker exec ci-gateway sh -c 'ls /usr/share/nginx/html/assets' | grep -E '^pdf\.worker\.min-[A-Za-z0-9_-]+\.mjs$' | head -n 1)"
+          [ -n "$worker" ] || { echo "::error::no pdf.worker.min-*.mjs in the gateway image"; exit 1; }
+          type="$(curl -sI "http://127.0.0.1:18080/assets/$worker" | tr -d '\r' | awk -F': ' 'tolower($1)=="content-type" {print tolower($2)}')"
+          echo "$worker -> $type"
+          case "$type" in *javascript*) ;; *) echo "::error::$worker is served as '$type', not JavaScript"; exit 1 ;; esac
+          # A `types {}` block replaces nginx's whole MIME map: make sure the CSS did not turn into octet-stream.
+          css="$(docker exec ci-gateway sh -c 'ls /usr/share/nginx/html/assets' | grep -E '\.css$' | head -n 1)"
+          csstype="$(curl -sI "http://127.0.0.1:18080/assets/$css" | tr -d '\r' | awk -F': ' 'tolower($1)=="content-type" {print tolower($2)}')"
+          case "$csstype" in text/css*) ;; *) echo "::error::$css is served as '$csstype', not text/css"; exit 1 ;; esac
+          # Batch 4.4.6: a found hashed file has exactly ONE Cache-Control (immutable); a missing one is a 404 that is never cached.
+          ocr="$(docker exec ci-gateway sh -c 'ls /usr/share/nginx/html/ocr' | head -n 1)"
+          for path in "assets/$worker" "ocr/$ocr/worker.min.js"; do
+            headers="$(curl -sI "http://127.0.0.1:18080/$path" | tr -d '\r')"
+            count="$(printf '%s\n' "$headers" | grep -ic '^cache-control:' || true)"
+            if [ "$count" != "1" ] || ! printf '%s\n' "$headers" | grep -iq '^cache-control:.*immutable'; then
+              echo "::error::/$path must send exactly one immutable Cache-Control (got $count)"
+              printf '%s\n' "$headers"
+              exit 1
+            fi
+          done
+          for path in assets/does-not-exist.js "ocr/$ocr/does-not-exist.js"; do
+            headers="$(curl -sI "http://127.0.0.1:18080/$path" | tr -d '\r')"
+            if ! printf '%s\n' "$headers" | head -n 1 | grep -q ' 404 ' || ! printf '%s\n' "$headers" | grep -iq '^cache-control:.*no-store'; then
+              echo "::error::/$path must be a 404 with Cache-Control: no-store"
+              printf '%s\n' "$headers"
+              exit 1
+            fi
+          done
+
+      - name: Smoke-check the worker image tools
+        run: |
           docker run --rm --entrypoint /opt/yt-dlp/bin/yt-dlp tools-worker --version
           docker run --rm --entrypoint /usr/local/bin/deno tools-worker --version
           docker run --rm --entrypoint /usr/bin/ffmpeg tools-worker -hide_banner -version
+
+  lint-scripts-and-workflows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # shellcheck is preinstalled on ubuntu-latest.
+      - name: shellcheck deploy scripts
+        run: shellcheck deploy/*.sh
+
+      # Pinned release, verified against its published sha256.
+      - name: actionlint workflows
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          set -euo pipefail
+          curl -fsSL -o actionlint.tar.gz "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_SHA256}  actionlint.tar.gz" | sha256sum --check --strict
+          tar -xzf actionlint.tar.gz actionlint
+          ./actionlint -color

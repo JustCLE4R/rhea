@@ -1,0 +1,102 @@
+name: deploy
+
+# Continuous deployment (D41). Runs ONLY on the self-hosted runner on the home server, after a green
+# `ci` push run on main (or by hand). The guards, the server setup and how to roll back or pause:
+# docs/design/deployment.md §10. Do not add third-party actions, secrets or pull_request triggers here:
+# this workflow runs code on the production host.
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "Commit on main to deploy (full 40-character sha). Empty = the tip of main. An older sha is a manual rollback."
+        required: false
+        default: ""
+
+permissions: {}
+
+jobs:
+  deploy:
+    # Guard 2: only a successful CI *push* run on main of THIS repository (not a PR, not a fork), or a manual run on main.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: [self-hosted, rhea-deploy]
+    environment: production
+    # Queue, never cancel a deploy in flight. (GitHub keeps only the newest waiting run per group,
+    # which is fine: the newest main commit is the one that must end up live.)
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    timeout-minutes: 30
+    steps:
+      - name: Deploy
+        id: deploy
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          INPUT_SHA: ${{ inputs.sha }}
+          ACTOR: ${{ github.triggering_actor }}
+        run: |
+          set -euo pipefail
+          cd /opt/rhea
+          git fetch --quiet origin main
+          tip="$(git rev-parse origin/main)"
+
+          if [ "$EVENT_NAME" = "workflow_run" ]; then
+            sha="$RUN_SHA"
+          else
+            sha="${INPUT_SHA:-$tip}"
+          fi
+          if ! printf '%s' "$sha" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::'$sha' is not a full 40-character commit sha"
+            exit 1
+          fi
+
+          {
+            echo "## Deploy to production"
+            echo ""
+            echo "- Commit: \`$sha\`"
+            echo "- Trigger: \`$EVENT_NAME\` by \`$ACTOR\`"
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          # A CI run that finished late must not put an older commit live over a newer one:
+          # the newer commit's own CI run deploys it. (A manual run may deploy any commit of main.)
+          if [ "$EVENT_NAME" = "workflow_run" ] && [ "$sha" != "$tip" ]; then
+            echo "Skipped: $sha is no longer the tip of main ($tip); the newer commit deploys itself." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          # Guard 7, before any code of that commit runs: it must be a commit of main.
+          git cat-file -e "$sha^{commit}"
+          git merge-base --is-ancestor "$sha" origin/main
+
+          # Run the deploy script of the commit being deployed (taken from git, not from the working tree),
+          # so a new check ships together with the code it checks. If that script is broken, the run fails
+          # before any container is touched; fix it with a new commit (or deploy an older sha by hand).
+          script="$RUNNER_TEMP/deploy.sh"
+          git show "$sha:deploy/deploy.sh" > "$script"
+          bash "$script" "$sha"
+
+      - name: Summary footer
+        if: ${{ always() }}
+        env:
+          OUTCOME: ${{ steps.deploy.outcome }}
+        run: |
+          {
+            echo ""
+            if [ "$OUTCOME" = "success" ]; then
+              echo "**Result: deployed (or skipped as superseded, see above).**"
+            else
+              echo "**Result: FAILED, and the server rolled back if it could. See docs/design/deployment.md §10 \"A red deploy run\".**"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
