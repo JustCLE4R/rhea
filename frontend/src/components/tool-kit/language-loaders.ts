@@ -78,5 +78,9 @@ export async function loadLanguageExtension(
       const { prismaLanguage } = await import('./languages/prisma');
       return prismaLanguage;
     }
+    case 'ini': {
+      const { iniLanguage } = await import('./languages/ini');
+      return iniLanguage;
+    }
   }
 }

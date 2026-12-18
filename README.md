@@ -13,7 +13,7 @@
 <br>
 
 [![CI](https://img.shields.io/github/actions/workflow/status/JustCLE4R/rhea/ci.yml?branch=main&style=flat-square&label=CI&logo=githubactions&logoColor=white&labelColor=18181b)](.github/workflows/ci.yml)
-![Tools](https://img.shields.io/badge/tools-90-7c3aed?style=flat-square&labelColor=18181b)
+![Tools](https://img.shields.io/badge/tools-93-7c3aed?style=flat-square&labelColor=18181b)
 ![Local-first](https://img.shields.io/badge/privacy-local--first-10b981?style=flat-square&labelColor=18181b)
 ![Self-hosted](https://img.shields.io/badge/self--hosted-Docker-7c3aed?style=flat-square&logo=docker&logoColor=white&labelColor=18181b)
 <br>
@@ -28,7 +28,7 @@
 
 A self-hosted collection of fast, private mini-tools at **`tools.yudistira.dev`**, built to grow to
 100+ tools without turning into a tightly coupled monolith.<br>
-**88 tools run entirely in your browser**; two server tools (Media Downloader, URL Shortener) use a same-origin Fastify 5 API.
+**91 tools run entirely in your browser**; two server tools (Media Downloader, URL Shortener) use a same-origin Fastify 5 API.
 
 </div>
 
@@ -44,7 +44,7 @@ A self-hosted collection of fast, private mini-tools at **`tools.yudistira.dev`*
 <td width="50%" valign="top">
 
 ### 🔒 Local-first privacy
-**88 of 90 tools never send your data anywhere.** They run in the browser with Web Crypto,
+**91 of 93 tools never send your data anywhere.** They run in the browser with Web Crypto,
 Canvas, Web Workers, `pdf-lib` and `pdfjs-dist` (bundled locally, no CDN). Code execution and
 cross-origin requests go through opaque-origin `/sandbox/*` iframes.
 
@@ -86,12 +86,12 @@ Backend, worker and Redis publish **zero** host ports.
 
 <p align="center">
   <img alt="Developer: 24" src="https://img.shields.io/badge/Developer-24-7c3aed?style=flat-square&labelColor=18181b">
-  <img alt="Productivity: 16" src="https://img.shields.io/badge/Productivity-16-7c3aed?style=flat-square&labelColor=18181b">
+  <img alt="Productivity: 17" src="https://img.shields.io/badge/Productivity-17-7c3aed?style=flat-square&labelColor=18181b">
   <img alt="Generators & Security: 15" src="https://img.shields.io/badge/Generators%20%26%20Security-15-7c3aed?style=flat-square&labelColor=18181b">
   <img alt="Image: 15" src="https://img.shields.io/badge/Image-15-7c3aed?style=flat-square&labelColor=18181b">
   <img alt="PDF: 11" src="https://img.shields.io/badge/PDF-11-7c3aed?style=flat-square&labelColor=18181b">
-  <img alt="Network & Sysadmin: 8" src="https://img.shields.io/badge/Network%20%26%20Sysadmin-8-7c3aed?style=flat-square&labelColor=18181b">
-  <img alt="Media: 1" src="https://img.shields.io/badge/Media-1-10b981?style=flat-square&labelColor=18181b">
+  <img alt="Network & Sysadmin: 9" src="https://img.shields.io/badge/Network%20%26%20Sysadmin-9-7c3aed?style=flat-square&labelColor=18181b">
+  <img alt="Media: 2" src="https://img.shields.io/badge/Media-2-10b981?style=flat-square&labelColor=18181b">
 </p>
 
 <sub>Generated from each tool's <code>meta.ts</code>. Tools open at <code>/tools/&lt;slug&gt;</code>. <code>Browser</code> = runs locally, <code>Server</code> = uses the API.</sub>
@@ -129,7 +129,7 @@ Backend, worker and Redis publish **zero** host ports.
 </details>
 
 <details>
-<summary><b>📋 Productivity</b> · 16 tools</summary>
+<summary><b>📋 Productivity</b> · 17 tools</summary>
 
 | Tool | Runs | What it does |
 | --- | --- | --- |
@@ -145,6 +145,7 @@ Backend, worker and Redis publish **zero** host ports.
 | **Percentage Calculator**<br><sub><code>percentage-calculator</code></sub> | `Browser` | Four live cards for X% of Y, what % X is of Y, % change, and reverse percentage. |
 | **PII Detector & Redactor**<br><sub><code>pii-detector</code></sub> | `Browser` | Find and redact emails, phones, card numbers, IBANs, national IDs and IPs in text — locally. |
 | **Pomodoro Timer & Focus Stopwatch**<br><sub><code>pomodoro-timer</code></sub> | `Browser` | Customizable Pomodoro timer with tab-title countdown, Web Audio chime, and lap stopwatch. |
+| **Terbilang**<br><sub><code>terbilang</code></sub> | `Browser` | Write a number in words, in Indonesian or English, with an optional currency. |
 | **Text Cleaner**<br><sub><code>text-cleaner</code></sub> | `Browser` | Trim lines, collapse extra spaces, remove blank lines, and strip HTML or diacritics. |
 | **Timestamp & Timezone Converter**<br><sub><code>timestamp-converter</code></sub> | `Browser` | Convert Unix seconds/ms, ISO-8601, and wall-clock dates across IANA timezones with a live clock. |
 | **Unit Converter**<br><sub><code>unit-converter</code></sub> | `Browser` | Convert Length, Mass, Temperature, SI/IEC Data Storage, Speed, Area, and Time cleanly. |
@@ -218,7 +219,7 @@ Backend, worker and Redis publish **zero** host ports.
 </details>
 
 <details>
-<summary><b>🌐 Network & Sysadmin</b> · 8 tools</summary>
+<summary><b>🌐 Network & Sysadmin</b> · 9 tools</summary>
 
 | Tool | Runs | What it does |
 | --- | --- | --- |
@@ -227,6 +228,7 @@ Backend, worker and Redis publish **zero** host ports.
 | **IPv4 / CIDR Subnet Calculator**<br><sub><code>cidr-subnet-calculator</code></sub> | `Browser` | Calculate IPv4 network/broadcast ranges, usable hosts, masks, binary bits, and subnet splits. |
 | **IPv6 Address Compressor & Expander**<br><sub><code>ipv6-converter</code></sub> | `Browser` | Validate, expand to 32 hex digits, and RFC 5952-compress IPv6 addresses with BigInt subnet ranges. |
 | **Linux chmod Permissions Calculator**<br><sub><code>chmod-calculator</code></sub> | `Browser` | Interactive 3×3 rwx permission matrix with octal, symbolic, special bits (setuid/setgid/sticky), and chmod commands. |
+| **systemd Unit Builder**<br><sub><code>systemd-unit-builder</code></sub> | `Browser` | Build .service, .timer, .socket and .path units with hardening presets and a checked schedule. |
 | **URL Shortener**<br><sub><code>url-shortener</code></sub> | **`Server`** | Turn long links into short /s/ URLs with an optional custom alias, expiry and click counts. |
 | **User-Agent Inspector**<br><sub><code>user-agent-parser</code></sub> | `Browser` | Parse browser, rendering engine, OS, device type, and CPU architecture from User-Agent strings. |
 | **X.509 PEM Certificate Parser**<br><sub><code>x509-cert-parser</code></sub> | `Browser` | Decode PEM X.509 certificates locally: Subject, Issuer, SANs, validity, keys, and SHA-256 fingerprint. |
@@ -234,10 +236,11 @@ Backend, worker and Redis publish **zero** host ports.
 </details>
 
 <details>
-<summary><b>🎬 Media</b> · 1 tool</summary>
+<summary><b>🎬 Media</b> · 2 tools</summary>
 
 | Tool | Runs | What it does |
 | --- | --- | --- |
+| **Audio Trimmer**<br><sub><code>audio-trimmer</code></sub> | `Browser` | Cut a section out of an MP3, WAV, OGG or M4A file with fades, and export WAV or MP3. |
 | **Media Downloader**<br><sub><code>media-downloader</code></sub> | **`Server`** | Save public videos, audio and subtitles from YouTube, TikTok, X, Reddit, Vimeo and more. |
 
 </details>
@@ -255,7 +258,7 @@ flowchart LR
 
   subgraph gateway["tools-gateway · Nginx :2222"]
     gw{{"Single origin<br/>CSP + security headers"}}
-    spa["Static SPA<br/>88 browser tools"]
+    spa["Static SPA<br/>91 browser tools"]
     sbx["/sandbox/* pages<br/>own CSP · sandboxed iframes"]
   end
 

@@ -18,7 +18,8 @@ export type CodeLanguage =
   | 'css'
   | 'java'
   | 'csharp'
-  | 'prisma';
+  | 'prisma'
+  | 'ini';
 
 export type SqlEditorDialect = 'postgresql' | 'mysql' | 'sqlite' | 'sql';
 
@@ -39,6 +40,7 @@ export const LANGUAGE_LABELS: Record<CodeLanguage, string> = {
   java: 'JAVA',
   csharp: 'C#',
   prisma: 'PRISMA',
+  ini: 'INI',
 };
 
 const EXTENSION_MAP: Record<string, CodeLanguage> = {
@@ -80,6 +82,12 @@ const EXTENSION_MAP: Record<string, CodeLanguage> = {
   java: 'java',
   cs: 'csharp',
   prisma: 'prisma',
+  ini: 'ini',
+  conf: 'ini',
+  service: 'ini',
+  timer: 'ini',
+  socket: 'ini',
+  path: 'ini',
 };
 
 /**

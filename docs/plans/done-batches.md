@@ -235,6 +235,30 @@ The rest of that backlog (heavy/model-based and server tools) is under "Later" i
     - **Tests:** `logic.test.ts` covers preset values, which images are eligible or skipped, the "keep only if smaller" rule, size and percentage maths (including a larger result and zero bytes), file-name cleanup, and the input caps, with empty and malformed input; a generated PDF fixture round-trip proves text and a link survive Keep text.
     - The tool's chunk exists, eager JS grows only by the meta, `pnpm check` green.
 
+### Batch 3.9
+
+**Batch 3.9 — Three browser tools: systemd unit builder, Terbilang (numbers to words), Audio trimmer ([tools.md](../design/tools.md), [security-and-privacy.md](../design/security-and-privacy.md) §8, [performance-and-dependencies.md](../design/performance-and-dependencies.md), D30, D66)** *(owner request 2026-12-18; browser only, buildable now)*
+  - **Files:** `frontend/src/tools/network/systemd-unit-builder/`, `frontend/src/tools/productivity/terbilang/`, `frontend/src/tools/media/audio-trimmer/`; `frontend/src/components/tool-kit/` (the `ini` language: `languages/`, `code-languages.ts`, tests); `frontend/package.json` + `pnpm-lock.yaml` (the MP3 encoder); README catalog, `AGENTS.md` §1 (including golden rule 9's language list), this plan.
+  - **Tasks:**
+    - **`ini` language (D66 point 4):** sections, keys, values and `#`/`;` comments highlighted in `CodeEditor`; file-name detection for `.ini`, `.conf`, `.service`, `.timer`, `.socket`, `.path`; loaded lazily like the other stream parsers.
+    - **systemd unit builder (D66 point 3):** `.service`, `.timer`, `.socket` and `.path` from a form; a hardening section with presets and a one-line explanation per option; schedule presets and an `OnCalendar` field that rejects what it can't parse; output in `CodeEditor` (`ini`), copy and download; the install commands; paste an existing unit to fill the form, keeping unknown keys and comments.
+    - **Terbilang (D66 point 2):** Indonesian and English; currency word, decimals, negatives, three letter cases; up to the quadrillions with a plain message beyond; accepts `1.250.000,50` and `1,250,000.50` style input and says which it read; copy.
+    - **Audio trimmer (D66 point 1):** open MP3, WAV, OGG, M4A (a plain message when this browser can't decode the file); a waveform with draggable start and end plus number fields; fade in and out; play the selection; export WAV and MP3 (bitrate choice); a pure-JS MP3 encoder loaded only when MP3 is chosen; size and duration caps recorded as a Builder's Call; progress and Cancel for long encodes; the page stays responsive.
+  - **Verify:**
+    - **User path** (`pnpm dev`, each tool at `/tools/<slug>`):
+      - Build a hardened `.service` plus `.timer`, paste a real unit (e.g. `ssh.service`) back in and get the same keys out.
+      - Terbilang: `1250000` → "satu juta dua ratus lima puluh ribu rupiah"; `11`, `100`, `1000`, `-0,5`; the English versions.
+      - Audio: trim a 3-minute MP3 with fades, export both formats and play them in another player; an unsupported or broken file.
+      - For all three: light and dark mode, 375 px, keyboard only.
+    - **Through the gateway** (production image + `deploy/nginx.conf`): an MP3 export works with no CSP violation and no request leaving the origin.
+    - **Tests:** each `logic.test.ts` with empty and malformed input:
+      - systemd: unit rendering, parse-then-render round trip, `OnCalendar` validation;
+      - Terbilang: a table of Indonesian and English cases including 0, the "se-" forms, 11–19, decimals, negatives, the maximum and beyond;
+      - Audio: sample-range maths, fades, WAV header bytes, the caps.
+      
+      Plus a `code-editor.test.tsx` case for `ini`.
+    - Each tool has its own chunk; the encoder is in a separate chunk loaded only on MP3 export; eager JS grows only by three metas (report the total); `pnpm check` green.
+
 ---
 
 ## Phase 4: Backend API + aaPanel MySQL 8 (`backend/`)

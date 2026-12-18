@@ -48,7 +48,7 @@ These hold in every file and every task. Their full wording is [`AGENTS.md`](../
 6. **State layering:** tool state is local; shareable options go in URL params; only shell preferences are persisted ([architecture.md](architecture.md) §2).
 7. **Monorepo boundaries:** `frontend/` and `backend/` meet only through `@rhea/shared`, which stays framework-agnostic.
 8. **Infra safety:** one origin (`/` and `/api/*`), only the gateway publishes a port (`0.0.0.0:2222`), never touch the host's `minecraft` database ([deployment.md](deployment.md)).
-9. **Code and structured data use the lazy `CodeEditor`** with the matching `language`; plain text uses `CodeTextarea`.
+9. **Code and structured data use the lazy `CodeEditor`** with the matching `language` (including `ini`, D71); plain text uses `CodeTextarea`.
 10. **Verify before claiming done:** `pnpm check` passes; never claim success with failing or skipped checks.
 
 ## Glossary

@@ -8,6 +8,7 @@ import { loadLanguageExtension } from './language-loaders';
 import { csharpStreamParser, javaStreamParser } from './languages/clike';
 import { csvStreamParser } from './languages/csv';
 import { envStreamParser } from './languages/env';
+import { iniStreamParser } from './languages/ini';
 import { prismaStreamParser } from './languages/prisma';
 import { tomlStreamParser } from './languages/toml';
 
@@ -48,6 +49,12 @@ describe('detectLanguageFromFilename', () => {
     ['.env.example', 'env'],
     ['config/production.env', 'env'],
     ['styles.css', 'css'],
+    ['settings.ini', 'ini'],
+    ['nginx.conf', 'ini'],
+    ['ssh.service', 'ini'],
+    ['backup.timer', 'ini'],
+    ['docker.socket', 'ini'],
+    ['watch.path', 'ini'],
     ['notes.txt', 'plain'],
     ['archive.tar.gz', 'plain'],
     ['', 'plain'],
@@ -69,6 +76,27 @@ describe('custom stream tokenizers', () => {
     expect(tokens.some((t) => t.token === 'number' && t.text === '5432')).toBe(true);
     expect(tokens.some((t) => t.token === 'bool' && t.text === 'true')).toBe(true);
     expect(tokens.some((t) => t.token === 'string' && t.text === '"sk_${ENV}"')).toBe(true);
+  });
+
+  it('tokenizes INI sections, keys, comments, variables, booleans, numbers and continued values', () => {
+    const tokens = tokenizeLines(
+      iniStreamParser,
+      '# top\n; also\n[Service]\nType=simple\nRestart=on-failure\nRestartSec=5s\nNoNewPrivileges=yes\nExecStart=/usr/bin/app "--name=x" $FOO %n \\\n  --more\n[Install]',
+    );
+    const find = (text: string) => tokens.find((t) => t.text === text)?.token;
+    expect(find('# top')).toBe('comment');
+    expect(find('; also')).toBe('comment');
+    expect(find('[Service]')).toBe('header');
+    expect(find('[Install]')).toBe('header');
+    expect(find('Type')).toBe('property');
+    expect(find('=')).toBe('operator');
+    expect(find('5s')).toBe('number');
+    expect(find('yes')).toBe('bool');
+    expect(find('"--name=x"')).toBe('string');
+    expect(find('$FOO')).toBe('def');
+    expect(find('%n')).toBe('atom');
+    // The continuation line stays a value, not a (invalid) key.
+    expect(find('--more')).toBe('string');
   });
 
   it('tokenizes TOML headers, keys, strings, numbers, booleans, and comments', () => {
@@ -164,6 +192,7 @@ describe('loadLanguageExtension', () => {
     expect(await loadLanguageExtension('java')).toBeDefined();
     expect(await loadLanguageExtension('csharp')).toBeDefined();
     expect(await loadLanguageExtension('prisma')).toBeDefined();
+    expect(await loadLanguageExtension('ini')).toBeDefined();
   });
 });
 
