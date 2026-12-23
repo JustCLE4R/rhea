@@ -131,6 +131,15 @@ npm package imported only from a worker is discovered late and re-optimized; the
 hash and gets a 504. Fix: add the package to `optimizeDeps.include` in `frontend/vite.config.ts` (done for
 `imagetracerjs`). Workers that import only local modules are unaffected. A dev-server restart clears it temporarily.
 
+### 21c. A flip button's icon shows the other flip (lucide-react 1.x)
+Symptom: "Flip horizontally" shows carets pointing at a horizontal line, which reads as upside down. Cause: in
+lucide-react 1.x, `FlipHorizontal2` and `FlipVertical2` are aliases of `CaretsToAxisDashedHorizontal` and
+`CaretsToAxisDashedVertical`, which are named after the line they draw, not the flip. (The plain `FlipHorizontal`
+points the other way, at `SquareAxisDashedVertical`.) Fix: for a mirror left to right import
+`CaretsToAxisDashedVertical`, and for upside down `CaretsToAxisDashedHorizontal`. For any icon that shows a direction,
+check what it draws, not its name: an alias file in `node_modules/lucide-react/dist/esm/icons/<name>.mjs` names its
+target. Found in Photo Collage and Image Cropper (Batch 3.10.1).
+
 ---
 
 ## Deployment

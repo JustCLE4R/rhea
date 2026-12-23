@@ -1,8 +1,8 @@
 import {
   AlertCircle,
+  CaretsToAxisDashedHorizontal,
+  CaretsToAxisDashedVertical,
   Download,
-  FlipHorizontal2,
-  FlipVertical2,
   ImageIcon,
   Loader2,
   RotateCcw,
@@ -348,7 +348,8 @@ export default function ImageCropperTool() {
                     void rebuildTransform(source, rotation, next, flipV, preset, format, quality);
                   }}
                 >
-                  <FlipHorizontal2 aria-hidden />
+                  {/* A vertical dashed line with a caret each side is the left-right mirror; lucide's FlipHorizontal2 alias draws the other one (troubleshooting #21c). */}
+                  <CaretsToAxisDashedVertical aria-hidden />
                   Flip H
                 </Button>
                 <Button
@@ -362,7 +363,7 @@ export default function ImageCropperTool() {
                     void rebuildTransform(source, rotation, flipH, next, preset, format, quality);
                   }}
                 >
-                  <FlipVertical2 aria-hidden />
+                  <CaretsToAxisDashedHorizontal aria-hidden />
                   Flip V
                 </Button>
               </div>

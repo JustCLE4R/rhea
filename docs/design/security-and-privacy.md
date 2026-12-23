@@ -14,9 +14,10 @@ exposure rules are in `deployment.md`.
 - **Browser tools (`executionMode: 'browser'`) never send user input anywhere.** No `fetch` of user
   data, no third-party APIs, no analytics or telemetry, no remote fonts/CDNs. Everything is bundled
   and served from our origin.
-- **Only preferences persist** (`localStorage['tools-preferences']`: favorites, recents, theme,
-  sidebar). Tool inputs and outputs are never persisted, and never written to the URL unless they're
-  explicitly bookmarkable *options* (not content).
+- **Preferences persist** (`localStorage['tools-preferences']`: favorites, recents, theme,
+  sidebar). Tool inputs and outputs are not persisted, with one exception: a tool may keep a **draft
+  on this device** when a D-entry allows it (D72: Local Scratchpad, Photo Collage; rules in §3).
+  Content is never written to the URL; only explicitly bookmarkable *options* are.
 - The UI may say "Runs locally in your browser" **only** for `browser` tools. That's
   `ExecutionModeBadge`'s job; keep `executionMode` honest.
 - Server tools (Phase 4+) must say clearly that data is uploaded, and the backend deletes it after its TTL (`backend-and-database.md` §3).
@@ -41,11 +42,12 @@ exposure rules are in `deployment.md`.
 
 ## 3. Data at rest in the browser
 
-- `localStorage` is readable by any script on our origin, which is why only non-sensitive preferences live there.
+- `localStorage` and IndexedDB are readable by any script on our origin, which is why only preferences and the drafts D72 allows live there.
+- **On-device drafts (D72)** use a tool-owned key or database with a version number, are validated and size-capped on load (corrupt or unknown data is ignored, never trusted), never leave the device, are labelled "saved in this browser" in the tool, and can be deleted from it ("Start over", "Clear"). Store what the tool needs, not the original file: Photo Collage keeps downscaled, re-encoded photos, so no EXIF or location data.
 - Imported preference files are untrusted: size-capped (256 KB), JSON-parsed in `try/catch`,
   Zod-validated, and normalised (dedupe, caps) before use (`parsePreferencesFile`).
 - Persisted state is re-validated on load (Zustand `merge` + Zod), so corrupted data is ignored, not trusted.
-- Never store secrets, tokens, generated passwords, or tool inputs.
+- Never store secrets, tokens, generated passwords, or tool inputs outside a draft D72 allows.
 
 ---
 

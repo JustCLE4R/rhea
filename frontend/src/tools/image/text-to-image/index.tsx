@@ -28,11 +28,12 @@ import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { downloadBlob } from '@/lib/download';
+import { breakCoalescing, canRedo, canUndo, commit, createHistory, redo, undo } from '@/lib/editor-history';
+import { canCopyImage, copyImageToClipboard } from '@/lib/image-canvas';
+import { EXPORT_FORMATS, EXPORT_SCALES, exportFormat, planExport, type ExportFormat, type ExportScale } from '@/lib/image-export';
 import { cn } from '@/lib/utils';
 import {
   buildScene,
-  canCopyImage,
-  copyImageToClipboard,
   createMeasurer,
   decodeBackgroundPicture,
   drawDocument,
@@ -42,8 +43,6 @@ import {
 } from './canvas';
 import { BUNDLED_FONT_COUNT, LICENSE_LOADERS } from './fonts';
 import {
-  EXPORT_FORMATS,
-  EXPORT_SCALES,
   FONT_CATALOG,
   MAX_BG_IMAGE_BYTES,
   MAX_LAYERS,
@@ -52,18 +51,12 @@ import {
   THEMES,
   addLayer,
   applyTheme,
-  breakCoalescing,
-  canRedo,
-  canUndo,
-  commit,
   createDocument,
-  createHistory,
   deleteLayer,
   describeCanvas,
   drawableLayers,
   duplicateLayer,
   exportFileName,
-  exportFormat,
   findLayer,
   fontDef,
   hitTest,
@@ -71,8 +64,6 @@ import {
   moveLayer,
   normalizeSelection,
   nudgeLayer,
-  planExport,
-  redo,
   selectionAfterDelete,
   setCustomSize,
   setLayerVisible,
@@ -80,14 +71,11 @@ import {
   setRadius,
   setSizePreset,
   snapToCentre,
-  undo,
   updateBackground,
   updateLayer,
   type Align,
   type Background,
   type Doc,
-  type ExportFormat,
-  type ExportScale,
   type Fill,
   type FontId,
   type SizePreset,

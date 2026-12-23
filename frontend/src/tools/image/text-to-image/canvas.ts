@@ -1,23 +1,21 @@
-// Text to Image: the only file that touches canvas, fonts and the clipboard. It draws the document that
-// logic.ts describes, in canvas units, at any scale, and turns it into a picture file.
+// Text to Image: the file that touches the canvas and the fonts. It draws the document that logic.ts
+// describes, in canvas units, at any scale, and turns it into a picture file (the encoding, the clipboard
+// and the decoding of a picture are shared with Photo Collage in @/lib/image-canvas, D72).
+import { gradientLine } from '@/lib/editor-maths';
+import { decodeImageFile, encodeCanvas } from '@/lib/image-canvas';
+import { exportFormat, planExport, type ExportFormat, type ExportScale } from '@/lib/image-export';
 import { ensureFonts } from './fonts';
 import {
-  backgroundImageProblem,
+  BACKGROUND_IMAGE_RULES,
   drawableLayers,
   effectiveWeight,
-  exportFormat,
   fontCss,
-  gradientLine,
   imageFitRect,
   layoutLayer,
-  planExport,
   resolveCanvasSize,
-  sniffImageSize,
   splitGraphemes,
   type CanvasSize,
   type Doc,
-  type ExportFormat,
-  type ExportScale,
   type Fill,
   type FontId,
   type Measure,
@@ -261,7 +259,7 @@ export function drawDocument(ctx: CanvasRenderingContext2D, doc: Doc, scene: Sce
 }
 
 // ---------------------------------------------------------------------------------------------
-// Export and clipboard
+// Export
 // ---------------------------------------------------------------------------------------------
 
 export interface ExportOptions {
@@ -272,10 +270,6 @@ export interface ExportOptions {
   /** Colour behind a transparent design in a JPEG. */
   jpegBackground: string;
   picture: BackgroundPicture | null;
-}
-
-function toBlob(canvas: HTMLCanvasElement, mime: string, quality: number): Promise<Blob | null> {
-  return new Promise((resolve) => canvas.toBlob(resolve, mime, quality));
 }
 
 /** Renders the document at full size and encodes it. Fonts are awaited first, so a font never falls back silently. */
@@ -294,29 +288,7 @@ export async function exportDocument(doc: Doc, options: ExportOptions): Promise<
   if (!ctx) throw new Error('This browser cannot create a drawing surface.');
   const format = exportFormat(options.format);
   drawDocument(ctx, doc, scene, { scale: options.scale, picture: options.picture, flatten: format.id === 'jpeg' ? options.jpegBackground : null });
-  const quality = Math.min(1, Math.max(0.5, options.quality));
-  const blob = await toBlob(canvas, format.mime, quality);
-  canvas.width = 0;
-  canvas.height = 0;
-  if (!blob) throw new Error('The browser could not create the picture. Try a lower scale.');
-  if (blob.type !== format.mime) throw new Error(`This browser cannot save ${format.label} files. Pick PNG or JPEG instead.`);
-  return blob;
-}
-
-export function canCopyImage(): boolean {
-  return typeof navigator !== 'undefined' && typeof navigator.clipboard?.write === 'function' && typeof ClipboardItem !== 'undefined';
-}
-
-/** Writes a PNG to the clipboard. The blob is passed as a promise, which Safari requires. */
-export async function copyImageToClipboard(blob: Promise<Blob>): Promise<{ ok: true } | { ok: false; message: string }> {
-  if (!canCopyImage()) return { ok: false, message: 'This browser cannot copy pictures to the clipboard. Download the PNG instead.' };
-  try {
-    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-    return { ok: true };
-  } catch (error) {
-    const name = error instanceof DOMException ? error.name : '';
-    return { ok: false, message: name === 'NotAllowedError' ? 'The browser did not allow copying. Click the page once and try again, or download the PNG.' : 'Copying the picture failed. Download the PNG instead.' };
-  }
+  return encodeCanvas(canvas, options.format, options.quality);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -325,14 +297,6 @@ export async function copyImageToClipboard(blob: Promise<Blob>): Promise<{ ok: t
 
 /** Checks the header first (size and pixel caps), then decodes. Throws an Error with a plain message. */
 export async function decodeBackgroundPicture(file: File): Promise<BackgroundPicture> {
-  const head = new Uint8Array(await file.slice(0, 65536).arrayBuffer());
-  const header = sniffImageSize(head);
-  const problem = backgroundImageProblem(file, header);
-  if (problem) throw new Error(problem);
-  try {
-    const bitmap = await createImageBitmap(file);
-    return { bitmap, width: bitmap.width, height: bitmap.height };
-  } catch {
-    throw new Error(`${file.name} could not be decoded. It may be damaged.`);
-  }
+  const bitmap = await decodeImageFile(file, BACKGROUND_IMAGE_RULES);
+  return { bitmap, width: bitmap.width, height: bitmap.height };
 }

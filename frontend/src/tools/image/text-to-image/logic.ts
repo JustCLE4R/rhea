@@ -1,5 +1,10 @@
-// Text to Image: the document model, layer operations, undo history, themes, layout maths, size caps and
-// file names. Pure: no DOM, no canvas, no fonts. canvas.ts draws what this describes (D47).
+// Text to Image: the document model, layer operations, themes, layout maths, size caps and file names.
+// Pure: no DOM, no canvas, no fonts. canvas.ts draws what this describes (D47). The undo history, export
+// planning and image-file checks are shared with Photo Collage in @/lib (D72).
+
+import { clampNumber, normalizeColor, normalizeRotation } from '@/lib/editor-maths';
+import { safeFileName } from '@/lib/image-export';
+import { imageFileProblem, type ImageFileRules } from '@/lib/image-input';
 
 // ---------------------------------------------------------------------------------------------
 // Limits
@@ -13,10 +18,6 @@ export const MAX_COORDINATE = 8192;
 export const MIN_FONT_SIZE = 8;
 export const MAX_FONT_SIZE = 1000;
 export const MAX_PADDING = 1000;
-export const HISTORY_LIMIT = 100;
-/** Export caps, in the style of D38: per side and in total pixels of the final picture. */
-export const MAX_EXPORT_SIDE = 8192;
-export const MAX_EXPORT_PIXELS = 32_000_000;
 /** Background image caps (checked from the file header before decoding). */
 export const MAX_BG_IMAGE_BYTES = 25 * 1024 * 1024;
 export const MAX_BG_IMAGE_PIXELS = 50_000_000;
@@ -152,19 +153,6 @@ export const SIZE_PRESETS: readonly { id: SizePreset; label: string; width: numb
 // Small helpers
 // ---------------------------------------------------------------------------------------------
 
-/** A finite number clamped to a range; anything else (NaN, strings, undefined) gives `fallback`. */
-export function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
-  return Math.min(max, Math.max(min, value));
-}
-
-const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
-
-/** Only `#rgb`, `#rrggbb` and `#rrggbbaa` are accepted, so a colour is never an arbitrary CSS string. */
-export function normalizeColor(value: unknown, fallback: string): string {
-  return typeof value === 'string' && HEX_COLOR.test(value.trim()) ? value.trim().toLowerCase() : fallback;
-}
-
 export function fontDef(id: string): FontDef {
   return FONT_CATALOG.find((font) => font.id === id) ?? (FONT_CATALOG.find((font) => font.id === DEFAULT_FONT_ID) as FontDef);
 }
@@ -293,13 +281,6 @@ export function sanitizeLayer(base: TextLayer | Partial<TextLayer>, patch: Parti
     boxWidth: rawBox === null || rawBox === undefined ? null : Math.round(clampNumber(rawBox, 40, MAX_CANVAS_SIDE, 600)),
     visible: typeof merged.visible === 'boolean' ? merged.visible : true,
   };
-}
-
-/** Folds any angle into −180…180. */
-export function normalizeRotation(degrees: number): number {
-  if (!Number.isFinite(degrees)) return 0;
-  const folded = ((((degrees + 180) % 360) + 360) % 360) - 180;
-  return Object.is(folded, -0) ? 0 : folded;
 }
 
 export function sanitizeBackground(value: unknown, fallback: Background): Background {
@@ -444,60 +425,6 @@ export function setCustomSize(doc: Doc, width: number, height: number): Doc {
   const h = Math.round(clampNumber(height, MIN_CANVAS_SIDE, MAX_CANVAS_SIDE, doc.size.height));
   if (doc.size.preset === 'custom' && doc.size.width === w && doc.size.height === h) return doc;
   return { ...doc, size: { preset: 'custom', width: w, height: h } };
-}
-
-// ---------------------------------------------------------------------------------------------
-// Undo / redo
-// ---------------------------------------------------------------------------------------------
-
-export interface History<T> {
-  past: readonly T[];
-  present: T;
-  future: readonly T[];
-  /** The key of the last edit, so a run of the same kind (typing, a slider drag) is one step. */
-  lastKey: string | null;
-}
-
-export function createHistory<T>(present: T): History<T> {
-  return { past: [], present, future: [], lastKey: null };
-}
-
-/**
- * Records a new state. With a `key` equal to the previous edit's key the state replaces the present one
- * (typing "YOLO" is one step, not four). Any new edit drops the redo branch. The past is bounded.
- */
-export function commit<T>(history: History<T>, next: T, key: string | null = null, limit: number = HISTORY_LIMIT): History<T> {
-  if (Object.is(next, history.present)) return history;
-  if (key !== null && key === history.lastKey) return { ...history, present: next, future: [] };
-  const bound = Math.max(1, Math.floor(Number.isFinite(limit) ? limit : HISTORY_LIMIT));
-  const past = [...history.past, history.present];
-  while (past.length > bound) past.shift();
-  return { past, present: next, future: [], lastKey: key };
-}
-
-/** The next edit starts a new step even if it has the same key (call after focus leaves a field or a drag ends). */
-export function breakCoalescing<T>(history: History<T>): History<T> {
-  return history.lastKey === null ? history : { ...history, lastKey: null };
-}
-
-export function canUndo<T>(history: History<T>): boolean {
-  return history.past.length > 0;
-}
-
-export function canRedo<T>(history: History<T>): boolean {
-  return history.future.length > 0;
-}
-
-export function undo<T>(history: History<T>): History<T> {
-  const previous = history.past[history.past.length - 1];
-  if (previous === undefined) return history;
-  return { past: history.past.slice(0, -1), present: previous, future: [history.present, ...history.future], lastKey: null };
-}
-
-export function redo<T>(history: History<T>): History<T> {
-  const [next, ...rest] = history.future;
-  if (next === undefined) return history;
-  return { past: [...history.past, history.present], present: next, future: rest, lastKey: null };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -778,15 +705,6 @@ export function snapToCentre(x: number, y: number, threshold: number = SNAP_THRE
   return { x: snappedX ? 0 : x, y: snappedY ? 0 : y, snappedX, snappedY };
 }
 
-/** The start and end of a gradient line across a box, with CSS angles (0° = up, 90° = right). */
-export function gradientLine(width: number, height: number, angleDeg: number): { x0: number; y0: number; x1: number; y1: number } {
-  const rad = (clampNumber(angleDeg, -100000, 100000, 0) * Math.PI) / 180;
-  const dx = Math.sin(rad);
-  const dy = -Math.cos(rad);
-  const half = (Math.abs(width * dx) + Math.abs(height * dy)) / 2;
-  return { x0: -dx * half, y0: -dy * half, x1: dx * half, y1: dy * half };
-}
-
 /** A rectangle for the background image: `cover` fills the canvas (and crops), `contain` fits inside it. */
 export function imageFitRect(imageWidth: number, imageHeight: number, canvasWidth: number, canvasHeight: number, fit: 'cover' | 'contain'): { x: number; y: number; width: number; height: number } {
   if (!(imageWidth > 0) || !(imageHeight > 0) || !(canvasWidth > 0) || !(canvasHeight > 0)) return { x: 0, y: 0, width: Math.max(canvasWidth, 0), height: Math.max(canvasHeight, 0) };
@@ -806,131 +724,25 @@ export function describeCanvas(doc: Doc, size: CanvasSize): string {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Export
+// Export file name and background image checks (the shared parts are in @/lib, D72)
 // ---------------------------------------------------------------------------------------------
-
-export type ExportFormat = 'png' | 'jpeg' | 'webp';
-export type ExportScale = 1 | 2 | 3;
-
-export const EXPORT_FORMATS: readonly { id: ExportFormat; label: string; mime: string; extension: string }[] = [
-  { id: 'png', label: 'PNG', mime: 'image/png', extension: 'png' },
-  { id: 'jpeg', label: 'JPEG', mime: 'image/jpeg', extension: 'jpg' },
-  { id: 'webp', label: 'WebP', mime: 'image/webp', extension: 'webp' },
-];
-
-export const EXPORT_SCALES: readonly ExportScale[] = [1, 2, 3];
-
-export function exportFormat(id: string): (typeof EXPORT_FORMATS)[number] {
-  return EXPORT_FORMATS.find((format) => format.id === id) ?? (EXPORT_FORMATS[0] as (typeof EXPORT_FORMATS)[number]);
-}
-
-export interface ExportPlan {
-  ok: boolean;
-  width: number;
-  height: number;
-  /** Plain-language reason when `ok` is false. */
-  message: string | null;
-  /** The largest scale that fits the caps, or null when even 1× does not. */
-  maxScale: ExportScale | null;
-}
-
-/** Checks the final pixel size against the per-side and total caps (D38 style). */
-export function planExport(canvasWidth: number, canvasHeight: number, scale: number): ExportPlan {
-  const factor = clampNumber(scale, 1, 3, 1);
-  const w = Math.max(1, Math.round(clampNumber(canvasWidth, 1, 1_000_000, 1) * factor));
-  const h = Math.max(1, Math.round(clampNumber(canvasHeight, 1, 1_000_000, 1) * factor));
-  const fits = (scaleValue: number) => {
-    const sw = Math.round(canvasWidth * scaleValue);
-    const sh = Math.round(canvasHeight * scaleValue);
-    return sw <= MAX_EXPORT_SIDE && sh <= MAX_EXPORT_SIDE && sw * sh <= MAX_EXPORT_PIXELS;
-  };
-  const maxScale = ([3, 2, 1] as const).find((candidate) => fits(candidate)) ?? null;
-  if (w <= MAX_EXPORT_SIDE && h <= MAX_EXPORT_SIDE && w * h <= MAX_EXPORT_PIXELS) return { ok: true, width: w, height: h, message: null, maxScale };
-  const size = `${w} × ${h} px (${(Math.round((w * h) / 100_000) / 10).toFixed(1)} MP)`;
-  const limit = `The limit is ${MAX_EXPORT_SIDE} px per side and ${MAX_EXPORT_PIXELS / 1_000_000} MP.`;
-  const advice = maxScale === null ? 'Make the canvas smaller first.' : `Try ${maxScale}× or lower.`;
-  return { ok: false, width: w, height: h, message: `At ${factor}× the picture would be ${size}. ${limit} ${advice}`, maxScale };
-}
 
 /** A safe file name from the first line of the first drawable layer; emoji or symbols alone give a fallback. */
 export function exportFileName(doc: Doc, extension: string): string {
-  const safeExtension = /^[a-z0-9]{2,5}$/.test(extension) ? extension : 'png';
-  const source = drawableLayers(doc)[0]?.text ?? '';
-  const firstLine = source.split('\n').find((line) => line.trim() !== '') ?? '';
-  const base = firstLine
-    .normalize('NFKD')
-    .replace(/\p{M}+/gu, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 40)
-    .replace(/-+$/g, '');
-  return `${base === '' ? FALLBACK_FILE_NAME : base}.${safeExtension}`;
+  return safeFileName(drawableLayers(doc)[0]?.text ?? '', FALLBACK_FILE_NAME, extension);
 }
-
-// ---------------------------------------------------------------------------------------------
-// Background image checks
-// ---------------------------------------------------------------------------------------------
 
 export const BG_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/bmp'] as const;
 
-function u16le(bytes: Uint8Array, at: number): number {
-  return (bytes[at] ?? 0) | ((bytes[at + 1] ?? 0) << 8);
-}
-function u24le(bytes: Uint8Array, at: number): number {
-  return u16le(bytes, at) | ((bytes[at + 2] ?? 0) << 16);
-}
-function u32be(bytes: Uint8Array, at: number): number {
-  return (((bytes[at] ?? 0) << 24) | ((bytes[at + 1] ?? 0) << 16) | ((bytes[at + 2] ?? 0) << 8) | (bytes[at + 3] ?? 0)) >>> 0;
-}
-function ascii(bytes: Uint8Array, at: number, length: number): string {
-  return String.fromCharCode(...Array.from(bytes.subarray(at, at + length)));
-}
-
-/** Reads the pixel size from a PNG, JPEG, GIF, BMP or WebP header without decoding it; null if not one of those. */
-export function sniffImageSize(bytes: Uint8Array): { width: number; height: number } | null {
-  if (bytes.length >= 24 && bytes[0] === 0x89 && ascii(bytes, 1, 3) === 'PNG') return { width: u32be(bytes, 16), height: u32be(bytes, 20) };
-  if (bytes.length >= 10 && ascii(bytes, 0, 3) === 'GIF') return { width: u16le(bytes, 6), height: u16le(bytes, 8) };
-  if (bytes.length >= 26 && ascii(bytes, 0, 2) === 'BM') return { width: u16le(bytes, 18) | (u16le(bytes, 20) << 16), height: Math.abs((u16le(bytes, 22) | (u16le(bytes, 24) << 16)) | 0) };
-  if (bytes.length >= 30 && ascii(bytes, 0, 4) === 'RIFF' && ascii(bytes, 8, 4) === 'WEBP') {
-    const kind = ascii(bytes, 12, 4);
-    if (kind === 'VP8X') return { width: u24le(bytes, 24) + 1, height: u24le(bytes, 27) + 1 };
-    if (kind === 'VP8 ') return { width: u16le(bytes, 26) & 0x3fff, height: u16le(bytes, 28) & 0x3fff };
-    if (kind === 'VP8L') {
-      const bits = (bytes[21] ?? 0) | ((bytes[22] ?? 0) << 8) | ((bytes[23] ?? 0) << 16) | ((bytes[24] ?? 0) << 24);
-      return { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
-    }
-    return null;
-  }
-  if (bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8) {
-    let at = 2;
-    while (at + 9 < bytes.length) {
-      if (bytes[at] !== 0xff) {
-        at += 1;
-        continue;
-      }
-      const marker = bytes[at + 1] ?? 0;
-      if (marker === 0xff) {
-        at += 1;
-        continue;
-      }
-      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
-        return { height: ((bytes[at + 5] ?? 0) << 8) | (bytes[at + 6] ?? 0), width: ((bytes[at + 7] ?? 0) << 8) | (bytes[at + 8] ?? 0) };
-      }
-      const length = ((bytes[at + 2] ?? 0) << 8) | (bytes[at + 3] ?? 0);
-      at += 2 + Math.max(length, 2);
-    }
-  }
-  return null;
-}
+export const BACKGROUND_IMAGE_RULES: ImageFileRules = {
+  types: BG_IMAGE_TYPES,
+  typeLabel: 'a PNG, JPEG, WebP, GIF or BMP picture',
+  noun: 'a background picture',
+  maxBytes: MAX_BG_IMAGE_BYTES,
+  maxPixels: MAX_BG_IMAGE_PIXELS,
+};
 
 /** A plain-language problem with a candidate background image, or null if it may be decoded. */
 export function backgroundImageProblem(file: { name: string; type: string; size: number }, header: { width: number; height: number } | null): string | null {
-  if (!(BG_IMAGE_TYPES as readonly string[]).includes(file.type)) return `${file.name} is not a PNG, JPEG, WebP, GIF or BMP picture.`;
-  if (file.size > MAX_BG_IMAGE_BYTES) return `${file.name} is ${(file.size / 1048576).toFixed(0)} MB. The limit for a background picture is ${MAX_BG_IMAGE_BYTES / 1048576} MB.`;
-  if (file.size === 0) return `${file.name} is empty.`;
-  if (!header || !(header.width > 0) || !(header.height > 0)) return `${file.name} could not be read as a picture. It may be damaged.`;
-  const pixels = header.width * header.height;
-  if (pixels > MAX_BG_IMAGE_PIXELS) return `${file.name} is ${header.width} × ${header.height} px (${(pixels / 1_000_000).toFixed(1)} MP). The limit is ${MAX_BG_IMAGE_PIXELS / 1_000_000} MP; shrink it first.`;
-  return null;
+  return imageFileProblem(file, header, BACKGROUND_IMAGE_RULES);
 }

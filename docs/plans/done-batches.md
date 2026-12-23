@@ -259,6 +259,71 @@ The rest of that backlog (heavy/model-based and server tools) is under "Later" i
       Plus a `code-editor.test.tsx` case for `ini`.
     - Each tool has its own chunk; the encoder is in a separate chunk loaded only on MP3 export; eager JS grows only by three metas (report the total); `pnpm check` green.
 
+### Batch 3.7
+
+**Batch 3.7 — Text to Image: a mini editor that turns styled text into a downloadable picture ([tools.md](../design/tools.md), [ui-ux-and-accessibility.md](../design/ui-ux-and-accessibility.md), [security-and-privacy.md](../design/security-and-privacy.md) §8, D16, D47)** *(owner request 2026-12-17)*
+  - **Files:** `frontend/src/tools/image/text-to-image/` (including the font files and their licences, or a font package added with `pnpm --filter @rhea/frontend add`); `frontend/package.json` + `pnpm-lock.yaml` if a font package is used; README catalog, `AGENTS.md` §1, this plan.
+  - **Tasks:**
+    - **Editor (D47):** several text layers on one canvas; select, drag and arrow-key nudge (Shift for bigger steps), centre snapping guides, X/Y fields; a layer list (reorder, hide, duplicate, delete); undo/redo with buttons and `Ctrl+Z` / `Ctrl+Shift+Z` / `Ctrl+Y`.
+    - **Text styling, per layer:** multi-line text and emoji, font, size, weight, letter spacing, line height, alignment; solid or gradient fill; outline; shadow or glow; opacity; rotation.
+    - **Background and canvas:** solid, gradient, transparent (checkerboard in the preview) or a local image (fit / fill); padding and corner radius; size presets (fit to text, 1080×1080, 1080×1920, 1200×630, 1500×500) and a custom size.
+    - **Themes:** 8–10 one-click presets that restyle the selected layer and the background; every setting stays editable afterwards.
+    - **Fonts (D47):** 6–8 OFL / Apache 2.0 fonts with Latin and Latin Extended (Indonesian), self-hosted, loaded only by this tool, ready before any draw or export; system font stacks stay available.
+    - **Export:** PNG, JPEG (with quality), WebP at 1×/2×/3×; copy PNG to the clipboard; the file name follows the first line of text; pixel limits like D38 with a plain message.
+  - **Verify:**
+    - **User path:** `/tools/text-to-image` in `pnpm dev`: type "YOLO", apply three themes, add a second layer and drag it, undo and redo, export each format at 3× and open the files (fonts correct, transparent PNG really transparent); a local background image; copy to the clipboard; light and dark mode; a narrow viewport; keyboard only.
+    - **Through the gateway** (production image + `deploy/nginx.conf`): fonts load and export without a CSP violation; no request leaves the origin.
+    - **Tests:** `logic.test.ts` covers layout (line breaking, measuring stubs, fit-to-text sizes), the size and pixel caps, the history stack (undo past the start, redo after a new edit), theme application, file-name cleanup, and layer operations, each with empty and malformed input.
+    - The tool's chunk exists, font files load only on `/tools/text-to-image`, eager JS grows only by the meta, `pnpm check` green.
+    - **Gateway run, done 2026-12-24 (with Batch 3.10):** production image + `deploy/nginx.conf` on Docker Desktop (it had stopped starting containers on 2026-12-17; it works again). `/tools/text-to-image` loads its six same-origin `.woff2` files (Inter 400 and 700, Pacifico 400, Latin and Latin Extended) and only on that page; a 3× PNG export (1641 × 912 px) and Copy PNG work; no request leaves the origin; the only CSP violation is the one `script-src` `eval` report every page logs, which is Zod's `Function('')` probe in the shared chunk (caught, harmless, and it fires on the dashboard too). `deployment.md` §6 items 3 and 6–9 passed; the others need the Compose stack and stay in Batch 4.5.
+
+### Batch 3.10
+
+**Batch 3.10 — Photo Collage: a blank canvas to arrange, resize, trim, crop and style many photos ([batch-3.10-design.md](batch-3.10-design.md) §1–§10, §12, [tools.md](../design/tools.md), [security-and-privacy.md](../design/security-and-privacy.md) §8, D47–D51, D72)** *(owner request 2026-12-23; browser only, buildable now; Batch 3.11 adds captions, layouts, filters and the saved draft)*
+  - **Files:** `frontend/src/tools/image/photo-collage/`; `frontend/src/lib/` (the shared editor helpers and their tests, design §2); `frontend/src/tools/image/text-to-image/` (switched to the shared helpers, no behaviour change); README catalog, `AGENTS.md` §1, this plan.
+  - **Tasks:**
+    - **Shared helpers (design §2, D72 point 6):** undo history, export planning and caps, canvas-to-file with the MIME check, clipboard copy, the safe file name and the image-file checks move to `frontend/src/lib/` (pure and DOM modules apart) with every test case; Text to Image uses them and behaves exactly as before.
+    - **Document and photo store (§3):** photo layers with frame, crop, shape, flip and style; the frame and the crop always share one aspect ratio, so a photo is never stretched; pictures live outside the undo history and are released only when nothing uses them.
+    - **Adding photos (§4):** picker, drag and drop, paste; header checks before decoding; upright phone photos; one downscale to the working size, the original never kept; HEIC and other files get plain messages; caps (§10).
+    - **Editing (§5):** move, proportional resize, edge trim, rotate, flip, snapping with guides; multi-select, align, distribute; stacking; lock and hide; the layer list; number fields; shortcuts; Pointer Events with larger handles on touch.
+    - **Crop (§6):** crop mode with pan, zoom, aspect presets and rectangle, rounded or ellipse shapes; reset; one undo step.
+    - **Style (§7):** border, corner radius, shadow and opacity, every length scaled with the export.
+    - **Canvas (§8):** size presets including A4 and 4×6 in, custom, swap, background, view zoom, Fit everything, Fill canvas.
+    - **Export (§9):** as D51, with no EXIF or location data in the output and a line saying so.
+  - **Verify:**
+    - **User path:** design §12 "Batch 3.10" at `/tools/photo-collage` (twelve phone photos incl. EXIF-rotated, transparent PNG, GIF and HEIC; arrange, align, circle crop, rotate, border and shadow, undo a delete, Story + Fit everything, export three formats at 3× and show no EXIF, copy); light and dark mode, 375 px, keyboard only; then Text to Image's own user path again.
+    - **Through the gateway** (production image + `deploy/nginx.conf`): an export with no CSP violation and no request leaving the origin.
+    - **Tests:** design §12 (the 3.10 part), plus the moved `lib/` tests; report the decoded memory with 30 phone photos (§10).
+    - The tool's chunk exists, eager JS grows only by the meta (no shared `lib/` code in the eager bundle), `pnpm check` green.
+  - **Result (built 2026-12-24, not committed; Builder's Calls and the 30-photo memory numbers in D73):**
+    - `pnpm check` green (frontend 1819 tests, backend 474 + 9 skipped). Eager JS 230.7 kB (230.4 kB before: one meta; still over the 220 kB budget, Batch P.1). Chunks: `photo-collage-*.js` 72.0 kB (22.9 kB gzip) and the shared `image-canvas-*.js` 7.1 kB (3.1 kB gzip), which both text-to-image and photo-collage import; nothing from `lib/` is eager.
+    - **User path (Chromium, `pnpm dev`):** 17 files in (HEIC and non-pictures named, EXIF-rotated photo upright, transparent PNG), drag and drop, paste, gestures, align, circle crop, border and shadow, undo of a delete, Story + Fit everything, PNG, JPEG and WebP at 3× with no EXIF, XMP or GPS in the bytes and none in the site's EXIF viewer, Copy PNG, light and dark, 375 px, keyboard only; Text to Image's own path again.
+    - **Gateway (production image + `deploy/nginx.conf`):** import, three 3× exports and Copy PNG work; no request leaves the origin; no CSP violation except the one every page logs (Zod's `Function('')` probe, see Batch 3.7).
+    - **Not verified:** Safari, Firefox and a phone. The HEIC file was a synthetic header and the 12 MP photos were synthetic, not camera files.
+
+### Batch 3.10.1
+
+**Batch 3.10.1 — Photo Collage: the flip buttons show the right icons, and resizing snaps like moving (D74, [batch-3.10-design.md](batch-3.10-design.md) §5, [troubleshooting.md](../design/troubleshooting.md) #21c)** *(owner report 2026-12-24; small; build it before Batch 3.11, so captions get the same snapping)*
+  - **Files:** `frontend/src/tools/image/photo-collage/` (panels, stage, the snapping maths, tests); `frontend/src/tools/image/image-cropper/index.tsx` (the same two icons); this plan.
+  - **Tasks:**
+    - **Flip icons (#21c):** in Photo Collage and Image Cropper, each flip button's picture shows the flip its label names. A mirror left to right is a vertical line with carets at its sides, and upside down is a horizontal line with carets above and below. The labels and actions don't change.
+    - **Snapping while resizing (D74 points 1–6):** corner and edge drags snap to the same lines, within the same threshold, with the same guides, switch and Alt key as moving. Only the edges that move snap, the photo keeps its shape, the limits still win, and it works at multiples of 90° only. Typed values stay exact, and each drag is one undo step.
+    - **Hint text:** the Canvas panel's note says that moving and resizing both snap, and that Alt drags freely.
+  - **Verify:**
+    - **User path:** `/tools/photo-collage` in `pnpm dev` with three photos:
+      - drag a corner until one photo's right edge meets another's left edge, then the canvas edge: it snaps, the guide shows and the shape holds;
+      - trim an edge to the canvas centre line;
+      - with the switch off, or with Alt held, the same drags don't snap;
+      - at 90° a resize snaps, and at 30° it doesn't;
+      - each resize undoes in one step;
+      - each flip button's picture matches its tooltip and flips the photo that way;
+      - in `/tools/image-cropper`, the same for "Flip H" and "Flip V";
+      - light and dark mode, 375 px.
+    - **Tests:**
+      - D74 in `geometry.test.ts` or `logic.test.ts`: every corner and side; the nearer edge wins; nothing beyond the threshold; the size limits and the photo's own edge; 90° and 30°; the shape kept; guides only for lines an edge really touches;
+      - a component test that each flip button shows the right icon and flips the right way.
+    - Eager JS unchanged; `pnpm check` green.
+
 ---
 
 ## Phase 4: Backend API + aaPanel MySQL 8 (`backend/`)

@@ -34,6 +34,8 @@ Never put all state in one global store. Use exactly these four layers:
 | 3 | **Persistent preferences** | `zustand` + `persist` → `localStorage` (`frontend/src/store/preferences.ts`) | ONLY `favorites`, `recentTools` (max 8), `theme`, `sidebarCollapsed` | Across sessions; export/import via Settings |
 | 4 | **Server/job state** | Tool-local state + `apiFetch` (each server tool has its own `api.ts`) | Requests, job polling, downloads, owner tokens (in memory only) | While the tool is open. `@tanstack/react-query` is **not installed**: out of scope until the owner asks (`AGENTS.md` §1) |
 
+> **On-device drafts (D72):** a tool that a D-entry allows (so far Local Scratchpad and Photo Collage) may save its own draft in `localStorage` or IndexedDB under a tool-owned key. It is still tool state (layer 1), never the global store; the rules are in `security-and-privacy.md` §3.
+
 ---
 
 ## 3. Repository structure (as built)

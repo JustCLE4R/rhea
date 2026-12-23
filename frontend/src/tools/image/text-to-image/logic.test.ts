@@ -1,17 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { commit, createHistory, undo } from '@/lib/editor-history';
 import {
   BG_IMAGE_TYPES,
   DEFAULT_FONT_ID,
-  EXPORT_FORMATS,
-  EXPORT_SCALES,
   FALLBACK_FILE_NAME,
   FONT_CATALOG,
-  HISTORY_LIMIT,
   MAX_BG_IMAGE_BYTES,
   MAX_BG_IMAGE_PIXELS,
   MAX_CANVAS_SIDE,
-  MAX_EXPORT_PIXELS,
-  MAX_EXPORT_SIDE,
   MAX_LAYERS,
   MAX_TEXT_LENGTH,
   MIN_CANVAS_SIDE,
@@ -20,14 +16,8 @@ import {
   addLayer,
   applyTheme,
   backgroundImageProblem,
-  breakCoalescing,
   breakLines,
-  canRedo,
-  canUndo,
-  clampNumber,
-  commit,
   createDocument,
-  createHistory,
   defaultLayer,
   deleteLayer,
   describeCanvas,
@@ -35,11 +25,9 @@ import {
   duplicateLayer,
   effectiveWeight,
   exportFileName,
-  exportFormat,
   findLayer,
   fontCss,
   fontDef,
-  gradientLine,
   hitTest,
   imageFitRect,
   isFontId,
@@ -47,12 +35,8 @@ import {
   layoutLayer,
   moveLayer,
   nextLayerId,
-  normalizeColor,
-  normalizeRotation,
   normalizeSelection,
   nudgeLayer,
-  planExport,
-  redo,
   resolveCanvasSize,
   sanitizeBackground,
   sanitizeLayer,
@@ -62,10 +46,8 @@ import {
   setPadding,
   setRadius,
   setSizePreset,
-  sniffImageSize,
   snapToCentre,
   splitGraphemes,
-  undo,
   updateBackground,
   updateLayer,
   type Doc,
@@ -87,26 +69,6 @@ function docWith(texts: string[]): Doc {
 }
 
 describe('helpers', () => {
-  it('clampNumber clamps, and rejects non-numbers', () => {
-    expect(clampNumber(5, 0, 10, 1)).toBe(5);
-    expect(clampNumber(-5, 0, 10, 1)).toBe(0);
-    expect(clampNumber(50, 0, 10, 1)).toBe(10);
-    expect(clampNumber(Number.NaN, 0, 10, 1)).toBe(1);
-    expect(clampNumber(Infinity, 0, 10, 1)).toBe(1);
-    expect(clampNumber('5', 0, 10, 1)).toBe(1);
-    expect(clampNumber(undefined, 0, 10, 1)).toBe(1);
-  });
-
-  it('normalizeColor accepts only hex colours', () => {
-    expect(normalizeColor('#FFF', '#000000')).toBe('#fff');
-    expect(normalizeColor(' #11223344 ', '#000000')).toBe('#11223344');
-    expect(normalizeColor('red', '#000000')).toBe('#000000');
-    expect(normalizeColor('url(javascript:alert(1))', '#000000')).toBe('#000000');
-    expect(normalizeColor('#12345', '#000000')).toBe('#000000');
-    expect(normalizeColor(42, '#abcdef')).toBe('#abcdef');
-    expect(normalizeColor('', '#abcdef')).toBe('#abcdef');
-  });
-
   it('font helpers fall back for unknown ids and weights', () => {
     expect(fontDef('nope').id).toBe(DEFAULT_FONT_ID);
     expect(isFontId('anton')).toBe(true);
@@ -122,15 +84,6 @@ describe('helpers', () => {
   it('the catalogue has 8 bundled fonts plus system stacks', () => {
     expect(FONT_CATALOG.filter((font) => font.bundled)).toHaveLength(8);
     expect(FONT_CATALOG.filter((font) => !font.bundled).length).toBeGreaterThanOrEqual(3);
-  });
-
-  it('normalizeRotation folds into -180..180', () => {
-    expect(normalizeRotation(0)).toBe(0);
-    expect(normalizeRotation(190)).toBe(-170);
-    expect(normalizeRotation(-190)).toBe(170);
-    expect(normalizeRotation(360)).toBe(0);
-    expect(normalizeRotation(Number.NaN)).toBe(0);
-    expect(Object.is(normalizeRotation(-360), -0)).toBe(false);
   });
 });
 
@@ -301,75 +254,6 @@ describe('document and layer operations', () => {
   });
 });
 
-describe('history', () => {
-  it('undo past the start and redo past the end do nothing', () => {
-    const h = createHistory(0);
-    expect(canUndo(h)).toBe(false);
-    expect(canRedo(h)).toBe(false);
-    expect(undo(h)).toBe(h);
-    expect(redo(h)).toBe(h);
-  });
-
-  it('commits, undoes and redoes', () => {
-    let h = createHistory(0);
-    h = commit(h, 1);
-    h = commit(h, 2);
-    expect(h.present).toBe(2);
-    h = undo(h);
-    expect(h.present).toBe(1);
-    expect(canRedo(h)).toBe(true);
-    h = undo(h);
-    expect(h.present).toBe(0);
-    expect(canUndo(h)).toBe(false);
-    h = redo(redo(h));
-    expect(h.present).toBe(2);
-    expect(canRedo(h)).toBe(false);
-  });
-
-  it('a new edit after an undo drops the redo branch', () => {
-    let h = commit(commit(createHistory(0), 1), 2);
-    h = undo(h);
-    h = commit(h, 9);
-    expect(canRedo(h)).toBe(false);
-    expect(h.present).toBe(9);
-    expect(undo(h).present).toBe(1);
-  });
-
-  it('coalesces edits with the same key, and breakCoalescing starts a new step', () => {
-    let h = createHistory('');
-    for (const value of ['Y', 'YO', 'YOL', 'YOLO']) h = commit(h, value, 'text:l1');
-    expect(h.past).toHaveLength(1);
-    expect(undo(h).present).toBe('');
-    h = breakCoalescing(h);
-    h = commit(h, 'YOLO!', 'text:l1');
-    expect(h.past).toHaveLength(2);
-    expect(breakCoalescing(createHistory(1))).toEqual(createHistory(1));
-    h = commit(h, 'other', 'text:l2');
-    expect(h.past).toHaveLength(3);
-  });
-
-  it('a coalesced edit after an undo also drops the redo branch', () => {
-    let h = commit(createHistory(0), 1, 'k');
-    h = undo(h);
-    h = commit(h, 5, 'k');
-    expect(canRedo(h)).toBe(false);
-  });
-
-  it('ignores a commit of the same value and bounds the past', () => {
-    const h = createHistory(1);
-    expect(commit(h, 1)).toBe(h);
-    let long = createHistory(0);
-    for (let i = 1; i <= HISTORY_LIMIT + 25; i += 1) long = commit(long, i);
-    expect(long.past).toHaveLength(HISTORY_LIMIT);
-    expect(long.past[0]).toBe(25);
-    let tiny = createHistory(0);
-    for (let i = 1; i <= 5; i += 1) tiny = commit(tiny, i, null, 2);
-    expect(tiny.past).toHaveLength(2);
-    expect(commit(createHistory(0), 1, null, 0).past).toHaveLength(1);
-    expect(commit(createHistory(0), 1, null, Number.NaN).past).toHaveLength(1);
-  });
-});
-
 describe('themes', () => {
   it('ships 8 to 10 themes with unique ids', () => {
     expect(THEMES.length).toBeGreaterThanOrEqual(8);
@@ -519,17 +403,6 @@ describe('layout', () => {
     expect(snapToCentre(Number.NaN, 0).snappedX).toBe(false);
   });
 
-  it('gradientLine follows CSS angles', () => {
-    const up = gradientLine(100, 200, 0);
-    expect(up.x0).toBeCloseTo(0);
-    expect(up.y0).toBeCloseTo(100);
-    expect(up.y1).toBeCloseTo(-100);
-    const right = gradientLine(100, 200, 90);
-    expect(right.x0).toBeCloseTo(-50);
-    expect(right.x1).toBeCloseTo(50);
-    expect(gradientLine(100, 100, Number.NaN).y1).toBeCloseTo(-50);
-  });
-
   it('imageFitRect covers or contains, and tolerates zero sizes', () => {
     expect(imageFitRect(200, 100, 100, 100, 'cover')).toEqual({ x: -50, y: 0, width: 200, height: 100 });
     expect(imageFitRect(200, 100, 100, 100, 'contain')).toEqual({ x: 0, y: 25, width: 100, height: 50 });
@@ -550,39 +423,6 @@ describe('layout', () => {
 });
 
 describe('export', () => {
-  it('lists PNG, JPEG and WebP only (no SVG) at 1x to 3x', () => {
-    expect(EXPORT_FORMATS.map((format) => format.id)).toEqual(['png', 'jpeg', 'webp']);
-    expect(EXPORT_SCALES).toEqual([1, 2, 3]);
-    expect(exportFormat('webp').mime).toBe('image/webp');
-    expect(exportFormat('svg').id).toBe('png');
-  });
-
-  it('planExport accepts sizes at the caps and rejects just past them', () => {
-    expect(planExport(100, 100, 3)).toMatchObject({ ok: true, width: 300, height: 300, message: null, maxScale: 3 });
-    expect(planExport(MAX_EXPORT_SIDE, 100, 1).ok).toBe(true);
-    const wide = planExport(MAX_EXPORT_SIDE + 1, 100, 1);
-    expect(wide.ok).toBe(false);
-    expect(wide.maxScale).toBeNull();
-    expect(wide.message).toContain('Make the canvas smaller');
-    const side = planExport(4096, 100, 2);
-    expect(side.ok).toBe(true);
-    const over = planExport(4097, 100, 2);
-    expect(over.ok).toBe(false);
-    expect(over.maxScale).toBe(1);
-    expect(over.message).toContain('Try 1× or lower');
-    expect(planExport(5656, 5656, 1).ok).toBe(true);
-    expect(5656 * 5656).toBeLessThanOrEqual(MAX_EXPORT_PIXELS);
-    expect(planExport(5657, 5657, 1).ok).toBe(false);
-    expect(planExport(3000, 3000, 2).message).toContain('MP');
-    expect(planExport(2000, 2000, 3).maxScale).toBe(2);
-  });
-
-  it('planExport tolerates malformed input', () => {
-    expect(planExport(Number.NaN, Number.NaN, Number.NaN)).toMatchObject({ ok: true, width: 1, height: 1 });
-    expect(planExport(100, 100, 99).width).toBe(300);
-    expect(planExport(100, 100, -4).width).toBe(100);
-  });
-
   it('exportFileName uses the first line, safe characters and the right extension', () => {
     expect(exportFileName(docWith(['Hello, World!\nsecond']), 'png')).toBe('hello-world.png');
     expect(exportFileName(docWith(['Café Ünïcode']), 'jpg')).toBe('cafe-unicode.jpg');
@@ -602,47 +442,6 @@ describe('export', () => {
 });
 
 describe('background image checks', () => {
-  const png = (width: number, height: number) => {
-    const bytes = new Uint8Array(32);
-    bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
-    new DataView(bytes.buffer).setUint32(16, width);
-    new DataView(bytes.buffer).setUint32(20, height);
-    return bytes;
-  };
-
-  it('reads PNG, GIF, BMP, WebP and JPEG sizes from headers', () => {
-    expect(sniffImageSize(png(640, 480))).toEqual({ width: 640, height: 480 });
-    const gif = new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x20, 0x01, 0x10, 0x00, 0, 0]);
-    expect(sniffImageSize(gif)).toEqual({ width: 288, height: 16 });
-    const bmp = new Uint8Array(30);
-    bmp.set([0x42, 0x4d], 0);
-    new DataView(bmp.buffer).setInt32(18, 300, true);
-    new DataView(bmp.buffer).setInt32(22, -200, true);
-    expect(sniffImageSize(bmp)).toEqual({ width: 300, height: 200 });
-    const webpX = new Uint8Array(32);
-    webpX.set([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x58], 0);
-    webpX.set([99, 0, 0], 24);
-    webpX.set([49, 0, 0], 27);
-    expect(sniffImageSize(webpX)).toEqual({ width: 100, height: 50 });
-    const webpL = new Uint8Array(32);
-    webpL.set([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x4c], 0);
-    const bits = 199 | (99 << 14);
-    webpL.set([bits & 255, (bits >> 8) & 255, (bits >> 16) & 255, (bits >>> 24) & 255], 21);
-    expect(sniffImageSize(webpL)).toEqual({ width: 200, height: 100 });
-    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0, 0, 0xff, 0xc0, 0x00, 0x0b, 0x08, 0x01, 0xe0, 0x02, 0x80, 0x03, 0, 0, 0]);
-    expect(sniffImageSize(jpeg)).toEqual({ width: 640, height: 480 });
-  });
-
-  it('returns null for unknown, truncated and empty data', () => {
-    expect(sniffImageSize(new Uint8Array())).toBeNull();
-    expect(sniffImageSize(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]))).toBeNull();
-    expect(sniffImageSize(png(1, 1).subarray(0, 10))).toBeNull();
-    expect(sniffImageSize(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBeNull();
-    const webpOther = new Uint8Array(32);
-    webpOther.set([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 0x41, 0x4c, 0x50, 0x48], 0);
-    expect(sniffImageSize(webpOther)).toBeNull();
-  });
-
   it('backgroundImageProblem checks type, bytes and pixels at both ends of each cap', () => {
     const ok = { name: 'a.png', type: 'image/png', size: 1000 };
     expect(backgroundImageProblem(ok, { width: 100, height: 100 })).toBeNull();
