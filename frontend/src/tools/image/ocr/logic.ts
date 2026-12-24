@@ -1,6 +1,6 @@
 /**
- * Pure logic for the OCR tool: options, limits, input checks, canvas planning, pixel
- * preprocessing, indentation rebuild, code normalisation, page ranges and summaries.
+ * Pure logic for the OCR tool: options, limits, input checks, canvas planning, the areas drawn on
+ * an image (D76), pixel preprocessing, indentation rebuild, code normalisation, page ranges and summaries.
  *
  * No React, no DOM, and no tesseract.js / pdfjs imports (those live in `ocr.ts`), so every
  * function here runs in milliseconds under Vitest. Every function tolerates empty and
@@ -283,6 +283,255 @@ export function planCanvas(width: number, height: number, upscale: UpscaleSettin
     height: Math.max(1, Math.floor(height * factor)),
     factor,
   };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Areas: the parts of an image to read (D76)
+// ---------------------------------------------------------------------------------------------
+// The user draws boxes on the preview and only those are read. The image is never cut: an area is a
+// rectangle in the picture's own pixels, so the preview's size, the window or the zoom never move it.
+
+/** The most areas one image can have. The 11th cannot be drawn. */
+export const MAX_AREAS = 10;
+/** An area narrower or shorter than this many image pixels is not kept. */
+export const MIN_AREA_SIZE = 8;
+
+export interface Size {
+  width: number;
+  height: number;
+}
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+/** A rectangle on the picture, in the picture's own pixels (the upright picture the preview shows). */
+export interface AreaRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * An area the user drew. `id` only tells one box from another while the list changes; the number the
+ * user sees is the area's place in the list, so deleting one renumbers the rest.
+ */
+export interface OcrArea extends AreaRect {
+  id: number;
+}
+
+export type AreaHandle = 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw';
+
+/** Why an area was not added: too many already, too small, or a picture that cannot hold one at all. */
+export type AreaProblem = 'limit' | 'too-small' | 'image-too-small';
+
+const isFiniteNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
+
+/** True for a width and a height that are both finite and above zero. */
+function hasSize(size: Size | null | undefined): size is Size {
+  return !!size && isFiniteNumber(size.width) && isFiniteNumber(size.height) && size.width > 0 && size.height > 0;
+}
+
+/** True when the picture is big enough to hold even the smallest area. */
+export function canHoldAreas(image: Size | null | undefined): image is Size {
+  return hasSize(image) && image.width >= MIN_AREA_SIZE && image.height >= MIN_AREA_SIZE;
+}
+
+/**
+ * A point in the preview, measured in preview pixels from its top-left corner, as a point on the picture
+ * in image pixels. The same spot is the same image pixel at any preview size. A point outside the
+ * preview lands on its nearest edge. `null` when a size is unusable (zero, negative, NaN) or the point
+ * is not a number.
+ */
+export function previewToImagePoint(point: Point, preview: Size, image: Size): Point | null {
+  if (!hasSize(preview) || !hasSize(image) || !point || !isFiniteNumber(point.x) || !isFiniteNumber(point.y)) return null;
+  return {
+    x: clamp((point.x / preview.width) * image.width, 0, image.width),
+    y: clamp((point.y / preview.height) * image.height, 0, image.height),
+  };
+}
+
+/**
+ * The rectangle as a valid area: whole pixels, clamped to the picture. `null` when a number is missing,
+ * the picture is unusable, or what is left is under `MIN_AREA_SIZE` on a side, so a tiny accidental
+ * drag is never kept.
+ */
+export function fitArea(rect: AreaRect, image: Size): AreaRect | null {
+  if (!hasSize(image) || !rect || ![rect.x, rect.y, rect.width, rect.height].every(isFiniteNumber)) return null;
+  const maxX = Math.floor(image.width);
+  const maxY = Math.floor(image.height);
+  const left = clamp(Math.round(rect.x), 0, maxX);
+  const top = clamp(Math.round(rect.y), 0, maxY);
+  const right = clamp(Math.round(rect.x + rect.width), 0, maxX);
+  const bottom = clamp(Math.round(rect.y + rect.height), 0, maxY);
+  const width = right - left;
+  const height = bottom - top;
+  return width >= MIN_AREA_SIZE && height >= MIN_AREA_SIZE ? { x: left, y: top, width, height } : null;
+}
+
+/** The area two opposite corners of a drag make (in any direction), or `null` when it is under the minimum size. */
+export function areaFromCorners(a: Point, b: Point, image: Size): AreaRect | null {
+  if (!a || !b || ![a.x, a.y, b.x, b.y].every(isFiniteNumber)) return null;
+  return fitArea({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(a.x - b.x), height: Math.abs(a.y - b.y) }, image);
+}
+
+/** `area` moved by `dx`, `dy` image pixels, kept whole inside the picture. A step that is not a number moves nothing. */
+export function moveArea<T extends AreaRect>(area: T, dx: number, dy: number, image: Size): T {
+  if (!hasSize(image)) return area;
+  const x = clamp(Math.round(area.x + (isFiniteNumber(dx) ? dx : 0)), 0, Math.max(0, Math.floor(image.width) - area.width));
+  const y = clamp(Math.round(area.y + (isFiniteNumber(dy) ? dy : 0)), 0, Math.max(0, Math.floor(image.height) - area.height));
+  return { ...area, x, y };
+}
+
+/**
+ * `area` with the edges `handle` names dragged to `point` (image pixels). The other edges stay put, and
+ * the area never gets under the minimum size or outside the picture. `n`, `e`, `s`, `w` move one edge,
+ * the corners move two.
+ */
+export function resizeAreaTo<T extends AreaRect>(area: T, handle: AreaHandle, point: Point, image: Size): T {
+  if (!hasSize(image) || !point || !isFiniteNumber(point.x) || !isFiniteNumber(point.y)) return area;
+  const maxX = Math.floor(image.width);
+  const maxY = Math.floor(image.height);
+  let left = area.x;
+  let top = area.y;
+  let right = area.x + area.width;
+  let bottom = area.y + area.height;
+  if (handle.includes('w')) left = clamp(Math.round(point.x), 0, right - MIN_AREA_SIZE);
+  if (handle.includes('e')) right = clamp(Math.round(point.x), left + MIN_AREA_SIZE, maxX);
+  if (handle.includes('n')) top = clamp(Math.round(point.y), 0, bottom - MIN_AREA_SIZE);
+  if (handle.includes('s')) bottom = clamp(Math.round(point.y), top + MIN_AREA_SIZE, maxY);
+  return { ...area, x: left, y: top, width: right - left, height: bottom - top };
+}
+
+/** Whatever the size of a box on screen, its corner handles are at least this many screen pixels wide to press. */
+export const MIN_HANDLE_HIT = 20;
+
+/**
+ * The widest and tallest a handle's pressable square may be, in screen pixels, on a box that shows as `box`
+ * on screen. A handle is bigger on a touch screen (44 px) than the box itself can be (a line of text on a
+ * phone is about 25 px tall), and where handle and box overlap the handle wins, so a small box could not
+ * be moved by its body. Holding a handle to a third of the box (a third of twice its height, for a wide
+ * and short one) leaves the middle of the box to move it; never under `MIN_HANDLE_HIT`.
+ */
+export function handleHitCap(box: Size): number {
+  if (!box || !isFiniteNumber(box.width) || !isFiniteNumber(box.height)) return MIN_HANDLE_HIT;
+  return Math.max(MIN_HANDLE_HIT, Math.floor(Math.min(box.width, box.height * 2) / 3));
+}
+
+/**
+ * How far `point` (where a pointer pressed a handle) is from the edges that handle drags, in image
+ * pixels; zero on an axis the handle does not move. Taking this off every later pointer position makes
+ * the edge follow the pointer's own movement, so pressing a handle a little off its edge (a finger on a
+ * big touch handle) does not make the edge jump to the pointer.
+ */
+export function grabOffset(area: AreaRect, handle: AreaHandle, point: Point): Point {
+  if (!point || !isFiniteNumber(point.x) || !isFiniteNumber(point.y)) return { x: 0, y: 0 };
+  let x = 0;
+  let y = 0;
+  if (handle.includes('w')) x = point.x - area.x;
+  if (handle.includes('e')) x = point.x - (area.x + area.width);
+  if (handle.includes('n')) y = point.y - area.y;
+  if (handle.includes('s')) y = point.y - (area.y + area.height);
+  return { x, y };
+}
+
+/** The keyboard way to resize: the bottom-right corner moves by `dw`, `dh`, so a negative step shrinks the area. */
+export function resizeAreaBy<T extends AreaRect>(area: T, dw: number, dh: number, image: Size): T {
+  if (!hasSize(image)) return area;
+  const right = clamp(Math.round(area.x + area.width + (isFiniteNumber(dw) ? dw : 0)), area.x + MIN_AREA_SIZE, Math.floor(image.width));
+  const bottom = clamp(Math.round(area.y + area.height + (isFiniteNumber(dh) ? dh : 0)), area.y + MIN_AREA_SIZE, Math.floor(image.height));
+  return { ...area, width: right - area.x, height: bottom - area.y };
+}
+
+/** One arrow-key step in image pixels: 1% of the longer side, so a press moves about the same on screen for a phone photo or a thumbnail. */
+export function keyboardStep(image: Size): number {
+  return hasSize(image) ? Math.max(1, Math.round(Math.max(image.width, image.height) / 100)) : 1;
+}
+
+/**
+ * The box "Add area" puts on the picture, for the keyboard: half the picture's width and height, in the
+ * middle, nudged for each area already there so a new one never sits exactly on an old one. `null` when
+ * the picture cannot hold an area.
+ */
+export function defaultArea(existing: number, image: Size): AreaRect | null {
+  if (!canHoldAreas(image)) return null;
+  const width = Math.max(MIN_AREA_SIZE, Math.round(image.width / 2));
+  const height = Math.max(MIN_AREA_SIZE, Math.round(image.height / 2));
+  const step = Math.round(Math.min(image.width, image.height) * 0.05);
+  const shift = (([0, 1, -1, 2, -2][Math.max(0, Math.floor(existing)) % 5] ?? 0) * step) || 0;
+  return fitArea({ x: (image.width - width) / 2 + shift, y: (image.height - height) / 2 + shift, width, height }, image);
+}
+
+export interface AreaAdded {
+  areas: OcrArea[];
+  added: OcrArea | null;
+  problem: AreaProblem | null;
+}
+
+/** The id a new area gets: above every id in use. */
+function nextAreaId(areas: readonly OcrArea[]): number {
+  return areas.reduce((highest, area) => Math.max(highest, area.id), 0) + 1;
+}
+
+/**
+ * Adds a drawn (or default) rectangle as the last area, or says why it cannot be: the limit is reached,
+ * the rectangle is under the minimum size, or the picture is too small for any area. The list is never changed
+ * in that case.
+ */
+export function addArea(areas: readonly OcrArea[], rect: AreaRect | null, image: Size): AreaAdded {
+  const current = [...areas];
+  if (!canHoldAreas(image)) return { areas: current, added: null, problem: 'image-too-small' };
+  if (current.length >= MAX_AREAS) return { areas: current, added: null, problem: 'limit' };
+  const fitted = rect ? fitArea(rect, image) : null;
+  if (!fitted) return { areas: current, added: null, problem: 'too-small' };
+  const added: OcrArea = { ...fitted, id: nextAreaId(current) };
+  return { areas: [...current, added], added, problem: null };
+}
+
+/** The areas without `id`. Numbers are places in the list, so the ones after it move up by one. */
+export function removeArea(areas: readonly OcrArea[], id: number): OcrArea[] {
+  return areas.filter((area) => area.id !== id);
+}
+
+/** The number the user sees for an area (its place in the list, from 1), or `null` when it is not in the list. */
+export function areaNumber(areas: readonly OcrArea[], id: number): number | null {
+  const index = areas.findIndex((area) => area.id === id);
+  return index === -1 ? null : index + 1;
+}
+
+/** Plain words for why an area was not added, shown next to the picture. */
+export function areaProblemMessage(problem: AreaProblem): string {
+  switch (problem) {
+    case 'limit':
+      return `You can read up to ${MAX_AREAS} areas at a time. Delete one to draw another.`;
+    case 'too-small':
+      return `That area is smaller than ${MIN_AREA_SIZE} × ${MIN_AREA_SIZE} pixels in the image, so it was not kept. Drag a larger one.`;
+    case 'image-too-small':
+      return 'This image is too small to draw areas on. Read the whole image instead.';
+  }
+}
+
+/** What a screen reader hears for an area: its number, size and place. */
+export function describeArea(area: AreaRect, number: number): string {
+  return `Area ${number}: ${area.width} by ${area.height} pixels, ${area.x} pixels from the left and ${area.y} from the top.`;
+}
+
+/** What an area read found, for the list under the text: how many words, how sure the engine was, or that it found none. */
+export function describeAreaResult(page: Pick<PageResult, 'words' | 'confidence'>): string {
+  if (!page || !isFiniteNumber(page.words) || page.words <= 0) return 'no text found';
+  const words = `${page.words} ${page.words === 1 ? 'word' : 'words'}`;
+  return isFiniteNumber(page.confidence) ? `${words}, ${Math.round(page.confidence)}% confidence` : words;
+}
+
+/**
+ * The size an area has once it is cut from the full-size image, as the header the preparation step plans
+ * its canvas from. The canvas limits and the upscale therefore apply to the area, not to the whole image.
+ */
+export function areaHeader(header: ImageHeader | null, area: AreaRect): ImageHeader {
+  return { format: header?.format ?? 'png', width: area.width, height: area.height };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -701,6 +950,7 @@ export function parsePageRange(expression: string, totalPages: number, maxPages 
 export type PageSource = 'ocr' | 'text-layer';
 
 export interface PageResult {
+  /** The PDF page, or the area's number (its place in the list, from 1) when an image was read by areas. */
   pageNumber: number;
   source: PageSource;
   text: string;
@@ -819,11 +1069,13 @@ export interface OcrProgress {
   stage: OcrStage;
   /** Progress within the stage, 0–1, or `null` when unknown. */
   fraction: number | null;
-  /** 1-based position among the pages of this run, and how many there are. */
+  /** 1-based position among the pages of this run (the areas, when an image is read by areas), and how many there are. */
   pageIndex: number;
   pageCount: number;
   /** The PDF page number being worked on, when the source is a PDF. */
   pageNumber: number | null;
+  /** What `pageIndex` counts: pages (the default) or the areas of one image (D76). */
+  unit?: 'page' | 'area';
 }
 
 /**
@@ -852,9 +1104,10 @@ export function overallProgress(progress: OcrProgress): number {
 }
 
 export function describeProgress(progress: OcrProgress): string {
+  const areas = progress.unit === 'area';
   const page =
     progress.pageCount > 1
-      ? ` page ${progress.pageIndex} of ${progress.pageCount}${progress.pageNumber !== null ? ` (PDF page ${progress.pageNumber})` : ''}`
+      ? ` ${areas ? 'area' : 'page'} ${progress.pageIndex} of ${progress.pageCount}${progress.pageNumber !== null ? ` (PDF page ${progress.pageNumber})` : ''}`
       : '';
   const percent =
     progress.fraction !== null && Number.isFinite(progress.fraction) ? ` · ${Math.round(Math.min(1, Math.max(0, progress.fraction)) * 100)}%` : '';
@@ -868,7 +1121,7 @@ export function describeProgress(progress: OcrProgress): string {
     case 'rendering':
       return `Rendering${page || ' the image'}`;
     case 'preparing':
-      return `Preparing${page || ' the image'}`;
+      return `Preparing${page || (areas ? ' the area' : ' the image')}`;
     case 'recognizing':
       return `Recognising${page || ' text'}${percent}`;
   }

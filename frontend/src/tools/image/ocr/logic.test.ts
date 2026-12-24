@@ -4,6 +4,7 @@ import {
   DEFAULT_PREPROCESS,
   INVERT_OPTIONS,
   LOW_CONFIDENCE_THRESHOLD,
+  MAX_AREAS,
   MAX_CANVAS_PIXELS,
   MAX_CANVAS_SIDE,
   MAX_IMAGE_BYTES,
@@ -11,42 +12,64 @@ import {
   MAX_PAGES_PER_RUN,
   MAX_PDF_BYTES,
   MAX_SOURCE_PIXELS,
+  MIN_AREA_SIZE,
+  MIN_HANDLE_HIT,
   MIN_CONTRAST_SPAN,
   MIN_TEXT_LAYER_CHARS,
   OCR_LANGUAGE_OPTIONS,
   OCR_MODE_OPTIONS,
   UPSCALE_OPTIONS,
+  addArea,
   applyPreprocessing,
+  areaFromCorners,
+  areaHeader,
+  areaNumber,
+  areaProblemMessage,
   autoUpscaleFactor,
   buildOutput,
+  canHoldAreas,
   classifyFile,
   contrastRange,
   countWordsAndLines,
+  defaultArea,
+  describeArea,
+  describeAreaResult,
   describeProgress,
   engineProfile,
   extractLines,
   fileProblem,
+  fitArea,
+  grabOffset,
+  handleHitCap,
   hasPdfMagic,
   hasUsableTextLayer,
   imageHeaderProblem,
+  keyboardStep,
   languageCodes,
   makeOcrPageResult,
   makeTextLayerPageResult,
   meanConfidence,
   medianCharWidth,
+  moveArea,
   normalizeCode,
   normalizeText,
   outputFileName,
   overallProgress,
   parsePageRange,
   planCanvas,
+  previewToImagePoint,
   rebuildIndentation,
+  removeArea,
+  resizeAreaBy,
+  resizeAreaTo,
   shouldInvert,
   sniffImage,
   statusToStage,
   summarizeLuminance,
   summarize,
+  type AreaHandle,
   type LuminanceSummary,
+  type OcrArea,
   type OcrLine,
   type OcrProgress,
   type OcrWord,
@@ -1037,5 +1060,469 @@ describe('limits', () => {
     expect(MAX_CANVAS_SIDE * MAX_CANVAS_SIDE).toBeGreaterThan(MAX_CANVAS_PIXELS);
     expect(MAX_PDF_BYTES).toBeGreaterThan(MAX_IMAGE_BYTES);
     expect(MAX_PAGES_PER_RUN).toBe(50);
+  });
+
+  it('keeps D76’s area limits: at most 10 areas, none under 8 × 8 image pixels', () => {
+    expect(MAX_AREAS).toBe(10);
+    expect(MIN_AREA_SIZE).toBe(8);
+  });
+});
+
+// --- areas (D76) --------------------------------------------------------------------------------
+
+const PICTURE = { width: 1000, height: 500 };
+const area = (id: number, x: number, y: number, width: number, height: number): OcrArea => ({ id, x, y, width, height });
+
+describe('previewToImagePoint', () => {
+  const picture = { width: 4000, height: 2000 };
+
+  it('gives the same image pixel for the same spot at any preview size', () => {
+    // The middle of the preview is the middle of the picture, however big the preview is drawn.
+    expect(previewToImagePoint({ x: 50, y: 25 }, { width: 100, height: 50 }, picture)).toEqual({ x: 2000, y: 1000 });
+    expect(previewToImagePoint({ x: 200, y: 100 }, { width: 400, height: 200 }, picture)).toEqual({ x: 2000, y: 1000 });
+    expect(previewToImagePoint({ x: 600, y: 300 }, { width: 1200, height: 600 }, picture)).toEqual({ x: 2000, y: 1000 });
+    // A quarter across is a quarter across.
+    expect(previewToImagePoint({ x: 100, y: 0 }, { width: 400, height: 200 }, picture)).toEqual({ x: 1000, y: 0 });
+    expect(previewToImagePoint({ x: 250, y: 0 }, { width: 1000, height: 500 }, picture)).toEqual({ x: 1000, y: 0 });
+  });
+
+  it('scales each axis on its own, so a stretched preview still lands on the right pixel', () => {
+    expect(previewToImagePoint({ x: 100, y: 10 }, { width: 400, height: 40 }, { width: 800, height: 200 })).toEqual({ x: 200, y: 50 });
+  });
+
+  it('puts a point outside the preview on its nearest edge', () => {
+    expect(previewToImagePoint({ x: -10, y: 500 }, { width: 400, height: 200 }, picture)).toEqual({ x: 0, y: 2000 });
+    expect(previewToImagePoint({ x: 9999, y: -1 }, { width: 400, height: 200 }, picture)).toEqual({ x: 4000, y: 0 });
+  });
+
+  it('gives null for a zero, negative or NaN size, and for a point that is not a number', () => {
+    const preview = { width: 400, height: 200 };
+    const spot = { x: 10, y: 10 };
+    expect(previewToImagePoint(spot, { width: 0, height: 200 }, picture)).toBeNull();
+    expect(previewToImagePoint(spot, { width: -400, height: 200 }, picture)).toBeNull();
+    expect(previewToImagePoint(spot, { width: Number.NaN, height: 200 }, picture)).toBeNull();
+    expect(previewToImagePoint(spot, preview, { width: 0, height: 0 })).toBeNull();
+    expect(previewToImagePoint(spot, preview, { width: 4000, height: -1 })).toBeNull();
+    expect(previewToImagePoint({ x: Number.NaN, y: 1 }, preview, picture)).toBeNull();
+    expect(previewToImagePoint({ x: 1, y: Number.POSITIVE_INFINITY }, preview, picture)).toBeNull();
+    expect(previewToImagePoint(null as unknown as { x: number; y: number }, preview, picture)).toBeNull();
+    expect(previewToImagePoint(spot, undefined as unknown as { width: number; height: number }, picture)).toBeNull();
+  });
+});
+
+describe('canHoldAreas', () => {
+  it('is true only for a picture at least as big as the smallest area on both sides', () => {
+    expect(canHoldAreas({ width: 8, height: 8 })).toBe(true);
+    expect(canHoldAreas({ width: 4000, height: 3000 })).toBe(true);
+    expect(canHoldAreas({ width: 7, height: 500 })).toBe(false);
+    expect(canHoldAreas({ width: 500, height: 7 })).toBe(false);
+    expect(canHoldAreas({ width: 0, height: 0 })).toBe(false);
+    expect(canHoldAreas({ width: Number.NaN, height: 100 })).toBe(false);
+    expect(canHoldAreas(null)).toBe(false);
+    expect(canHoldAreas(undefined)).toBe(false);
+  });
+});
+
+describe('fitArea and areaFromCorners', () => {
+  it('keeps a rectangle that fits, in whole pixels', () => {
+    expect(fitArea({ x: 10, y: 20, width: 300, height: 100 }, PICTURE)).toEqual({ x: 10, y: 20, width: 300, height: 100 });
+    expect(fitArea({ x: 10.4, y: 20.6, width: 300, height: 100 }, PICTURE)).toEqual({ x: 10, y: 21, width: 300, height: 100 });
+  });
+
+  it('trims what hangs over any edge to the picture', () => {
+    expect(fitArea({ x: -50, y: -20, width: 300, height: 100 }, PICTURE)).toEqual({ x: 0, y: 0, width: 250, height: 80 });
+    expect(fitArea({ x: 900, y: 450, width: 300, height: 300 }, PICTURE)).toEqual({ x: 900, y: 450, width: 100, height: 50 });
+  });
+
+  it('keeps an 8 × 8 area and drops anything shorter or narrower', () => {
+    expect(fitArea({ x: 0, y: 0, width: MIN_AREA_SIZE, height: MIN_AREA_SIZE }, PICTURE)).toEqual({ x: 0, y: 0, width: 8, height: 8 });
+    expect(fitArea({ x: 0, y: 0, width: 7, height: 100 }, PICTURE)).toBeNull();
+    expect(fitArea({ x: 0, y: 0, width: 100, height: 7 }, PICTURE)).toBeNull();
+    expect(fitArea({ x: 0, y: 0, width: 0, height: 0 }, PICTURE)).toBeNull();
+    // Trimming can leave too little: 5 pixels of this one are inside the picture.
+    expect(fitArea({ x: 995, y: 10, width: 100, height: 100 }, PICTURE)).toBeNull();
+  });
+
+  it('drops a rectangle outside the picture, one that is backwards, and anything that is not a number', () => {
+    expect(fitArea({ x: 2000, y: 0, width: 100, height: 100 }, PICTURE)).toBeNull();
+    expect(fitArea({ x: -500, y: 0, width: 100, height: 100 }, PICTURE)).toBeNull();
+    expect(fitArea({ x: 100, y: 100, width: -50, height: 100 }, PICTURE)).toBeNull();
+    expect(fitArea({ x: Number.NaN, y: 0, width: 100, height: 100 }, PICTURE)).toBeNull();
+    expect(fitArea({ x: 0, y: 0, width: Number.POSITIVE_INFINITY, height: 100 }, PICTURE)).toBeNull();
+    expect(fitArea(null as unknown as { x: number; y: number; width: number; height: number }, PICTURE)).toBeNull();
+    expect(fitArea({ x: 0, y: 0, width: 100, height: 100 }, { width: 0, height: 0 })).toBeNull();
+    expect(fitArea({ x: 0, y: 0, width: 100, height: 100 }, { width: Number.NaN, height: 500 })).toBeNull();
+  });
+
+  it('turns two opposite corners into an area, whichever way the drag went', () => {
+    const expected = { x: 100, y: 50, width: 200, height: 100 };
+    expect(areaFromCorners({ x: 100, y: 50 }, { x: 300, y: 150 }, PICTURE)).toEqual(expected);
+    expect(areaFromCorners({ x: 300, y: 150 }, { x: 100, y: 50 }, PICTURE)).toEqual(expected);
+    expect(areaFromCorners({ x: 300, y: 50 }, { x: 100, y: 150 }, PICTURE)).toEqual(expected);
+    expect(areaFromCorners({ x: 100, y: 150 }, { x: 300, y: 50 }, PICTURE)).toEqual(expected);
+  });
+
+  it('does not keep a drag that ends under 8 × 8, or that is not a number', () => {
+    expect(areaFromCorners({ x: 100, y: 100 }, { x: 107, y: 200 }, PICTURE)).toBeNull();
+    expect(areaFromCorners({ x: 100, y: 100 }, { x: 200, y: 105 }, PICTURE)).toBeNull();
+    expect(areaFromCorners({ x: 100, y: 100 }, { x: 100, y: 100 }, PICTURE)).toBeNull();
+    expect(areaFromCorners({ x: 100, y: 100 }, { x: 108, y: 108 }, PICTURE)).toEqual({ x: 100, y: 100, width: 8, height: 8 });
+    expect(areaFromCorners({ x: Number.NaN, y: 0 }, { x: 100, y: 100 }, PICTURE)).toBeNull();
+    expect(areaFromCorners(undefined as unknown as { x: number; y: number }, { x: 100, y: 100 }, PICTURE)).toBeNull();
+  });
+
+  it('clamps a drag that leaves the picture to its edge', () => {
+    expect(areaFromCorners({ x: 900, y: 400 }, { x: 5000, y: 5000 }, PICTURE)).toEqual({ x: 900, y: 400, width: 100, height: 100 });
+  });
+});
+
+describe('moveArea', () => {
+  const box = area(1, 100, 100, 200, 100);
+
+  it('moves by the given steps and keeps the other fields', () => {
+    expect(moveArea(box, 30, -20, PICTURE)).toEqual({ id: 1, x: 130, y: 80, width: 200, height: 100 });
+  });
+
+  it('rounds to a whole pixel', () => {
+    expect(moveArea(box, 10.6, 0.4, PICTURE)).toMatchObject({ x: 111, y: 100 });
+  });
+
+  it('stops at every edge of the picture without changing its size', () => {
+    expect(moveArea(box, -999, -999, PICTURE)).toMatchObject({ x: 0, y: 0, width: 200, height: 100 });
+    expect(moveArea(box, 9999, 9999, PICTURE)).toMatchObject({ x: 800, y: 400, width: 200, height: 100 });
+  });
+
+  it('moves nothing for a step that is not a number, and nothing for an unusable picture', () => {
+    expect(moveArea(box, Number.NaN, Number.POSITIVE_INFINITY, PICTURE)).toEqual(box);
+    expect(moveArea(box, 10, 10, { width: 0, height: 0 })).toBe(box);
+  });
+});
+
+describe('resizeAreaTo', () => {
+  const box = area(2, 100, 100, 200, 100); // right edge 300, bottom edge 200
+
+  it('moves only the edges the handle names', () => {
+    expect(resizeAreaTo(box, 'se', { x: 400, y: 260 }, PICTURE)).toEqual({ id: 2, x: 100, y: 100, width: 300, height: 160 });
+    expect(resizeAreaTo(box, 'nw', { x: 50, y: 40 }, PICTURE)).toEqual({ id: 2, x: 50, y: 40, width: 250, height: 160 });
+    expect(resizeAreaTo(box, 'ne', { x: 350, y: 60 }, PICTURE)).toEqual({ id: 2, x: 100, y: 60, width: 250, height: 140 });
+    expect(resizeAreaTo(box, 'sw', { x: 60, y: 300 }, PICTURE)).toEqual({ id: 2, x: 60, y: 100, width: 240, height: 200 });
+  });
+
+  it('moves one edge for a side handle and leaves the other axis alone', () => {
+    const cases: [AreaHandle, { x: number; y: number }, Partial<OcrArea>][] = [
+      ['e', { x: 500, y: 9999 }, { x: 100, y: 100, width: 400, height: 100 }],
+      ['w', { x: 20, y: 9999 }, { x: 20, y: 100, width: 280, height: 100 }],
+      ['n', { x: 9999, y: 30 }, { x: 100, y: 30, width: 200, height: 170 }],
+      ['s', { x: 9999, y: 450 }, { x: 100, y: 100, width: 200, height: 350 }],
+    ];
+    for (const [handle, point, expected] of cases) expect(resizeAreaTo(box, handle, point, PICTURE)).toMatchObject(expected);
+  });
+
+  it('never gets under 8 pixels, even when dragged past the opposite edge', () => {
+    expect(resizeAreaTo(box, 'e', { x: 10, y: 0 }, PICTURE)).toMatchObject({ x: 100, width: MIN_AREA_SIZE });
+    expect(resizeAreaTo(box, 'w', { x: 900, y: 0 }, PICTURE)).toMatchObject({ x: 292, width: MIN_AREA_SIZE });
+    expect(resizeAreaTo(box, 's', { x: 0, y: 5 }, PICTURE)).toMatchObject({ y: 100, height: MIN_AREA_SIZE });
+    expect(resizeAreaTo(box, 'n', { x: 0, y: 900 }, PICTURE)).toMatchObject({ y: 192, height: MIN_AREA_SIZE });
+  });
+
+  it('never leaves the picture', () => {
+    expect(resizeAreaTo(box, 'se', { x: 5000, y: 5000 }, PICTURE)).toMatchObject({ width: 900, height: 400 });
+    expect(resizeAreaTo(box, 'nw', { x: -50, y: -50 }, PICTURE)).toMatchObject({ x: 0, y: 0, width: 300, height: 200 });
+  });
+
+  it('changes nothing for a point that is not a number or a picture that is unusable', () => {
+    expect(resizeAreaTo(box, 'se', { x: Number.NaN, y: 10 }, PICTURE)).toBe(box);
+    expect(resizeAreaTo(box, 'se', null as unknown as { x: number; y: number }, PICTURE)).toBe(box);
+    expect(resizeAreaTo(box, 'se', { x: 400, y: 400 }, { width: -1, height: 500 })).toBe(box);
+  });
+});
+
+describe('grabOffset', () => {
+  const box = area(2, 100, 100, 200, 100); // left 100, right 300, top 100, bottom 200
+
+  it('is how far the press was from the edges the handle drags', () => {
+    expect(grabOffset(box, 'se', { x: 306, y: 211 })).toEqual({ x: 6, y: 11 });
+    expect(grabOffset(box, 'nw', { x: 96, y: 93 })).toEqual({ x: -4, y: -7 });
+    expect(grabOffset(box, 'ne', { x: 310, y: 95 })).toEqual({ x: 10, y: -5 });
+    expect(grabOffset(box, 'sw', { x: 90, y: 205 })).toEqual({ x: -10, y: 5 });
+  });
+
+  it('is zero on the axis a side handle does not move', () => {
+    expect(grabOffset(box, 'e', { x: 305, y: 9999 })).toEqual({ x: 5, y: 0 });
+    expect(grabOffset(box, 'w', { x: 98, y: -50 })).toEqual({ x: -2, y: 0 });
+    expect(grabOffset(box, 'n', { x: 9999, y: 104 })).toEqual({ x: 0, y: 4 });
+    expect(grabOffset(box, 's', { x: -50, y: 207 })).toEqual({ x: 0, y: 7 });
+  });
+
+  it('is zero for a press exactly on the edge, so the edge goes to the pointer as before', () => {
+    expect(grabOffset(box, 'se', { x: 300, y: 200 })).toEqual({ x: 0, y: 0 });
+  });
+
+  it('together with resizeAreaTo moves the edge by the pointer’s own movement', () => {
+    const press = { x: 306, y: 211 };
+    const grab = grabOffset(box, 'se', press);
+    const now = { x: press.x + 40, y: press.y - 15 };
+    expect(resizeAreaTo(box, 'se', { x: now.x - grab.x, y: now.y - grab.y }, PICTURE)).toEqual({ id: 2, x: 100, y: 100, width: 240, height: 85 });
+  });
+
+  it('is zero for a point that is not a number', () => {
+    expect(grabOffset(box, 'se', { x: Number.NaN, y: 1 })).toEqual({ x: 0, y: 0 });
+    expect(grabOffset(box, 'se', null as unknown as { x: number; y: number })).toEqual({ x: 0, y: 0 });
+  });
+});
+
+describe('handleHitCap', () => {
+  it('holds a handle to a third of a small box, so its middle is left to move it', () => {
+    expect(handleHitCap({ width: 120, height: 90 })).toBe(40); // a third of 120
+    expect(handleHitCap({ width: 90, height: 90 })).toBe(30);
+  });
+
+  it('counts a wide, short box by twice its height: a line of text on a phone', () => {
+    expect(handleHitCap({ width: 112, height: 25 })).toBe(MIN_HANDLE_HIT); // a third of 50 is 16, under the least
+    expect(handleHitCap({ width: 300, height: 45 })).toBe(30); // a third of 90
+  });
+
+  it('never goes under the least a finger or a mouse can press', () => {
+    expect(handleHitCap({ width: 10, height: 10 })).toBe(MIN_HANDLE_HIT);
+    expect(handleHitCap({ width: 0, height: 0 })).toBe(MIN_HANDLE_HIT);
+  });
+
+  it('does not limit a big box: the cap is far above the biggest handle (44 px)', () => {
+    expect(handleHitCap({ width: 600, height: 400 })).toBeGreaterThan(44);
+  });
+
+  it('falls back to the least for a size that is not a number', () => {
+    expect(handleHitCap({ width: Number.NaN, height: 50 })).toBe(MIN_HANDLE_HIT);
+    expect(handleHitCap(null as unknown as { width: number; height: number })).toBe(MIN_HANDLE_HIT);
+  });
+});
+
+describe('resizeAreaBy (the keyboard way)', () => {
+  const box = area(1, 100, 100, 200, 100);
+
+  it('moves the bottom-right corner, so a positive step grows and a negative step shrinks', () => {
+    expect(resizeAreaBy(box, 20, 10, PICTURE)).toEqual({ id: 1, x: 100, y: 100, width: 220, height: 110 });
+    expect(resizeAreaBy(box, -50, -30, PICTURE)).toEqual({ id: 1, x: 100, y: 100, width: 150, height: 70 });
+  });
+
+  it('stops at the minimum size and at the picture’s edges', () => {
+    expect(resizeAreaBy(box, -9999, -9999, PICTURE)).toMatchObject({ width: MIN_AREA_SIZE, height: MIN_AREA_SIZE });
+    expect(resizeAreaBy(box, 9999, 9999, PICTURE)).toMatchObject({ width: 900, height: 400 });
+  });
+
+  it('ignores a step that is not a number', () => {
+    expect(resizeAreaBy(box, Number.NaN, Number.NaN, PICTURE)).toEqual(box);
+    expect(resizeAreaBy(box, 5, 5, { width: 0, height: 0 })).toBe(box);
+  });
+});
+
+describe('keyboardStep', () => {
+  it('is 1% of the longer side, and never less than one pixel', () => {
+    expect(keyboardStep({ width: 4000, height: 3000 })).toBe(40);
+    expect(keyboardStep({ width: 800, height: 2400 })).toBe(24);
+    expect(keyboardStep({ width: 120, height: 80 })).toBe(1);
+    expect(keyboardStep({ width: 10, height: 10 })).toBe(1);
+  });
+
+  it('is one pixel for an unusable picture', () => {
+    expect(keyboardStep({ width: 0, height: 0 })).toBe(1);
+    expect(keyboardStep({ width: Number.NaN, height: 100 })).toBe(1);
+  });
+});
+
+describe('defaultArea', () => {
+  it('is half the picture on each side, in the middle', () => {
+    expect(defaultArea(0, PICTURE)).toEqual({ x: 250, y: 125, width: 500, height: 250 });
+  });
+
+  it('never sits exactly on the one before, for the first few areas', () => {
+    const boxes = [0, 1, 2, 3, 4].map((count) => defaultArea(count, PICTURE));
+    expect(new Set(boxes.map((box) => JSON.stringify(box))).size).toBe(5);
+  });
+
+  it('always fits the picture, in whole pixels, at least the minimum size', () => {
+    for (const picture of [PICTURE, { width: 8, height: 8 }, { width: 13, height: 9 }, { width: 6000, height: 40 }]) {
+      for (let count = 0; count < 12; count += 1) {
+        const box = defaultArea(count, picture);
+        expect(box).not.toBeNull();
+        if (!box) continue;
+        expect(box.width).toBeGreaterThanOrEqual(MIN_AREA_SIZE);
+        expect(box.height).toBeGreaterThanOrEqual(MIN_AREA_SIZE);
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.y).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(picture.width);
+        expect(box.y + box.height).toBeLessThanOrEqual(picture.height);
+        expect(Number.isInteger(box.x) && Number.isInteger(box.y) && Number.isInteger(box.width) && Number.isInteger(box.height)).toBe(true);
+      }
+    }
+  });
+
+  it('is null for a picture that cannot hold an area, and copes with a bad count', () => {
+    expect(defaultArea(0, { width: 7, height: 500 })).toBeNull();
+    expect(defaultArea(0, { width: 0, height: 0 })).toBeNull();
+    expect(defaultArea(0, { width: Number.NaN, height: 500 })).toBeNull();
+    expect(defaultArea(Number.NaN, PICTURE)).not.toBeNull();
+    expect(defaultArea(-3, PICTURE)).not.toBeNull();
+  });
+});
+
+describe('addArea, removeArea and numbering', () => {
+  const rectAt = (index: number) => ({ x: index * 10, y: index * 10, width: 50, height: 50 });
+
+  function fill(count: number): OcrArea[] {
+    let areas: OcrArea[] = [];
+    for (let index = 0; index < count; index += 1) areas = addArea(areas, rectAt(index), PICTURE).areas;
+    return areas;
+  }
+
+  it('adds an area at the end, with an id of its own, without touching the list it was given', () => {
+    const before: OcrArea[] = [];
+    const first = addArea(before, { x: 5, y: 6, width: 100, height: 50 }, PICTURE);
+    expect(first.problem).toBeNull();
+    expect(first.added).toEqual({ id: 1, x: 5, y: 6, width: 100, height: 50 });
+    expect(first.areas).toEqual([first.added]);
+    expect(before).toEqual([]);
+    const second = addArea(first.areas, { x: 200, y: 6, width: 100, height: 50 }, PICTURE);
+    expect(second.areas.map((a) => a.id)).toEqual([1, 2]);
+  });
+
+  it('fits a drawn rectangle to the picture before it is kept', () => {
+    const result = addArea([], { x: 950.4, y: 10.2, width: 400, height: 20 }, PICTURE);
+    expect(result.added).toMatchObject({ x: 950, y: 10, width: 50, height: 20 });
+  });
+
+  it('refuses a rectangle under 8 × 8 and says why', () => {
+    const before = fill(2);
+    const result = addArea(before, { x: 0, y: 0, width: 7, height: 7 }, PICTURE);
+    expect(result).toEqual({ areas: before, added: null, problem: 'too-small' });
+    expect(addArea(before, null, PICTURE).problem).toBe('too-small');
+  });
+
+  it('refuses the 11th area and says why, whatever it looks like', () => {
+    const ten = fill(MAX_AREAS);
+    expect(ten).toHaveLength(MAX_AREAS);
+    const eleventh = addArea(ten, rectAt(3), PICTURE);
+    expect(eleventh).toEqual({ areas: ten, added: null, problem: 'limit' });
+    expect(addArea(ten, null, PICTURE).problem).toBe('limit');
+    expect(addArea(ten, { x: 0, y: 0, width: 2, height: 2 }, PICTURE).problem).toBe('limit');
+    expect(areaProblemMessage('limit')).toMatch(/10 areas/);
+  });
+
+  it('refuses everything on a picture too small to hold an area', () => {
+    expect(addArea([], rectAt(0), { width: 7, height: 7 }).problem).toBe('image-too-small');
+    expect(addArea([], rectAt(0), { width: 0, height: 0 }).problem).toBe('image-too-small');
+    expect(addArea([], rectAt(0), { width: Number.NaN, height: 500 }).problem).toBe('image-too-small');
+  });
+
+  it('numbers areas by their place in the list, so deleting one renumbers the rest', () => {
+    const [first, second, third] = fill(3);
+    if (!first || !second || !third) throw new Error('three areas expected');
+    const all = [first, second, third];
+    expect([first, second, third].map((a) => areaNumber(all, a.id))).toEqual([1, 2, 3]);
+
+    const without = removeArea(all, second.id);
+    expect(without.map((a) => a.id)).toEqual([first.id, third.id]);
+    expect(areaNumber(without, first.id)).toBe(1);
+    expect(areaNumber(without, third.id)).toBe(2); // was Area 3
+    expect(areaNumber(without, second.id)).toBeNull();
+    expect(all).toHaveLength(3); // the list that was passed in is untouched
+  });
+
+  it('keeps ids unique after a delete, so a new area never takes a live area’s box', () => {
+    const [first, second, third] = fill(3);
+    if (!first || !second || !third) throw new Error('three areas expected');
+    const after = addArea(removeArea([first, second, third], second.id), rectAt(5), PICTURE);
+    expect(new Set(after.areas.map((a) => a.id)).size).toBe(3);
+    expect(after.areas.map((a) => a.id)).toEqual([first.id, third.id, third.id + 1]);
+  });
+
+  it('can add again as soon as one is deleted at the limit', () => {
+    const ten = fill(MAX_AREAS);
+    const nine = removeArea(ten, ten[4]?.id ?? -1);
+    expect(nine).toHaveLength(9);
+    expect(addArea(nine, rectAt(2), PICTURE).problem).toBeNull();
+  });
+
+  it('copes with an empty list and an id that is not there', () => {
+    expect(removeArea([], 1)).toEqual([]);
+    expect(removeArea(fill(2), 99)).toHaveLength(2);
+    expect(areaNumber([], 1)).toBeNull();
+  });
+});
+
+describe('area wording', () => {
+  it('explains each problem in plain words, with the numbers', () => {
+    expect(areaProblemMessage('limit')).toContain(`${MAX_AREAS} areas`);
+    expect(areaProblemMessage('too-small')).toContain('8 × 8');
+    expect(areaProblemMessage('image-too-small')).toMatch(/too small/);
+  });
+
+  it('describes an area for a screen reader', () => {
+    expect(describeArea({ x: 40, y: 60, width: 420, height: 120 }, 2)).toBe('Area 2: 420 by 120 pixels, 40 pixels from the left and 60 from the top.');
+  });
+
+  it('says how much an area read found, or that it found nothing', () => {
+    expect(describeAreaResult({ words: 14, confidence: 91.6 })).toBe('14 words, 92% confidence');
+    expect(describeAreaResult({ words: 1, confidence: null })).toBe('1 word');
+    expect(describeAreaResult({ words: 0, confidence: null })).toBe('no text found');
+    expect(describeAreaResult({ words: Number.NaN, confidence: 50 })).toBe('no text found');
+    expect(describeAreaResult(undefined as unknown as { words: number; confidence: null })).toBe('no text found');
+  });
+});
+
+describe('areaHeader (the size the area is prepared at)', () => {
+  it('is the area’s size, with the image’s format', () => {
+    expect(areaHeader({ format: 'jpeg', width: 8000, height: 6000 }, { x: 10, y: 20, width: 1000, height: 500 })).toEqual({ format: 'jpeg', width: 1000, height: 500 });
+    expect(areaHeader(null, { x: 0, y: 0, width: 30, height: 40 })).toEqual({ format: 'png', width: 30, height: 40 });
+  });
+
+  it('puts the canvas limits and the upscale on the area, not on the whole image', () => {
+    const whole = { format: 'png' as const, width: 8000, height: 6000 }; // 48 MP: too big for the canvas, so it is scaled down
+    const piece = { x: 100, y: 100, width: 1000, height: 500 };
+    const wholePlan = planCanvas(whole.width, whole.height);
+    const areaSize = areaHeader(whole, piece);
+    const areaPlan = planCanvas(areaSize.width, areaSize.height);
+    expect(wholePlan?.factor).toBeLessThan(1);
+    expect(areaPlan).toEqual({ width: 2000, height: 1000, factor: 2 }); // small enough to be enlarged, and nowhere near the limits
+  });
+});
+
+describe('describeProgress for areas', () => {
+  const at = (partial: Partial<OcrProgress>): OcrProgress => ({
+    stage: 'recognizing',
+    fraction: 0.5,
+    pageIndex: 1,
+    pageCount: 1,
+    pageNumber: null,
+    unit: 'area',
+    ...partial,
+  });
+
+  it('names the area, not a page', () => {
+    expect(describeProgress(at({ stage: 'preparing', pageIndex: 2, pageCount: 3 }))).toBe('Preparing area 2 of 3');
+    expect(describeProgress(at({ pageIndex: 1, pageCount: 2 }))).toBe('Recognising area 1 of 2 · 50%');
+  });
+
+  it('says “the area” for the only one, and leaves pages worded as before', () => {
+    expect(describeProgress(at({ stage: 'preparing' }))).toBe('Preparing the area');
+    expect(describeProgress(at({ pageIndex: 2, pageCount: 5, pageNumber: 7, unit: 'page' }))).toBe('Recognising page 2 of 5 (PDF page 7) · 50%');
+    expect(describeProgress(at({ stage: 'preparing', unit: undefined }))).toBe('Preparing the image');
+  });
+});
+
+describe('joining the blocks of an area read', () => {
+  const block = (pageNumber: number, text: string): PageResult => ({ pageNumber, source: 'ocr', text, words: text === '' ? 0 : 2, lines: text === '' ? 0 : 1, confidence: text === '' ? null : 90 });
+
+  it('puts one blank line between blocks, in area order, with no headers', () => {
+    expect(buildOutput([block(1, 'Invoice 42'), block(2, 'Total: 9.00')], false)).toBe('Invoice 42\n\nTotal: 9.00');
+  });
+
+  it('leaves out an area where nothing was read, so there is never a gap of blank lines', () => {
+    expect(buildOutput([block(1, 'first'), block(2, ''), block(3, 'third')], false)).toBe('first\n\nthird');
+    expect(buildOutput([block(1, ''), block(2, '')], false)).toBe('');
+  });
+
+  it('keeps the lines inside a block as they are', () => {
+    expect(buildOutput([block(1, 'a\nb'), block(2, 'c')], false)).toBe('a\nb\n\nc');
   });
 });

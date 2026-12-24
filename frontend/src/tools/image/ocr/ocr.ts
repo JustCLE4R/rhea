@@ -7,16 +7,22 @@
  * - One worker per run, created only when a page needs OCR and terminated when the run ends in any way
  *   (done, error, cancel, replaced by a newer run, unmount). Cancel therefore really stops the work.
  * - Everything slow or fragile is injected (`OcrDeps`), so the orchestration is tested without WASM.
+ * - An image can be read by areas (D76): each area is cut out of the full-size image first, and the canvas
+ *   limits, upscale and cleaning are then applied to the area alone. The image itself is never changed.
  */
 import type Tesseract from 'tesseract.js';
 import { extractPdfPageTexts, type PdfProblemKind } from '@/lib/pdf-text';
 import { renderSinglePdfPage } from '@/lib/pdf-thumbnails';
 import {
+  MAX_AREAS,
+  MIN_AREA_SIZE,
   PDF_RENDER_MAX_DIMENSION,
   applyPreprocessing,
+  areaHeader,
   contrastRange,
   engineProfile,
   extractLines,
+  fitArea,
   hasUsableTextLayer,
   imageHeaderProblem,
   makeOcrPageResult,
@@ -29,6 +35,7 @@ import {
   sniffImage,
   statusToStage,
   summarizeLuminance,
+  type AreaRect,
   type EngineProfile,
   type ImageHeader,
   type OcrLanguage,
@@ -37,6 +44,7 @@ import {
   type OcrStage,
   type PageResult,
   type PreprocessSettings,
+  type Size,
 } from './logic';
 
 /** Injected by the `rhea:ocr-assets` plugin in `vite.config.ts`: `/ocr/<hash of package versions>/`. */
@@ -54,7 +62,17 @@ export interface OcrError {
 }
 
 export type OcrSource =
-  | { kind: 'image'; file: File }
+  | {
+      kind: 'image';
+      file: File;
+      /**
+       * Read only these parts of the image, in this order, one block each, instead of all of it (D76). Each is
+       * cut out of the full-size image before it is prepared. Left out or empty, the whole image is read.
+       */
+      areas?: readonly AreaRect[];
+      /** The size of the picture the areas were drawn on (the upright picture the preview shows). Defaults to the file's header size. */
+      imageSize?: Size;
+    }
   | { kind: 'pdf'; bytes: Uint8Array; pages: readonly number[] };
 
 export interface OcrJob {
@@ -68,7 +86,7 @@ export interface OcrJob {
 
 export interface OcrOutcome {
   status: 'done' | 'cancelled' | 'error';
-  /** Pages finished before the run ended, in order. Complete when `status` is `done`. */
+  /** Pages (or areas, when an image was read by areas) finished before the run ended, in order. Complete when `status` is `done`. */
   pages: PageResult[];
   /** What preprocessing actually did, e.g. "inverted (light text on a dark background)". */
   notes: string[];
@@ -102,8 +120,12 @@ export interface OcrDeps {
   loadTesseract: () => Promise<TesseractApi>;
   /** Reads the format and size from an image's first bytes, without decoding it. */
   inspectImage: (file: File) => Promise<ImageHeader | null>;
-  /** Decodes, scales and cleans an image, and returns it as a PNG. */
-  prepareImage: (input: Blob, header: ImageHeader | null, settings: PreprocessSettings) => Promise<PreparedImage>;
+  /**
+   * Decodes, scales and cleans an image, and returns it as a PNG. With an `area`, only that rectangle of the
+   * full-size image is used, and `header` is the area's size, not the image's (D76), so the canvas limits and
+   * the upscale are worked out for the area.
+   */
+  prepareImage: (input: Blob, header: ImageHeader | null, settings: PreprocessSettings, area?: AreaRect) => Promise<PreparedImage>;
   renderPdfPage: (bytes: Uint8Array, pageNumber: number, signal: AbortSignal) => Promise<PdfPageImage>;
   readTextLayers: typeof extractPdfPageTexts;
   paths: () => OcrPaths;
@@ -212,16 +234,20 @@ function canvasToPng(canvas: HTMLCanvasElement): Promise<Blob> {
   });
 }
 
-async function prepareImage(input: Blob, header: ImageHeader | null, settings: PreprocessSettings): Promise<PreparedImage> {
+export async function prepareImage(input: Blob, header: ImageHeader | null, settings: PreprocessSettings, area?: AreaRect): Promise<PreparedImage> {
   // With the header size known, decode straight to the working size instead of at full resolution first.
+  // An area is different (D76): it is cut from the picture at its full size, so the picture is decoded whole
+  // and the rectangle is taken while it is drawn below, and `header` is the area's own size, so the canvas
+  // limits and the upscale are worked out for the area. The crop form of createImageBitmap is not used: for a
+  // JPEG turned by its EXIF orientation (a portrait phone photo) Chrome takes the rectangle from the wrong
+  // place, while the whole decode is always upright, the same picture the preview shows and the area was drawn on.
   const early = header ? planCanvas(header.width, header.height, settings.upscale) : null;
-  const bitmap = await createImageBitmap(
-    input,
-    early ? { resizeWidth: early.width, resizeHeight: early.height, resizeQuality: 'high' } : undefined,
-  );
+  const resize = early && !area ? ({ resizeWidth: early.width, resizeHeight: early.height, resizeQuality: 'high' } as const) : undefined;
+  const bitmap = await createImageBitmap(input, resize);
   const canvas = document.createElement('canvas');
   try {
-    const plan = early ?? planCanvas(bitmap.width, bitmap.height, settings.upscale);
+    if (area && (area.x >= bitmap.width || area.y >= bitmap.height)) throw new Error('The area lies outside the image.');
+    const plan = early ?? planCanvas(area ? area.width : bitmap.width, area ? area.height : bitmap.height, settings.upscale);
     if (!plan) throw new Error('The image has no size.');
     canvas.width = plan.width;
     canvas.height = plan.height;
@@ -231,7 +257,8 @@ async function prepareImage(input: Blob, header: ImageHeader | null, settings: P
     context.fillStyle = '#ffffff';
     context.fillRect(0, 0, plan.width, plan.height);
     context.imageSmoothingQuality = 'high';
-    context.drawImage(bitmap, 0, 0, plan.width, plan.height);
+    if (area) context.drawImage(bitmap, area.x, area.y, area.width, area.height, 0, 0, plan.width, plan.height);
+    else context.drawImage(bitmap, 0, 0, plan.width, plan.height);
 
     const notes: string[] = [];
     if (plan.factor > 1.01) notes.push(`enlarged ${Number(plan.factor.toFixed(2))}×`);
@@ -301,7 +328,7 @@ export function createOcrEngine(overrides: Partial<OcrDeps> = {}): OcrEngine {
     const { signal } = run.controller;
     const profile: EngineProfile = engineProfile(job.language, job.mode);
     const normalize = job.mode === 'code' ? normalizeCode : normalizeText;
-    const position = { pageIndex: 1, pageCount: 1, pageNumber: null as number | null };
+    const position: Pick<OcrProgress, 'pageIndex' | 'pageCount' | 'pageNumber' | 'unit'> = { pageIndex: 1, pageCount: 1, pageNumber: null };
     const emit = (stage: OcrStage, fraction: number | null) => onProgress({ stage, fraction, ...position });
 
     /** The worker is created on first use: a PDF whose pages all have text never needs one. */
@@ -344,14 +371,21 @@ export function createOcrEngine(overrides: Partial<OcrDeps> = {}): OcrEngine {
       }
     }
 
-    async function recognize(pageNumber: number, input: Blob, header: ImageHeader | null): Promise<PageResult> {
+    /**
+     * Reads one block of text: a whole image, a PDF page, or (with `area`) one area of an image, whose number
+     * is `pageNumber`. With an area, `header` is the area's size and the area is cut out of `input` first.
+     */
+    async function recognize(pageNumber: number, input: Blob, header: ImageHeader | null, area?: AreaRect): Promise<PageResult> {
       emit('preparing', 0);
       let prepared: PreparedImage;
       try {
-        prepared = await abortable(deps.prepareImage(input, header, job.preprocess), signal);
+        prepared = await abortable(area ? deps.prepareImage(input, header, job.preprocess, area) : deps.prepareImage(input, header, job.preprocess), signal);
       } catch (error) {
         if (isAbort(error)) throw error;
-        throw new OcrFailure('decode-failed', `The image could not be prepared for reading${reasonOf(error) ? ` (${reasonOf(error)})` : ''}.`);
+        throw new OcrFailure(
+          'decode-failed',
+          `${area ? `Area ${pageNumber}` : 'The image'} could not be prepared for reading${reasonOf(error) ? ` (${reasonOf(error)})` : ''}.`,
+        );
       }
       for (const note of prepared.notes) notes.add(note);
       const worker = await ensureWorker();
@@ -369,7 +403,12 @@ export function createOcrEngine(overrides: Partial<OcrDeps> = {}): OcrEngine {
     }
 
     if (job.source.kind === 'image') {
-      const { file } = job.source;
+      const { file, areas = [], imageSize } = job.source;
+      if (areas.length > MAX_AREAS) throw new OcrFailure('decode-failed', `At most ${MAX_AREAS} areas can be read at a time, and this run has ${areas.length}.`);
+      if (areas.length > 0) {
+        position.pageCount = areas.length;
+        position.unit = 'area';
+      }
       emit('preparing', 0);
       let header: ImageHeader | null;
       try {
@@ -380,7 +419,25 @@ export function createOcrEngine(overrides: Partial<OcrDeps> = {}): OcrEngine {
       }
       const problem = imageHeaderProblem(header, file.name);
       if (problem) throw new OcrFailure('decode-failed', problem);
-      pages.push(await recognize(1, file, header));
+      if (areas.length === 0) {
+        pages.push(await recognize(1, file, header));
+        return;
+      }
+
+      // Every area is checked against the picture before any work starts, so a bad one stops the run at once.
+      const bounds = imageSize ?? header;
+      const cuts: AreaRect[] = [];
+      for (const [index, area] of areas.entries()) {
+        const cut = bounds ? fitArea(area, bounds) : null;
+        if (!cut) throw new OcrFailure('decode-failed', `Area ${index + 1} is outside the image or smaller than ${MIN_AREA_SIZE} × ${MIN_AREA_SIZE} pixels. Draw it again.`);
+        cuts.push(cut);
+      }
+      // One block per area, in the order given. A block is kept as soon as it is read, so a cancel or an error keeps the blocks before it.
+      for (const [index, cut] of cuts.entries()) {
+        if (signal.aborted) throw abortError();
+        position.pageIndex = index + 1;
+        pages.push(await recognize(index + 1, file, areaHeader(header, cut), cut));
+      }
       return;
     }
 

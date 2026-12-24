@@ -324,6 +324,26 @@ The rest of that backlog (heavy/model-based and server tools) is under "Later" i
       - a component test that each flip button shows the right icon and flips the right way.
     - Eager JS unchanged; `pnpm check` green.
 
+### Batch 3.12
+
+**Batch 3.12 — OCR: read only the areas you draw on an image (D76, D36, D38)** *(owner request 2026-12-24; small; buildable now, independent of 3.11; built 2026-12-24, Builder's Calls D77–D79, checked in `pnpm dev` and in the production build, not committed)*
+  - **Files:** `frontend/src/tools/image/ocr/` (the preview, the area maths in `logic.ts`, the run in `ocr.ts`, tests); `AGENTS.md` §1, this plan.
+  - **Tasks:**
+    - **Areas (D76 points 1, 2, 5):** draw up to 10 boxes on an image's preview, then move, resize and delete them by mouse, touch or keyboard. They are numbered in the order drawn, and Clear areas removes them all. With no box, the whole image is read as now.
+    - **Reading (D76 points 2, 3):** each area is cut from the full-size image before the existing preparation and read in order. The result has one block per area, and Copy and Download join them with a blank line.
+    - **PDFs (D76 point 4):** no area controls, and a short note says areas work on images.
+  - **Verify:**
+    - **User path:** `/tools/ocr` in `pnpm dev`:
+      - a screenshot with text in several places: one area reads only that text, and two areas give two blocks in the order drawn;
+      - move and resize a box, then read again without reopening the file;
+      - a small area in a large photo reads better than the whole image did;
+      - Clear areas, then Read: the whole image is read;
+      - a PDF shows the note and reads as before;
+      - draw, move, resize and delete by keyboard and by touch (DevTools device mode);
+      - light and dark mode, 375 px.
+    - **Tests:** the area maths (image pixels from preview pixels at different preview sizes, clamping to the image, the minimum size, the 10-area cap, renumbering after a delete) and the run (only the areas are read, in order, cut before preparation; no areas = the whole image), with empty and malformed input.
+    - Eager JS unchanged; `pnpm check` green. No gateway run is needed (the `/ocr/` path and CSP don't change), but the area run must work in the production build (`pnpm --filter @rhea/frontend preview`).
+
 ---
 
 ## Phase 4: Backend API + aaPanel MySQL 8 (`backend/`)

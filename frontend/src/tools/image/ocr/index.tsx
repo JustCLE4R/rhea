@@ -15,6 +15,7 @@ import { formatBytes, formatNumber } from '@/lib/format';
 import { inspectPdf } from '@/lib/pdf-text';
 import { DEFAULT_THUMBNAIL_MAX_PAGES, renderPdfThumbnails, revokePreviewUrls } from '@/lib/pdf-thumbnails';
 import { cn } from '@/lib/utils';
+import { AreaEditor } from './areas';
 import {
   ACCEPTED_TYPES,
   DEFAULT_LANGUAGE,
@@ -28,6 +29,7 @@ import {
   UPSCALE_OPTIONS,
   buildOutput,
   classifyFile,
+  describeAreaResult,
   describeProgress,
   fileProblem,
   hasPdfMagic,
@@ -36,11 +38,13 @@ import {
   overallProgress,
   parsePageRange,
   summarize,
+  type OcrArea,
   type OcrLanguage,
   type OcrMode,
   type OcrProgress,
   type PageResult,
   type PreprocessSettings,
+  type Size,
 } from './logic';
 import { toolMeta } from './meta';
 import { createOcrEngine, inspectImage, type OcrJob } from './ocr';
@@ -82,11 +86,17 @@ interface PdfSource {
 type Source = ImageSource | PdfSource;
 
 interface Result {
+  /** One block per PDF page, or one per area when the image was read by areas. */
   pages: PageResult[];
+  /** What the blocks are: pages (or the one image) or areas (D76). */
+  unit: 'page' | 'area';
   mode: OcrMode;
   notes: string[];
   fileName: string;
 }
+
+/** "area" or "areas", "page" or "pages". */
+const noun = (unit: 'page' | 'area', count: number) => `${unit}${count === 1 ? '' : 's'}`;
 
 function Banner({ tone, children }: { tone: 'error' | 'warning'; children: ReactNode }) {
   const isError = tone === 'error';
@@ -107,6 +117,10 @@ export default function OcrTool() {
 
   const [source, setSource] = useState<Source | null>(null);
   const [loadingSource, setLoadingSource] = useState(false);
+  // The parts of an image to read, drawn on its preview (D76). Tool state only: never in the URL, the store or storage.
+  const [areas, setAreas] = useState<OcrArea[]>([]);
+  /** The upright size of the picture the areas are drawn on, known once the preview has loaded. */
+  const [imageSize, setImageSize] = useState<Size | null>(null);
   const [language, setLanguage] = useState<OcrLanguage>(DEFAULT_LANGUAGE);
   const [mode, setMode] = useState<OcrMode>(DEFAULT_MODE);
   const [preprocess, setPreprocess] = useState<PreprocessSettings>(DEFAULT_PREPROCESS);
@@ -181,6 +195,9 @@ export default function OcrTool() {
     if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
     previewUrlRef.current = null;
     setSource(null);
+    // Loading another file, or removing this one, drops its areas.
+    setAreas([]);
+    setImageSize(null);
     setRangeExpr('');
     setLoadingSource(false);
   }
@@ -274,13 +291,23 @@ export default function OcrTool() {
   async function handleRun() {
     if (!source || running || range?.error || (range && range.pages.length === 0)) return;
     const seq = (runSeq.current += 1);
+    // With areas drawn, only they are read, in the order of their numbers; with none, the whole image (D76).
+    const byAreas = source.kind === 'image' && areas.length > 0 && imageSize !== null;
+    const unit = byAreas ? 'area' : 'page';
     setError(null);
     setNotice(null);
     setRunning(true);
-    setProgress({ stage: 'preparing', fraction: null, pageIndex: 1, pageCount: 1, pageNumber: null });
+    setProgress({ stage: 'preparing', fraction: null, pageIndex: 1, pageCount: byAreas ? areas.length : 1, pageNumber: null, ...(byAreas ? { unit } : {}) });
 
     const job: OcrJob = {
-      source: source.kind === 'image' ? { kind: 'image', file: source.file } : { kind: 'pdf', bytes: source.bytes, pages: range?.pages ?? [] },
+      source:
+        source.kind === 'image'
+          ? {
+              kind: 'image',
+              file: source.file,
+              ...(byAreas ? { areas: areas.map(({ x, y, width, height }) => ({ x, y, width, height })), imageSize: imageSize ?? undefined } : {}),
+            }
+          : { kind: 'pdf', bytes: source.bytes, pages: range?.pages ?? [] },
       language,
       mode,
       preprocess,
@@ -294,16 +321,21 @@ export default function OcrTool() {
     const isPdf = source.kind === 'pdf';
     const kept = outcome.pages.length;
     if (kept > 0) {
-      setResult({ pages: outcome.pages, mode, notes: outcome.notes, fileName: outputFileName(source.file.name) });
+      setResult({ pages: outcome.pages, unit, mode, notes: outcome.notes, fileName: outputFileName(source.file.name) });
+      // Area blocks are joined with one blank line, in the order of the areas, with no headers; so are the blocks Copy and Download give.
       setText(buildOutput(outcome.pages, isPdf));
     }
 
     if (outcome.status === 'error' && outcome.error) {
-      setError(kept > 0 ? `${outcome.error.message} The ${kept} ${kept === 1 ? 'page' : 'pages'} read before that ${kept === 1 ? 'is' : 'are'} kept below.` : outcome.error.message);
+      setError(kept > 0 ? `${outcome.error.message} The ${kept} ${noun(unit, kept)} read before that ${kept === 1 ? 'is' : 'are'} kept below.` : outcome.error.message);
     } else if (outcome.status === 'cancelled') {
-      setNotice(kept > 0 ? `Cancelled. The ${kept} ${kept === 1 ? 'page' : 'pages'} finished before that ${kept === 1 ? 'is' : 'are'} kept below.` : 'Cancelled. Nothing was changed.');
+      setNotice(kept > 0 ? `Cancelled. The ${kept} ${noun(unit, kept)} finished before that ${kept === 1 ? 'is' : 'are'} kept below.` : 'Cancelled. Nothing was changed.');
     } else if (outcome.status === 'done' && summarize(outcome.pages).words === 0) {
-      setNotice('No text was found. Try turning Invert on or off, enlarging with Upscale, or choosing the other language, then read it again.');
+      setNotice(
+        byAreas
+          ? 'No text was found in the areas. Try drawing them a little larger around the text, turning Invert on or off, enlarging with Upscale, or choosing the other language, then read again.'
+          : 'No text was found. Try turning Invert on or off, enlarging with Upscale, or choosing the other language, then read it again.',
+      );
     }
   }
 
@@ -329,6 +361,10 @@ export default function OcrTool() {
 
   const canRun = source !== null && !loadingSource && !running && !range?.error && (range === null || range.pages.length > 0);
   const percent = Math.round(overall * 100);
+  // With areas drawn the button says what it will read, so nobody expects the whole image.
+  const areaCount = source?.kind === 'image' ? areas.length : 0;
+  const readLabel =
+    areaCount > 0 ? `Read ${areaCount} ${noun('area', areaCount)}${result ? ' again' : ''}` : result ? 'Read again' : 'Read text';
 
   return (
     <ToolPageShell meta={toolMeta} onReset={handleReset}>
@@ -402,11 +438,15 @@ export default function OcrTool() {
             </div>
 
             {source.kind === 'image' ? (
-              <img
+              <AreaEditor
+                key={source.previewUrl}
                 src={source.previewUrl}
-                alt="Preview of the selected image"
-                className="max-h-80 w-auto max-w-full self-start rounded-md border bg-muted/30 object-contain"
-                onError={() => {
+                imageSize={imageSize}
+                areas={areas}
+                disabled={running}
+                onAreasChange={setAreas}
+                onImageLoad={setImageSize}
+                onImageError={() => {
                   clearSource();
                   setError(`${source.file.name} could not be decoded as an image. It may be damaged.`);
                 }}
@@ -454,6 +494,7 @@ export default function OcrTool() {
                     Show more pages ({formatNumber(source.pageCount - thumbLimit)} left)
                   </Button>
                 )}
+                <p className="text-xs text-muted-foreground">Drawing areas to read only part of a file works on images. A PDF is read page by page.</p>
               </>
             )}
           </section>
@@ -479,7 +520,7 @@ export default function OcrTool() {
           ) : (
             <Button type="button" onClick={() => void handleRun()} disabled={!canRun}>
               <ScanText aria-hidden />
-              {result ? 'Read again' : 'Read text'}
+              {readLabel}
             </Button>
           )}
         </div>
@@ -531,16 +572,29 @@ export default function OcrTool() {
                   )}
                   <Badge variant="secondary">{formatNumber(summary.words)} words</Badge>
                   <Badge variant="secondary">{formatNumber(summary.lines)} lines</Badge>
-                  {result.pages.length > 1 || summary.textLayerPages > 0 ? (
+                  {result.unit === 'area' ? (
+                    <Badge variant="secondary">
+                      {formatNumber(result.pages.length)} {noun('area', result.pages.length)} read
+                    </Badge>
+                  ) : result.pages.length > 1 || summary.textLayerPages > 0 ? (
                     <Badge variant="secondary">
                       {formatNumber(summary.ocrPages)} read by OCR · {formatNumber(summary.textLayerPages)} copied from text
                     </Badge>
                   ) : null}
                 </div>
+                {result.unit === 'area' && (
+                  <ol aria-label="What each area read" className="flex flex-col gap-0.5">
+                    {result.pages.map((page) => (
+                      <li key={page.pageNumber}>
+                        <span className="font-medium text-foreground">Area {page.pageNumber}</span>: {describeAreaResult(page)}
+                      </li>
+                    ))}
+                  </ol>
+                )}
                 {summary.lowConfidencePages.length > 0 && (
                   <p className="text-warning" role="status">
-                    Low confidence on {summary.lowConfidencePages.length === 1 ? 'page' : 'pages'} {summary.lowConfidencePages.join(', ')}: check {summary.lowConfidencePages.length === 1 ? 'it' : 'them'} against
-                    the original.
+                    Low confidence on {noun(result.unit, summary.lowConfidencePages.length)} {summary.lowConfidencePages.join(', ')}: check{' '}
+                    {summary.lowConfidencePages.length === 1 ? 'it' : 'them'} against the original.
                   </p>
                 )}
                 {result.notes.length > 0 && <p>Image preparation: {result.notes.join(', ')}.</p>}
